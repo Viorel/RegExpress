@@ -1,12 +1,8 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
-using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
@@ -31,24 +27,6 @@ class SubengineJoni( Options options ) : RegexSubengine
             XLevel = options.COMMENTS ? XLevelEnum.x : XLevelEnum.none,
             FeatureMatrix = fm,
         };
-    }
-
-    public class Rootobject
-    {
-        public required Match[] matches { get; set; }
-    }
-
-    public class Match
-    {
-        public required int[][] g { get; set; }
-        public required Ng[] ng { get; set; }
-    }
-
-    public class Ng
-    {
-        public int s { get; set; }
-        public int e { get; set; }
-        public required string n { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -129,75 +107,8 @@ class SubengineJoni( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        List<SimpleMatch> matches = [];
-        SimpleTextGetter stg = new( text );
-        Utf8IndexConverter index_converter = new( text );
-
-        foreach( Match m in root_object.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch match;
-
-            {
-                int native_start = m.g[0][0];
-                int native_end = m.g[0][1];
-
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                match.AddDefaultGroup( );
-            }
-
-            for( int i = 1; i < m.g.Length; ++i ) // skip default group
-            {
-                int[] g = m.g[i];
-
-                int native_start = g[0];
-                int native_end = g[1];
-
-                bool success = native_start >= 0 && native_end >= 0;
-
-                string name = i.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            foreach( var ng in m.ng )
-            {
-                int native_start = ng.s;
-                int native_end = ng.e;
-                string name = ng.n;
-
-                bool success = native_start >= 0 && native_end >= 0;
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, utf8: true, tryNames: true );
     }
-
 
     static FeatureMatrix BuildFeatureMatrix( )
     {

@@ -9,10 +9,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 
 namespace DotNETPlugin;
@@ -38,46 +36,19 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
         };
     }
 
-    sealed class WorkerMatches
+    sealed class Rootobject
     {
         //public required string[] Names { get; set; } -- only named groups are included; discrepancy from .NET RegExp
-        public required WorkerMatch[] Matches { get; set; }
+        public required OutputGroup[][] Matches { get; set; }
     }
 
-    sealed class WorkerMatch
+    sealed class OutputGroup
     {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; init; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; init; }
-
-        [JsonPropertyName( "g" )]
-        public required WorkerGroup[] Groups { get; init; }
-    }
-
-    sealed class WorkerGroup
-    {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; init; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; init; }
-
         [JsonPropertyName( "n" )]
-        public required string? Name { get; init; }
+        public required string Name { get; set; }
 
         [JsonPropertyName( "c" )]
-        public required WorkerCapture[] Captures { get; init; }
-    }
-
-    sealed class WorkerCapture
-    {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; init; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; init; }
+        public required int[] Captures { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -125,26 +96,28 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        WorkerMatches? worker_matches = JsonSerializer.Deserialize<WorkerMatches>( output );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
 #else
-        WorkerMatches? worker_matches = JsonSerializer.Deserialize<WorkerMatches>( ph.OutputStream );
+        Rootobject? root_object= JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
-        if( worker_matches == null ) throw new Exception( "Invalid response" );
+        if( root_object == null ) throw new Exception( "Invalid response" );
+
+        if( root_object.Matches.Length == 0 ) return RegexMatches.Empty;
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );
         IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
 
-        foreach( WorkerMatch m in worker_matches.Matches )
+        foreach( OutputGroup[] m in root_object.Matches )
         {
             if( cnc.IsCancellationRequested ) break;
 
             SimpleMatch match;
 
             {
-                int native_index = m.Index; // in UTF-16 code units
-                int native_length = m.Length; // in UTF-16 code units
+                int native_index = m[0].Captures[0]; // in UTF-16 code units
+                int native_length = m[0].Captures[1]; // in UTF-16 code units
 
                 Debug.Assert( native_index >= 0 && native_length >= 0 );
 
@@ -153,13 +126,15 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
                 match.AddDefaultGroup( );
             }
 
-            for( int i = 1; i < m.Groups.Length; ++i ) // skip default group
+            for( int i = 1; i < m.Length; ++i ) // skip default group
             {
-                WorkerGroup g = m.Groups[i];
+                int group_index = i;
 
-                bool success = g.Index >= 0 && g.Length >= 0;
+                OutputGroup g = m[i];
 
-                string? name = string.IsNullOrWhiteSpace( g.Name ) ? i.ToString( CultureInfo.InvariantCulture ) : g.Name;
+                bool success = g.Captures.Length >= 2;
+
+                string? name = string.IsNullOrWhiteSpace( m[i].Name ) ? i.ToString( CultureInfo.InvariantCulture ) : g.Name;
 
                 if( !success )
                 {
@@ -167,19 +142,28 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
                 }
                 else
                 {
-                    int native_index = g.Index;
-                    int native_length = g.Length;
+                    SimpleGroup group;
 
-                    SimpleGroup group = match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
-
-                    foreach( var c in g.Captures )
                     {
-                        int c_native_index = c.Index;
-                        int c_native_length = c.Length;
+                        int native_index = g.Captures[0];
+                        int native_length = g.Captures[1];
 
-                        Debug.Assert( c_native_index >= 0 && c_native_length >= 0 );
+                        group = match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
+                    }
 
-                        group.AddCapture( index_converter.ConvertIndexLength( c_native_index, c_native_length ) );
+                    // “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
+                    // Therefore the next loop has no effect
+
+                    for( int k = 2; k < g.Captures.Length; k += 2 )
+                    {
+                        Debug.Fail( "unchecked behaviour" );
+
+                        int native_index = g.Captures[k];
+                        int native_length = g.Captures[k + 1];
+
+                        Debug.Assert( native_index >= 0 && native_length >= 0 );
+
+                        group.AddCapture( index_converter.ConvertIndexLength( native_index, native_length ) );
                     }
                 }
             }

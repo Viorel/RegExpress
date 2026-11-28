@@ -98,99 +98,7 @@ partial class SubengineRegex( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
-        List<IMatch> matches = [];
-        SimpleTextGetter stg = new( text );
-        CodepointIndexConverter index_converter = new( text );
-        SimpleMatch? match = null;
-        Dictionary<int, string> names = [];
-        string? line;
-
-        while( ( line = ph.StreamReader.ReadLine( ) ) != null )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            if( line.Length == 0 || line.StartsWith( "#" ) ) continue;
-
-            var m = NMgcRegex( ).Match( line );
-
-            if( !m.Success )
-            {
-                if( Debugger.IsAttached ) Debugger.Break( );
-
-                throw new Exception( "Internal error in Python engine." );
-            }
-            else
-            {
-                switch( m.Groups["t"].Value )
-                {
-                case "N":
-                {
-                    int index = int.Parse( m.Groups["i"].Value, CultureInfo.InvariantCulture );
-                    string name = m.Groups["n"].Value;
-
-                    Debug.Assert( !names.ContainsKey( index ) );
-
-                    names[index] = name;
-                }
-                break;
-                case "M":
-                {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
-
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                    matches.Add( match );
-                }
-                break;
-                case "g":
-                {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
-
-                    bool success = native_start >= 0;
-
-                    Debug.Assert( match != null );
-
-                    int group_i = match.Groups.Count( );
-
-                    string? name;
-                    if( !names.TryGetValue( group_i, out name ) ) name = group_i.ToString( CultureInfo.InvariantCulture );
-
-                    if( !success )
-                    {
-                        match.AddFailedGroup( name );
-                    }
-                    else
-                    {
-                        match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                    }
-
-                    ++group_i;
-                }
-                break;
-                case "c":
-                {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
-
-                    Debug.Assert( match != null );
-
-                    SimpleGroup group = (SimpleGroup)match.Groups.Last( );
-
-                    group.AddCapture( index_converter.ConvertStartEnd( native_start, native_end ) );
-                }
-                break;
-                default:
-                    if( Debugger.IsAttached ) Debugger.Break( );
-
-                    throw new Exception( "Internal error in Python engine." );
-                }
-            }
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities.ProcessResponse( cnc, text, ph.StreamReader );
     }
 
     private static string? AdjustErrorMessage( string error, string text )
@@ -476,9 +384,6 @@ partial class SubengineRegex( Options options ) : RegexSubengine
             ßSS = VERSION1 || ( VERSION0 && FULLCASE ),
         };
     }
-
-    [GeneratedRegex( @"^(?'t'[Mgc]) (?'s'-?\d+), (?'e'-?\d+)|(?'t'N) (?'i'\d+) <(?'n'.*)>$", RegexOptions.ExplicitCapture )]
-    private static partial Regex NMgcRegex( );
 
     [GeneratedRegex( @" at position (\d+)" )]
     private static partial Regex RegexExtractNativeOffset( );

@@ -27,7 +27,7 @@ const INPUT_TYPE = struct {
 
 const OUTPUT = struct {
     names: ?[]?[]const u8,
-    matches: ?[][][]i32,
+    matches: ?[][]i32,
 };
 
 pub fn main1(init: std.process.Init) !void {
@@ -75,7 +75,7 @@ pub fn main1(init: std.process.Init) !void {
     }
     output_object.names = names.items;
 
-    var matches_arr: std.ArrayList([][]i32) = .empty;
+    var matches_arr: std.ArrayList([]i32) = .empty;
 
     const slots = try allocator.alloc(?usize, re.slotCount());
     //defer allocator.free(slots);
@@ -84,20 +84,17 @@ pub fn main1(init: std.process.Init) !void {
     while (it.next()) |hit| {
         //const m = hit.match();
 
-        var groups_arr: std.ArrayList([]i32) = .empty;
+        var groups_arr: std.ArrayList(i32) = .empty;
 
         for (0..re.captureCount() + 1) |i| { // exclude default group
             const g = hit.group(i);
-            var group_arr: std.ArrayList(i32) = .empty;
             if (g) |c| {
-                try group_arr.append(allocator, @intCast(c.start));
-                try group_arr.append(allocator, @intCast(c.end));
+                try groups_arr.append(allocator, @intCast(c.start));
+                try groups_arr.append(allocator, @intCast(c.end));
             } else {
-                try group_arr.append(allocator, -1);
-                try group_arr.append(allocator, -1);
+                try groups_arr.append(allocator, -1);
+                try groups_arr.append(allocator, -1);
             }
-
-            try groups_arr.append(allocator, group_arr.items);
         }
 
         try matches_arr.append(allocator, groups_arr.items);

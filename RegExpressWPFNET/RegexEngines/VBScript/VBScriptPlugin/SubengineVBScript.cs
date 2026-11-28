@@ -10,7 +10,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
 
 
@@ -43,16 +42,16 @@ partial class SubengineVBScript( Options options ) : RegexSubengine
         if( options.Multiline ) options_str += "m";
         if( options.Global ) options_str += "g";
 
-        using ProcessHelper ph = new ProcessHelper( "cscript.exe" );
+        using ProcessHelper ph = new( "cscript.exe" );
 
         ph.AllEncoding = EncodingEnum.ASCII;
         ph.Arguments = new[] { "/nologo", GetWorkerPath( ), "x" };
 
         ph.StreamWriter = sw =>
         {
-            sw.Write( ToArg( pattern ) );
+            sw.Write( CommonUtilities.ToArg( pattern ) );
             sw.Write( "\u001F" );
-            sw.Write( ToArg( text ) );
+            sw.Write( CommonUtilities.ToArg( text ) );
             sw.Write( "\u001F" );
             sw.Write( options_str );
         };
@@ -134,7 +133,7 @@ partial class SubengineVBScript( Options options ) : RegexSubengine
         using ProcessHelper ph = new( "cscript.exe" );
 
         ph.AllEncoding = EncodingEnum.ASCII;
-        ph.Arguments = new[] { "/nologo", GetWorkerPath( ), "v" };
+        ph.Arguments = ["/nologo", GetWorkerPath( ), "v"];
 
         if( !ph.Start( cnc ) ) return null;
 
@@ -144,65 +143,6 @@ partial class SubengineVBScript( Options options ) : RegexSubengine
 
         return version_s;
     }
-
-
-    static string ToArg( string text )
-    {
-        StringBuilder sb = new( );
-        bool is_open_segment = false;
-
-        foreach( char c in text )
-        {
-            if( char.IsAsciiLetterOrDigit( c ) )
-            {
-                if( is_open_segment )
-                {
-                    sb.Append( c );
-                }
-                else
-                {
-                    if( sb.Length == 0 )
-                    {
-                        sb.Append( '\'' ).Append( c );
-                    }
-                    else
-                    {
-                        sb.Append( "&'" ).Append( c );
-                    }
-
-                    is_open_segment = true;
-                }
-            }
-            else
-            {
-                if( is_open_segment )
-                {
-                    sb.Append( '\'' );
-                }
-
-                if( sb.Length != 0 )
-                {
-                    sb.Append( '&' );
-                }
-
-                sb.Append( "ChrW(&H" ).Append( ( (uint)c ).ToString( "X" ) ).Append( ')' );
-
-                is_open_segment = false;
-            }
-        }
-
-        if( is_open_segment )
-        {
-            sb.Append( '\'' );
-        }
-
-        string r = sb.ToString( );
-
-        if( r.Length == 0 ) r = "''";
-
-        return r;
-    }
-
 
     static string GetWorkerPath( )
     {

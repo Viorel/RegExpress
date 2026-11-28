@@ -37,7 +37,7 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         };
     }
 
-    sealed class WorkerMatches
+    sealed class Rootobject
     {
         public required string[] Names { get; set; }
         public required WorkerMatch[] Matches { get; set; }
@@ -99,9 +99,9 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        WorkerMatches worker_matches = JsonSerializer.Deserialize<WorkerMatches>( output ) ?? throw new Exception( "Null response" );
+        Rootobject worker_matches = JsonSerializer.Deserialize<Rootobject>( output ) ?? throw new Exception( "Null response" );
 #else
-        WorkerMatches? worker_matches = JsonSerializer.Deserialize<WorkerMatches>( ph.OutputStream ) ?? throw new Exception( "Null response" );
+        Rootobject? worker_matches = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream ) ?? throw new Exception( "Null response" );
 #endif
 
         List<IMatch> matches = [];

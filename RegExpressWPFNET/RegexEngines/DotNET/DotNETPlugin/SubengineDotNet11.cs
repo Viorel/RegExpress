@@ -82,14 +82,14 @@ class SubengineDotNet11( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( output );
 #else
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
     }
 
     public static string? GetVersion( ICancellable cnc )

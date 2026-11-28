@@ -2,6 +2,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Set;
@@ -47,6 +48,7 @@ class ReggieWorker
             com.datadoghq.reggie.ReggieOptions options = option_builder.build();
 
             com.datadoghq.reggie.runtime.ReggieMatcher matcher = com.datadoghq.reggie.Reggie.compile( input_pattern, flags, options);
+
             List<com.datadoghq.reggie.runtime.MatchResult> matches = matcher.findAll( input_text);
 
             Set<String> possible_names = new TreeSet<String>();
@@ -61,67 +63,51 @@ class ReggieWorker
                 }
             }
 
-            ArrayList<Object> all_matches = new ArrayList<>();
+            ArrayList<Object> output_matches = new ArrayList<>();
 
-            for(int j = 0; j < matches.size(); ++j)
+            for( int j = 0; j < matches.size(); ++j)
             {
                 com.datadoghq.reggie.runtime.MatchResult match = matches.get(j);
 
-                HashMap<String, Object> one_match = new HashMap<>();
-
-                one_match.put("s", match.start());
-                one_match.put("e", match.end());
-
-                ArrayList<ArrayList<Number>> unnamed_groups = new ArrayList<>();
-
+                ArrayList<Number> unnamed_groups = new ArrayList<>();
                 for( int i = 0; i <= match.groupCount(); ++i)
                 {
-                    ArrayList<Number> a = new ArrayList<>();
-
-                    a.add( match.start( i));
-                    a.add( match.end( i));
-
-                    unnamed_groups.add( a);
+                    unnamed_groups.add( match.start( i));
+                    unnamed_groups.add( match.end( i));
                 }
 
-                one_match.put( "g", unnamed_groups);
-
                 ArrayList<Object> named_groups = new ArrayList<>();
-
                 for( String name : possible_names)
                 {
                     try
                     {
-                        HashMap<String, Object> one_named_group = new HashMap<>();
+                        HashMap<String, Object> named_group = new HashMap<>();
+                        named_group.put( "r", Arrays.asList( match.start( name), match.end( name)));
+                        named_group.put( "n", name);
 
-                        one_named_group.put( "s", match.start( name));
-                        one_named_group.put( "e", match.end( name));
-                        one_named_group.put( "n", name);
-
-                        named_groups.add( one_named_group);
+                        named_groups.add( named_group);
                     }
                     catch( IllegalArgumentException exc)
                     {
                         // group name not found; ignore
                     }
-
                 }
 
-                one_match.put( "ng", named_groups);
-
-                all_matches.add( one_match);
+                HashMap<String, Object> output_match = new HashMap<>();
+                output_match.put( "g", unnamed_groups);
+                output_match.put( "ng", named_groups);
+                
+                output_matches.add( output_match);
             }
 
             HashMap<String, Object> result = new HashMap<>();
-
-            result.put( "matches", all_matches);
+            result.put( "matches", output_matches);
 
             String json = JSONObject.toJSONString( result);
 
             OutLn( json);
 
             System.exit( 0);
-            return;
         } 
         catch( Exception e) 
         {

@@ -37,18 +37,18 @@ class SubengineFerroni( Options options ) : RegexSubengine
         };
     }
 
-    public class Rootobject
+    sealed class Rootobject
     {
         public required Match[] matches { get; set; }
         public required Name[] names { get; set; }
     }
 
-    public class Match
+    sealed class Match
     {
         public required int[] g { get; set; }
     }
 
-    public class Name
+    sealed class Name
     {
         public required string n { get; set; }
         public required int[] g { get; set; }

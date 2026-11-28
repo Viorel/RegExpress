@@ -35,12 +35,6 @@ class SubengineReXile( Options options ) : RegexSubengine
         };
     }
 
-    sealed class Rootobject
-    {
-        public required int[][][] matches { get; set; }
-    }
-
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.crate == CrateEnum.rexile );
@@ -81,54 +75,9 @@ class SubengineReXile( Options options ) : RegexSubengine
         Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
-        if( root_object == null || root_object.matches == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Invalid response." );
 
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( var m in root_object.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch? match = null;
-
-            {
-                int native_start = m[0][0];
-                int native_end = m[0][1];
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                match.AddDefaultGroup( );
-            }
-
-            for( int group_index = 1; group_index < m.Length; group_index++ )
-            {
-                int[] g = m[group_index];
-
-                int native_start = g[0];
-                int native_end = g[1];
-
-                bool success = native_start >= 0 && native_end >= 0;
-                string name = name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    Debug.Assert( match != null );
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            Debug.Assert( match != null );
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )

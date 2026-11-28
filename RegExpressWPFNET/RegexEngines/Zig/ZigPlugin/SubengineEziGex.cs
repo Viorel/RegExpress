@@ -34,12 +34,6 @@ class SubengineEziGex( Options options ) : RegexSubengine
         };
     }
 
-    class RootObject
-    {
-        public string[]? names { get; set; }
-        public int[][][]? matches { get; set; }
-    }
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.Library == RegexLibraryEnum.EziGex );
@@ -84,54 +78,14 @@ class SubengineEziGex( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        RootObject? response = JsonSerializer.Deserialize<RootObject>( output );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
 #else
-        RootObject? response = JsonSerializer.Deserialize<RootObject>( ph.OutputStream );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
-        if( response == null || response.matches == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Null response" );
 
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( var m in response.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch? match = null;
-
-            {
-                int native_start = m[0][0];
-                int native_end = m[0][1];
-
-                Debug.Assert( match == null );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                match.AddDefaultGroup( );
-            }
-
-            for( int group_index = 1; group_index < m.Length; group_index++ )
-            {
-                int native_start = m[group_index][0];
-                int native_end = m[group_index][1];
-
-                string name = response.names?[group_index - 1] ?? group_index.ToString( CultureInfo.InvariantCulture ); ;
-
-                if( native_start < 0 )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )

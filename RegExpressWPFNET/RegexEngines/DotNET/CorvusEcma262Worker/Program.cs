@@ -33,44 +33,16 @@ internal class Program
 
     sealed class Output
     {
-        //public required string[] Names { get; init; } // 
-        public List<OutputMatch> Matches { get; } = [];
-    }
-
-    sealed class OutputMatch
-    {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; set; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; set; }
-
-        [JsonPropertyName( "g" )]
-        public List<OutputGroup> Groups { get; set; } = [];
+        public List<List<OutputGroup>> Matches { get; } = [];
     }
 
     sealed class OutputGroup
     {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; set; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; set; }
-
         [JsonPropertyName( "n" )]
         public required string Name { get; set; }
 
         [JsonPropertyName( "c" )]
-        public List<OutputCapture> Captures { get; set; } = [];
-    }
-
-    sealed class OutputCapture
-    {
-        [JsonPropertyName( "i" )]
-        public required int Index { get; set; }
-
-        [JsonPropertyName( "l" )]
-        public required int Length { get; set; }
+        public List<int> Captures { get; set; } = [];
     }
 
     static void Main( string[] args )
@@ -127,30 +99,30 @@ internal class Program
             {
                 Debug.Assert( match.Success );
 
-                OutputMatch output_match = new( ) { Index = match.Index, Length = match.Length };
+                List<OutputGroup> output_groups = [];
 
                 foreach( Corvus.Ecma262.RegularExpressions.Group group in match.Groups )
                 {
-                    OutputGroup output_group;
-
                     if( !group.Success )
                     {
-                        output_group = new( ) { Index = -1, Length = -1, Name = group.Name };
+                        output_groups.Add( new OutputGroup { Captures = [], Name = group.Name } );
                     }
                     else
                     {
-                        output_group = new( ) { Index = group.Index, Length = group.Length, Name = group.Name };
+                        // “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
+
+                        List<int> c = [];
 
                         foreach( Corvus.Ecma262.RegularExpressions.Capture capture in group.Captures )
                         {
-                            output_group.Captures.Add( new OutputCapture { Index = capture.Index, Length = capture.Length } );
+                            c.AddRange( capture.Index, capture.Length );
                         }
-                    }
 
-                    output_match.Groups.Add( output_group );
+                        output_groups.Add( new OutputGroup { Captures = c, Name = group.Name } );
+                    }
                 }
 
-                output_matches.Matches.Add( output_match );
+                output_matches.Matches.Add( output_groups );
             }
 
             string output_json = JsonSerializer.Serialize( output_matches );

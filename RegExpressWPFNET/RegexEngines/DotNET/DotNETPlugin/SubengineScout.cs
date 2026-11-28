@@ -11,7 +11,6 @@ using System.IO;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 
@@ -37,7 +36,7 @@ internal partial class SubengineScout( Options options ) : RegexSubengine
 
     public class Rootobject
     {
-        public required int[][] Matches { get; set; }
+        public required int[][] Matches { get; set; } // (start..end)
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -87,6 +86,10 @@ internal partial class SubengineScout( Options options ) : RegexSubengine
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
+
+        if( root_object.Matches.Length == 0 ) return RegexMatches.Empty;
+
+        // (Cannot use 'CommonUtilities2', which uses 'index, length', not 'start, end')
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );

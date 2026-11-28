@@ -1,17 +1,11 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
-using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 
@@ -39,11 +33,6 @@ internal partial class SubengineGregsEx( Options options ) : RegexSubengine
             XLevel = XLevelEnum.none,
             FeatureMatrix = LazyFeatureMatrix.GetValue( (options.GregsExProfile, options.UseDotnetUnicode, options.UnicodeSets) ),
         };
-    }
-
-    public class Rootobject
-    {
-        public required int[][] Matches { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -108,58 +97,14 @@ internal partial class SubengineGregsEx( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
 #else
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        List<SimpleMatch> matches = [];
-        SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
-
-        foreach( int[] m in root_object.Matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch match;
-
-            {
-                int native_index = m[0];
-                int native_length = m[1];
-
-                Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
-
-                match.AddDefaultGroup( );
-            }
-
-            for( int i = 2; i < m.Length; i += 2 ) // skip default group
-            {
-                int group_index = i / 2;
-
-                int native_index = m[i];
-                int native_length = m[i + 1];
-
-                bool success = native_index >= 0 && native_length >= 0;
-                string name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )

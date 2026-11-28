@@ -11,21 +11,21 @@ fn main() {
     if r.is_err()
     {
         let err = r.unwrap_err();
-        eprintln!("Failed to read from 'stdin'");
-        eprintln!("{}", err);
+        eprintln!( "Failed to read from 'stdin'");
+        eprintln!( "{}", err);
 
         return;
     }
 
     let input = input.trim();
 
-    let input_json = json::parse(&input);
+    let input_json = json::parse( &input);
 
     if input_json.is_err()
     {
         let err = input_json.unwrap_err();
-        eprintln!("Failed to parse input: {}", err);
-        eprintln!("Input: '{}'", input);
+        eprintln!( "Failed to parse input: {}", err);
+        eprintln!( "Input: '{}'", input);
 
         return;
     }
@@ -34,13 +34,13 @@ fn main() {
 
     if ! input_json.is_object()
     {
-        eprintln!("Bad json: {}", input);
+        eprintln!( "Bad json: {}", input);
 
         return;
     }
 
-    let pattern = input_json["pattern"].as_str().unwrap_or("");
-    let text = input_json["text"].as_str().unwrap_or("");
+    let pattern = input_json["pattern"].as_str().unwrap_or( "");
+    let text = input_json["text"].as_str().unwrap_or( "");
     let options = &input_json["options"];
 
     // println!("Input: '{}'", input);
@@ -50,31 +50,31 @@ fn main() {
 
     let mut opts = resharp::RegexOptions::default();
 
-    opts.case_insensitive = options["case_insensitive"].as_bool().unwrap_or(false);
-    opts.dot_matches_new_line = options["dot_matches_new_line"].as_bool().unwrap_or(false);
-    opts.multiline = options["multi_line"].as_bool().unwrap_or(false);
-    opts.ignore_whitespace = options["ignore_whitespace"].as_bool().unwrap_or(false);
-    opts.unbounded_size = options["unbounded_size"].as_bool().unwrap_or(false);
-    opts.implicit_captures = options["implicit_captures"].as_bool().unwrap_or(false);
+    opts.case_insensitive = options["case_insensitive"].as_bool().unwrap_or( false);
+    opts.dot_matches_new_line = options["dot_matches_new_line"].as_bool().unwrap_or( false);
+    opts.multiline = options["multi_line"].as_bool().unwrap_or( false);
+    opts.ignore_whitespace = options["ignore_whitespace"].as_bool().unwrap_or( false);
+    opts.unbounded_size = options["unbounded_size"].as_bool().unwrap_or( false);
+    opts.implicit_captures = options["implicit_captures"].as_bool().unwrap_or( false);
 
-    let val = options["unicode_mode"].as_str().unwrap_or("");
+    let val = options["unicode_mode"].as_str().unwrap_or( "");
     opts.unicode = match val
     {
         "Ascii" => resharp::UnicodeMode::Ascii,
         "Full" => resharp::UnicodeMode::Full,
         "Javascript" => resharp::UnicodeMode::Javascript,
         "" => resharp::UnicodeMode::default(),
-        _ => panic!("Invalid unicode_mode: '{}'", val)
+        _ => panic!( "Invalid unicode_mode: '{}'", val)
     };
 
-    let val = options["hardening"].as_str().unwrap_or("");
+    let val = options["hardening"].as_str().unwrap_or( "");
     opts.hardening = match val
     {
         "Off" => resharp::HardeningMode::Off,
         "Auto" => resharp::HardeningMode::Auto,
         "Always" => resharp::HardeningMode::Always,
         "" => resharp::HardeningMode::default(),
-        _ => panic!("Invalid hardening: '{}'", val)
+        _ => panic!( "Invalid hardening: '{}'", val)
     };
 
     let n = options["max_dfa_capacity"].as_usize();
@@ -95,48 +95,48 @@ fn main() {
         opts.lookahead_context_max = n.unwrap();
     }
 
-    let re = resharp::Regex::with_options(pattern, opts);
+    let re = resharp::Regex::with_options( pattern, opts);
 
     if re.is_err()
     {
         let err = re.err().unwrap();
-        eprintln!("{}", err);
+        eprintln!( "{}", err);
 
         return;
     }
 
     let re = re.unwrap();
-    let captures = re.captures_all(text.as_bytes());
+    let captures = re.captures_all( text.as_bytes());
 
     if captures.is_err()
     {
         let err = captures.err().unwrap();
-        eprintln!("{}", err);
+        eprintln!( "{}", err);
 
         return;
     }
 
-    let mut output_matches = json::array![];
+    let mut matches = json::array![];
 
     for c in captures.unwrap()
     {
-        let mut one_match = json::array![];
+        let mut groups = json::array![];
 
         for s in c.spans()
         {
-            if let Some(t) = *s
+            if let Some(g) = *s
             {
-                one_match.push(t.0).unwrap();
-                one_match.push(t.1).unwrap();
+                groups.push( g.0).unwrap();
+                groups.push( g.1).unwrap();
             }
             else
             {
-                one_match.push(-1).unwrap();
-                one_match.push(-1).unwrap();
+                groups.push( -1).unwrap();
+                groups.push( -1).unwrap();
             }
         }
 
-        output_matches.push(one_match).unwrap();
+        matches.push( groups).unwrap();
     }
 
     let names = re.capture_names();
@@ -144,11 +144,11 @@ fn main() {
     let output = json::object!
     {
         names: names,
-        matches: output_matches
+        matches: matches
     };
 
-    let output_json = json::stringify(output);
+    let output_json = json::stringify( output );
 
-    println!("{}", output_json);
+    println!( "{}", output_json);
 
 }

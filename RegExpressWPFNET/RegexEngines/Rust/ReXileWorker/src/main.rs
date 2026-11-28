@@ -65,17 +65,16 @@ fn main()
 
     let mut matches = json::array![];
 
-    for cap in re.captures_iter(text)
+    for cap in re.captures_iter( text)
     {
         let mut groups = json::array![];
 
         for i in 0..cap.len()
         {
-
             match cap.pos(i)
             {
-                None => groups.push(json::array![-1, -1]).unwrap(),
-                Some(pos) => groups.push(json::array![pos.0, pos.1]).unwrap()
+                None => { groups.push( -1).unwrap(); groups.push( -1).unwrap() },
+                Some(pos) => { groups.push( pos.0).unwrap(); groups.push( pos.1).unwrap() }
             }
         }
 

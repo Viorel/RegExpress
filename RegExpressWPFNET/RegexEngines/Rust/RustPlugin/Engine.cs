@@ -68,7 +68,11 @@ class Engine : RegexEngine
         _ => "unknown"
     }})";
 
-    public override string? NoteForCaptures => null;
+    public override string? NoteForCaptures => Options.crate switch
+    {
+        CrateEnum.rusty_expressions => "for “(?@...)” groups",
+        _ => null
+    };
 
     public override Control GetOptionsControl( )
     {

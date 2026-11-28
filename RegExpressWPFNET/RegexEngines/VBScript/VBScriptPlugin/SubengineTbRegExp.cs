@@ -10,7 +10,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
 
 
@@ -50,9 +49,9 @@ partial class SubengineTbRegExp( Options options ) : RegexSubengine
 
         ph.StreamWriter = sw =>
         {
-            sw.Write( ToArg( pattern ) );
+            sw.Write( CommonUtilities.ToArg( pattern ) );
             sw.Write( "\u001F" );
-            sw.Write( ToArg( text ) );
+            sw.Write( CommonUtilities.ToArg( text ) );
             sw.Write( "\u001F" );
             sw.Write( options_str );
         };
@@ -136,63 +135,6 @@ partial class SubengineTbRegExp( Options options ) : RegexSubengine
         }
 
         return new RegexMatches( matches.Count, matches );
-    }
-
-    static string ToArg( string text )
-    {
-        StringBuilder sb = new( );
-        bool is_open_segment = false;
-
-        foreach( char c in text )
-        {
-            if( char.IsAsciiLetterOrDigit( c ) )
-            {
-                if( is_open_segment )
-                {
-                    sb.Append( c );
-                }
-                else
-                {
-                    if( sb.Length == 0 )
-                    {
-                        sb.Append( '\'' ).Append( c );
-                    }
-                    else
-                    {
-                        sb.Append( "&'" ).Append( c );
-                    }
-
-                    is_open_segment = true;
-                }
-            }
-            else
-            {
-                if( is_open_segment )
-                {
-                    sb.Append( '\'' );
-                }
-
-                if( sb.Length != 0 )
-                {
-                    sb.Append( '&' );
-                }
-
-                sb.Append( "ChrW(&H" ).Append( ( (uint)c ).ToString( "X" ) ).Append( ')' );
-
-                is_open_segment = false;
-            }
-        }
-
-        if( is_open_segment )
-        {
-            sb.Append( '\'' );
-        }
-
-        string r = sb.ToString( );
-
-        if( r.Length == 0 ) r = "''";
-
-        return r;
     }
 
     static string GetWorkerExePath( )
@@ -429,9 +371,6 @@ partial class SubengineTbRegExp( Options options ) : RegexSubengine
             Ext_Ph1 = true,
         };
     }
-
-    //[GeneratedRegex( @"\\VBScriptWorker\.vbs\s*\(\d+,\s*\d+\)\s*(?<err>Microsoft VBScript (.*?)?error:.*)" )]
-    //private static partial Regex ErrorRegex( );
 
     [GeneratedRegex( @"^m\s+(\d+)\s+(\d+)\s*$" )]
     private static partial Regex MatchRegex( );

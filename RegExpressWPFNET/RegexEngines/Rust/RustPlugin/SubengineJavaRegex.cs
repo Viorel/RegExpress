@@ -38,16 +38,15 @@ partial class SubengineJavaRegex( Options options ) : RegexSubengine
     }
 
 
-    public class MatchesResponse
+    sealed class Rootobject
     {
-        public required MatchResponse[] matches { get; set; }
+        public required OneMatch[] matches { get; set; }
     }
 
-    public class MatchResponse
+    sealed class OneMatch
     {
-        public required int[] m { get; set; }
-        public required int[][] g { get; set; }
-        public required string[][] ng { get; set; }
+        public required int[] g { get; set; }
+        public required string[] ng { get; set; } // name, value, ...
     }
 
 
@@ -91,55 +90,71 @@ partial class SubengineJavaRegex( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
-        MatchesResponse? response = JsonSerializer.Deserialize<MatchesResponse>( ph.OutputStream );
+#if DEBUG
+        using StreamReader sr = new( ph.OutputStream );
+        string output = sr.ReadToEnd( );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+#else
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+#endif
 
-        if( response == null || response.matches == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Invalid response." );
+
+        if( root_object.matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
         CodepointIndexConverter index_converter = new( text );
         SimpleTextGetter? stg = new( text );
 
-        foreach( var m in response.matches )
+        foreach( OneMatch m in root_object.matches )
         {
             if( cnc.IsCancellationRequested ) break;
 
+            if( m.g.Length < 2 || ( m.g.Length % 2 ) != 0 ) throw new Exception( $"Invalid length: {m.g.Length}." );
+
             SimpleMatch match;
 
-            {
-                if( m.m.Length != 2 ) throw new Exception( "Invalid response [1]" );
+            // match and main group
 
-                int native_start = m.m[0];
-                int native_end = m.m[1];
+            {
+                int native_start = m.g[0];
+                int native_end = m.g[1];
 
                 match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
                 match.AddDefaultGroup( );
             }
 
-            for( int i = 0; i < m.g.Length; i++ )
+            // other groups
+
+            for( int i = 2; i < m.g.Length; i += 2 )
             {
-                int[]? g = m.g[i];
+                int group_index = i / 2;
 
-                if( g.Length != 0 && g.Length != 2 ) throw new Exception( "Invalid response [2]" );
+                int native_start = m.g[i];
+                int native_end = m.g[i + 1];
 
-                string name = ( i + 1 ).ToString( CultureInfo.InvariantCulture );
+                string name = group_index.ToString( CultureInfo.InvariantCulture );
 
-                if( g.Length == 0 )
+                bool success = native_start >= 0 && native_end >= 0;
+
+                if( !success )
                 {
                     match.AddFailedGroup( name );
                 }
                 else
                 {
-                    int native_start = g[0];
-                    int native_end = g[1];
-
                     match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
                 }
             }
 
-            for( int i = 0; i < m.ng.Length; i++ )
+            // named groups (values only)
+
+            if( m.ng.Length < 0 || ( m.ng.Length % 2 ) != 0 ) throw new Exception( $"Invalid length: {m.ng.Length}." );
+
+            for( int i = 0; i < m.ng.Length; i += 2 )
             {
-                string name = m.ng[i][0];
-                string value = m.ng[i][1];
+                string name = m.ng[i];
+                string value = m.ng[i + 1];
 
                 match.AddSucceededNoDetailsGroup( name, value );
             }

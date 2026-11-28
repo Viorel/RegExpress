@@ -16,8 +16,8 @@ fn main()
     {
         let err = r.unwrap_err();
 
-        eprintln!("Failed to read from 'stdin'");
-        eprintln!("{}", err);
+        eprintln!( "Failed to read from 'stdin'");
+        eprintln!( "{}", err);
 
         return;
     }
@@ -26,14 +26,14 @@ fn main()
 
 //println!("D: Input '{}'", input);
 
-    let input_json = json::parse(&input);
+    let input_json = json::parse( &input);
 
     if input_json.is_err()
     {
         let err = input_json.unwrap_err();
 
-        eprintln!("Failed to parse input: {}", err);
-        eprintln!("Input: '{}'", input);
+        eprintln!( "Failed to parse input: {}", err);
+        eprintln!( "Input: '{}'", input);
 
         return;
     }
@@ -42,65 +42,41 @@ fn main()
 
     if ! input_json.is_object()
     {
-        eprintln!("Bad json: {}", input);
-
-        return;
-    }
-
-    let command = input_json["command"].as_str().unwrap_or("");
-
-    if command == "get-version"
-    {
-        let v = rustc_version_runtime::version();
-        let output = json::object!
-        {
-                version: std::format!("{}.{}.{}", v.major, v.minor, v.patch)
-        };
-
-        let output_json = json::stringify(output);
-
-        println!("{}", output_json);
-
-        return;
-    }
-
-    if ! (command == "" || command == "get-matches")
-    {
-        eprintln!("Bad command: '{}'", command);
+        eprintln!( "Bad json: {}", input);
 
         return;
     }
 
     if ! input_json["use_builder"].is_boolean()
     {
-        eprintln!("\"use_builder\" not specified");
+        eprintln!( "\"use_builder\" not specified");
 
         return;
     }
 
-    let use_builder = input_json["use_builder"].as_bool().unwrap_or(false);
-    let pattern = input_json["pattern"].as_str().unwrap_or("");
-    let text = input_json["text"].as_str().unwrap_or("");
+    let use_builder = input_json["use_builder"].as_bool().unwrap_or( false);
+    let pattern = input_json["pattern"].as_str().unwrap_or( "");
+    let text = input_json["text"].as_str().unwrap_or( "");
     let options = &input_json["options"];
 
     let re;
 
     if ! use_builder
     {
-        re = regex::Regex::new(pattern);
+        re = regex::Regex::new( pattern);
     }
     else
     {
-        let mut reb : regex::RegexBuilder = regex::RegexBuilder::new(pattern);
+        let mut reb : regex::RegexBuilder = regex::RegexBuilder::new( pattern);
 
-        reb.case_insensitive(options["case_insensitive"].as_bool().unwrap_or(false));
-        reb.multi_line(options["multi_line"].as_bool().unwrap_or(false));
-        reb.dot_matches_new_line(options["dot_matches_new_line"].as_bool().unwrap_or(false));
-        reb.crlf(options["crlf"].as_bool().unwrap_or(false));
-        reb.swap_greed(options["swap_greed"].as_bool().unwrap_or(false));
-        reb.ignore_whitespace(options["ignore_whitespace"].as_bool().unwrap_or(false));
-        reb.unicode(options["unicode"].as_bool().unwrap_or(false));
-        reb.octal(options["octal"].as_bool().unwrap_or(false));
+        reb.case_insensitive(options["case_insensitive"].as_bool().unwrap_or( false));
+        reb.multi_line(options["multi_line"].as_bool().unwrap_or( false));
+        reb.dot_matches_new_line(options["dot_matches_new_line"].as_bool().unwrap_or( false));
+        reb.crlf(options["crlf"].as_bool().unwrap_or( false));
+        reb.swap_greed(options["swap_greed"].as_bool().unwrap_or( false));
+        reb.ignore_whitespace(options["ignore_whitespace"].as_bool().unwrap_or( false));
+        reb.unicode(options["unicode"].as_bool().unwrap_or( false));
+        reb.octal(options["octal"].as_bool().unwrap_or( false));
 
         let n = options["line_terminator"].as_u8();
         if n.is_some()
@@ -134,42 +110,40 @@ fn main()
         let err = re.unwrap_err();
 
         //eprintln!("Failed to parse the pattern.");
-        eprintln!("{}", err);
+        eprintln!( "{}", err);
 
         return;
     }
 
     let re = re.unwrap();
 
-    let mut names = json::JsonValue::new_array();
-    let mut matches = json::JsonValue::new_array();
+    let mut names = json::array![];
+    let mut matches = json::array![];
 
     for name in re.capture_names()
     {
-        names.push(name.unwrap_or("")).unwrap();
+        names.push( name).unwrap();
     }
 
-    for cap in re.captures_iter(text) 
+    for cap in re.captures_iter( text) 
     {
-        let mut groups = json::JsonValue::new_array();
+        let mut groups = json::array![];
 
         for g in cap.iter()
         {
-            let group;
-            if g.is_some()
+            if let Some(g) = g
             {
-                let g = g.unwrap();
-                group = json::array![ g.start(), g.end() ];
+                groups.push( g.start()).unwrap();
+                groups.push( g.end()).unwrap();
             }
             else
             {
-                group = json::array![ ];
+                groups.push( -1).unwrap();
+                groups.push( -1).unwrap();
             }
-
-            groups.push(group).unwrap();
         }
 
-        matches.push(groups).unwrap();
+        matches.push( groups).unwrap();
     }
 
     let output = json::object!
@@ -178,9 +152,9 @@ fn main()
         matches: matches
     };
 
-    let output_json = json::stringify(output);
+    let output_json = json::stringify( output);
 
-    println!("{}", output_json);
+    println!( "{}", output_json);
 
     return;
 }

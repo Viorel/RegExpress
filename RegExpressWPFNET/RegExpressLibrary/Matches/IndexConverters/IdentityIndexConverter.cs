@@ -8,8 +8,8 @@ public sealed class IdentityIndexConverter : IndexConverter
     {
     }
 
-    public override Coordinates ConvertIndexLength( int nativeStart, int nativeLength )
+    public override Coordinates ConvertIndexLength( int nativeIndex, int nativeLength )
     {
-        return new Coordinates( nativeStart, nativeLength, nativeStart, nativeLength );
+        return new Coordinates( nativeIndex, nativeLength, nativeIndex, nativeLength );
     }
 }

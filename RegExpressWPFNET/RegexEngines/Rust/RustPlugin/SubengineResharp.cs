@@ -34,13 +34,6 @@ class SubengineResharp( Options options ) : RegexSubengine
         };
     }
 
-    sealed class Rootobject
-    {
-        public required string?[] names { get; set; }
-        public required int[][] matches { get; set; }
-    }
-
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.crate == CrateEnum.resharp );
@@ -93,63 +86,9 @@ class SubengineResharp( Options options ) : RegexSubengine
 #else
         Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
+        if( root_object == null ) throw new Exception( "Invalid response." );
 
-
-        if( root_object == null ) throw new Exception( "Null response" );
-
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( int[] native_match in root_object.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch match;
-
-            {
-                // match and default group
-
-                int native_start = native_match[0];
-                int native_end = native_match[1];
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                match.AddDefaultGroup( );
-            }
-
-            {
-                // other groups
-
-                for( int i = 2; i < native_match.Length; i += 2 )
-                {
-                    int group_index = i / 2;
-
-                    string? name = root_object.names[group_index];
-                    if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                    int native_start = native_match[i];
-                    int native_end = native_match[i + 1];
-
-                    bool success = native_start >= 0 && native_end >= 0;
-
-                    if( !success )
-                    {
-                        match.AddFailedGroup( name );
-                    }
-                    else
-                    {
-                        Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                        match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                    }
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )

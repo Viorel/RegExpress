@@ -50,12 +50,12 @@ fn main()
 
     if ! input_json["use_builder"].is_boolean()
     {
-        eprintln!("\"use_builder\" not specified");
+        eprintln!( "\"use_builder\" not specified");
 
         return;
     }
 
-    let use_builder = input_json["use_builder"].as_bool().unwrap_or(false);
+    let use_builder = input_json["use_builder"].as_bool().unwrap_or( false);
     let pattern = input_json["pattern"].as_str().unwrap_or( "");
     let text = input_json["text"].as_str().unwrap_or( "");
     let options = &input_json["options"];
@@ -68,7 +68,7 @@ fn main()
     }
     else
     {
-        let mut reb = real_regex::RegexBuilder::new(pattern);
+        let mut reb = real_regex::RegexBuilder::new( pattern);
 
         reb.case_insensitive( options["case_insensitive"].as_bool().unwrap_or( false));
         reb.multi_line( options["multi_line"].as_bool().unwrap_or( false));
@@ -104,32 +104,30 @@ fn main()
 
     let re = re.unwrap();
 
-    let mut names = json::JsonValue::new_array();
-    let mut matches = json::JsonValue::new_array();
+    let mut names = json::array![];
+    let mut matches = json::array![];
 
     for name in re.capture_names()
     {
-        names.push( name.unwrap_or( "")).unwrap();
+        names.push( name).unwrap();
     }
 
     for cap in re.captures_iter( text) 
     {
-        let mut groups = json::JsonValue::new_array();
+        let mut groups = json::array![];
 
         for g in cap.iter()
         {
-            let group;
-            if g.is_some()
+            if let Some(g) = g
             {
-                let g = g.unwrap();
-                group = json::array![ g.start(), g.end() ];
+                groups.push( g.start()).unwrap();
+                groups.push( g.end()).unwrap();
             }
             else
             {
-                group = json::array![ ];
+                groups.push( -1).unwrap();
+                groups.push( -1).unwrap();
             }
-
-            groups.push( group).unwrap();
         }
 
         matches.push( groups).unwrap();

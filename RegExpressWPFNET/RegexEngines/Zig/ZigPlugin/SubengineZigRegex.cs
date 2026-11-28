@@ -85,24 +85,17 @@ class SubengineZigRegex( Options options ) : RegexSubengine
         };
     }
 
-    class RootObject
+    class Rootobject
     {
-        public string[]? names { get; set; }
-        public Match[]? matches { get; set; }
+        public required string[]? names { get; set; }
+        public required Match[] matches { get; set; }
     }
 
     public class Match
     {
-        public int start { get; set; }
-        public int length { get; set; }
-        public Group[]? groups { get; set; }
+        public required int[] range { get; set; }
+        public required string?[] groups { get; set; }
     }
-
-    public class Group
-    {
-        public string? value { get; set; }
-    }
-
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
@@ -142,9 +135,9 @@ class SubengineZigRegex( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        RootObject? response = JsonSerializer.Deserialize<RootObject>( output, JsonOptions );
+        Rootobject? response = JsonSerializer.Deserialize<Rootobject>( output, JsonOptions );
 #else
-        RootObject? response = JsonSerializer.Deserialize<RootObject>( ph.OutputStream, JsonOptions );
+        Rootobject? response = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream, JsonOptions );
 #endif
 
         if( response == null ) throw new Exception( "Null response" );
@@ -153,27 +146,27 @@ class SubengineZigRegex( Options options ) : RegexSubengine
         Utf8IndexConverter index_converter = new( text );
         SimpleTextGetter? stg = new( text );
 
-        foreach( var m in response.matches! )
+        foreach( Match m in response.matches! )
         {
             if( cnc.IsCancellationRequested ) break;
 
-            SimpleMatch? match = null;
+            SimpleMatch match;
 
-            int native_index = m.start;
-            int native_length = m.length;
-
-            Debug.Assert( match == null );
-
-            match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
-            match.AddDefaultGroup( );
-
-            for( int group_index = 0; group_index < m.groups!.Length; group_index++ )
             {
-                string? value = m.groups[group_index].value;
-                bool success = value != null;
+                int native_start = m.range[0];
+                int native_end = m.range[1];
 
-                string? name = response.names?[group_index];
-                name ??= ( group_index + 1 ).ToString( CultureInfo.InvariantCulture );
+                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match.AddDefaultGroup( );
+            }
+
+            for( int i = 0; i < m.groups.Length; i++ )
+            {
+                string? value = m.groups[i];
+                bool success = !string.IsNullOrEmpty( value );
+
+                string? name = response.names?[i];
+                name ??= ( i + 1 ).ToString( CultureInfo.InvariantCulture );
 
                 if( !success )
                 {

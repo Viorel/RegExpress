@@ -20,13 +20,9 @@ const INPUT_TYPE = struct {
     flags: FLAG_TYPE = .{},
 };
 
-const MATCH = struct {
-    start: usize,
-    length: usize,
-};
-
 const OUTPUT = struct {
-    matches: ?[]MATCH,
+    //names: ?[][]u8, // 'names' not available yet
+    matches: ?[][2]usize,
 };
 
 pub fn main1(init: std.process.Init) !void {
@@ -53,8 +49,8 @@ pub fn main1(init: std.process.Init) !void {
     //defer input_parsed_object.deinit();
 
     const input_object = input_parsed_object.value;
-    const input_flags = input_object.flags;
-    const is_debug = input_flags.is_debug;
+    //const input_flags = input_object.flags;
+    //const is_debug = input_flags.is_debug;
 
     // TODO: flags
 
@@ -64,7 +60,7 @@ pub fn main1(init: std.process.Init) !void {
     var re = try pzre.regex.compile(arch, config, allocator, input_object.pattern);
     var ctx = try re.initContext(allocator);
 
-    var matches_arr: std.ArrayList(MATCH) = .empty;
+    var matches_arr: std.ArrayList([2]usize) = .empty;
 
     var previous_start: ?usize = null;
     var iter = re.matchIter(&ctx, input_object.text);
@@ -74,12 +70,12 @@ pub fn main1(init: std.process.Init) !void {
 
         previous_start = m.loc.start;
 
-        try matches_arr.append(allocator, MATCH{ .start = m.loc.start, .length = m.loc.len() });
+        try matches_arr.append(allocator, .{ m.loc.start, m.loc.end });
     }
 
     const output_object: OUTPUT = .{ .matches = matches_arr.items };
 
-    const json_options: std.json.Stringify.Options = .{ .whitespace = if (is_debug) .indent_2 else .minified };
+    const json_options: std.json.Stringify.Options = .{ .whitespace = .minified };
 
     const output_json = try std.fmt.allocPrint(allocator, "{f}\n", .{std.json.fmt(output_object, json_options)});
 

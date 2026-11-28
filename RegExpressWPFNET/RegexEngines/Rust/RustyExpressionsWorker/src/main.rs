@@ -86,7 +86,7 @@ fn main()
             "OnigSyntaxPosixExtended" => rusty_expressions::Syntax::posix_extended(),
             "OnigSyntaxPython" => rusty_expressions::Syntax::python(),
             //"OnigSyntaxRuby" => rusty_expressions::Syntax::ruby(), // (missing)
-            _ => panic!("Invalid syntax: '{}'", input_options["syntax"].as_str().unwrap_or( ""))
+            _ => panic!( "Invalid syntax: '{}'", input_options["syntax"].as_str().unwrap_or( ""))
         };
 
     let mut match_param = rusty_expressions::MatchParam::default();
@@ -122,7 +122,7 @@ fn main()
             syntax
             );
 
-    if let Err(err) = re
+    if let Err( err) = re
     {
         eprintln!( "{}", err);
 
@@ -134,8 +134,8 @@ fn main()
     let text_bytes = text.as_bytes();
     let mut start = 0;
 
-    let mut all_matches = json::array![];
-    let mut all_names: Option<Vec<Option<String>>> = None;
+    let mut names: Option<Vec<Option<String>>> = None;
+    let mut matches = json::array![];
 
     while start <= text_bytes.len()
     {
@@ -157,9 +157,9 @@ fn main()
 
         let native_match = native_match.unwrap();
 
-        if all_names.is_none()
+        if names.is_none()
         {
-            all_names = Some( native_match.names.clone());
+            names = Some( native_match.names.clone());
         }
 
         let mut one_match = json::array![];
@@ -167,15 +167,14 @@ fn main()
     
         for native_group in &native_match.captures
         {
-            let mut main_group = json::array![];
             let mut captures = json::array![];
 
             match native_group
             {
                 Some( native_group) => 
                 {
-                    main_group.push( native_group.start).unwrap();
-                    main_group.push( native_group.end).unwrap();
+                    captures.push( native_group.start).unwrap();
+                    captures.push( native_group.end).unwrap();
 
                     native_match.traverse_history(|n, _|
                     {
@@ -193,23 +192,17 @@ fn main()
                 },
                 None => 
                 {
-                    main_group.push( -1).unwrap();
-                    main_group.push( -1).unwrap();
+                    //captures.push( -1).unwrap();
+                    //captures.push( -1).unwrap();
                 }
             }
 
-            let one_group = json::object! 
-            {
-                g: main_group,
-                c: captures, //( !captures.is_empty()).then_some( captures) // non-"idiotomatic": if captures.len() == 0 { None } else { Some(captures) }
-            };
-
-            one_match.push( one_group).unwrap();
+            one_match.push( captures).unwrap();
 
             group_index += 1;
         }
 
-        all_matches.push( one_match).unwrap();
+        matches.push( one_match).unwrap();
 
         if ! find_all 
         {
@@ -261,11 +254,11 @@ fn main()
 
     let output = json::object! 
         {
-            matches: all_matches,
-            names: all_names,
+            matches: matches,
+            names: names,
         };
 
-    let output_json = json::stringify(output);
+    let output_json = json::stringify( output);
 
     println!( "{}", output_json);
 

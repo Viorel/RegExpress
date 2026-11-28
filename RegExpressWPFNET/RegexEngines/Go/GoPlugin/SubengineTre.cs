@@ -35,11 +35,6 @@ class SubengineTre( Options options ) : RegexSubengine
         };
     }
 
-    public class RootObject
-    {
-        public required int[][] Matches { get; set; }
-    }
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.Package == PackageEnum.tre );
@@ -85,78 +80,18 @@ class SubengineTre( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( output );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
 #else
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( ph.OutputStream );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        List<IMatch> matches = [];
+        if( root_object.Matches == null || root_object.Matches.Length == 0 ) return RegexMatches.Empty;
 
-        if( root_object.Matches != null )
-        {
-            SimpleTextGetter stg = new( text );
-            CodepointIndexConverter index_converter = new( text );
+        if( options.NoSub ) throw new Exception( "Match found, but details are not reported due to NoSub option." );
 
-            foreach( int[] m in root_object.Matches )
-            {
-                if( cnc.IsCancellationRequested ) break;
-
-                if( m.Length < 2 || ( m.Length % 2 ) != 0 ) throw new Exception( $"Invalid length: {m.Length}." );
-
-                if( options.NoSub )
-                {
-                    throw new Exception( "Match found, but details are not reported due to NoSub option." );
-                }
-
-                SimpleMatch match;
-
-                {
-                    // main group
-
-                    int native_start = m[0];
-                    int native_end = m[1];
-
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                    match.AddDefaultGroup( );
-                }
-
-                {
-                    // other groups
-
-                    for( int i = 2; i < m.Length; i += 2 )
-                    {
-                        int group_index = i / 2;
-
-                        string? name = null; // no yet named groups
-                        if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                        bool success = m[i] >= 0 && m[i + 1] >= 0;
-
-                        if( !success )
-                        {
-                            match.AddFailedGroup( name );
-                        }
-                        else
-                        {
-                            int native_start = m[i];
-                            int native_end = m[i + 1];
-
-                            Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                            match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                        }
-                    }
-                }
-
-                matches.Add( match );
-            }
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, isCodepoint: true );
     }
 
     static string GetWorkerExePath( )

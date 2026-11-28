@@ -1,10 +1,7 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
-using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -33,11 +30,6 @@ class SubengineMvzr( Options options ) : RegexSubengine
         };
     }
 
-    public class RootObject
-    {
-        public required int[][] matches { get; set; }
-    }
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.Library == RegexLibraryEnum.Mvzr );
@@ -63,32 +55,17 @@ class SubengineMvzr( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-        RootObject? response = JsonSerializer.Deserialize<RootObject>( ph.OutputStream );
+#if DEBUG
+        using StreamReader sr = new( ph.OutputStream );
+        string output = sr.ReadToEnd( );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+#else
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+#endif
 
-        if( response == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Null response" );
 
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( int[] m in response.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            Debug.Assert( m.Length == 2 );
-
-            int native_start = m[0];
-            int native_end = m[1];
-
-            Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-            SimpleMatch match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-            match.AddDefaultGroup( );
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )

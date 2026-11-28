@@ -24,44 +24,69 @@ internal static class CommonUtilities
 {
     public static RegexMatches ProcessResponse( ICancellable cnc, string text, OutputMatch[]? outputMatches )
     {
+        if( outputMatches == null ) return RegexMatches.Empty;
+
         List<IMatch> matches = [];
+        SimpleTextGetter stg = new( text );
+        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
 
-        if( outputMatches != null )
+        foreach( var native_match in outputMatches )
         {
-            SimpleTextGetter stg = new( text );
-            IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+            if( cnc.IsCancellationRequested ) break;
 
-            foreach( var native_match in outputMatches )
+            SimpleMatch match;
+
             {
-                if( cnc.IsCancellationRequested ) break;
+                // match and default group
 
-                SimpleMatch match;
+                int[] g = native_match.UnnamedGroups[0]!;
+                Debug.Assert( g != null && g.Length == 2 );
 
+                int native_start = g[0];
+                int native_end = g[1];
+                Debug.Assert( native_start >= 0 && native_end >= native_start );
+
+                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match.AddDefaultGroup( );
+            }
+
+            {
+                // other groups (including named groups)
+
+                for( int group_index = 1; group_index < native_match.UnnamedGroups.Length; group_index++ )
                 {
-                    // match and default group
+                    string name = group_index.ToString( CultureInfo.InvariantCulture );
 
-                    int[] g = native_match.UnnamedGroups[0]!;
-                    Debug.Assert( g != null && g.Length == 2 );
+                    int[]? g = native_match.UnnamedGroups[group_index];
+                    Debug.Assert( g == null || g.Length == 0 || g.Length == 2 );
 
-                    int native_start = g[0];
-                    int native_end = g[1];
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                    match.AddDefaultGroup( );
-                }
-
-                {
-                    // other groups (including named groups)
-
-                    for( int group_index = 1; group_index < native_match.UnnamedGroups.Length; group_index++ )
+                    if( g == null || g.Length == 0 || g[0] < 0 || g[1] < 0 )
                     {
-                        string name = group_index.ToString( CultureInfo.InvariantCulture );
+                        match.AddFailedGroup( name );
+                    }
+                    else
+                    {
+                        int native_start = g[0];
+                        int native_end = g[1];
+                        Debug.Assert( native_start >= 0 && native_end >= native_start );
 
-                        int[]? g = native_match.UnnamedGroups[group_index];
+                        match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    }
+                }
+            }
+
+            {
+                // named groups
+
+                if( native_match.NamedGroups != null )
+                {
+                    foreach( var kvp in native_match.NamedGroups )
+                    {
+                        string name = kvp.Key;
+                        int[]? g = kvp.Value;
                         Debug.Assert( g == null || g.Length == 0 || g.Length == 2 );
 
-                        if( g == null || g.Length == 0 || g[0] < 0 || g[1] < 0 )
+                        if( g == null || g.Length == 0 || g[0] < 0 || g[1] < 0 ) // (failed named groups are not actually included)
                         {
                             match.AddFailedGroup( name );
                         }
@@ -76,34 +101,7 @@ internal static class CommonUtilities
                     }
                 }
 
-                {
-                    // named groups
-
-                    if( native_match.NamedGroups != null )
-                    {
-                        foreach( var kvp in native_match.NamedGroups )
-                        {
-                            string name = kvp.Key;
-                            int[]? g = kvp.Value;
-                            Debug.Assert( g == null || g.Length == 0 || g.Length == 2 );
-
-                            if( g == null || g.Length == 0 || g[0] < 0 || g[1] < 0 ) // (failed named groups are not actually included)
-                            {
-                                match.AddFailedGroup( name );
-                            }
-                            else
-                            {
-                                int native_start = g[0];
-                                int native_end = g[1];
-                                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                                match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                            }
-                        }
-                    }
-
-                    matches.Add( match );
-                }
+                matches.Add( match );
             }
         }
 

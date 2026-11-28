@@ -36,25 +36,6 @@ partial class SubengineRegexr( Options options ) : RegexSubengine
         };
     }
 
-    public class Rootobject
-    {
-        public required string[] names { get; set; }
-        public required Match[] matches { get; set; }
-    }
-
-    public class Match
-    {
-        public required int[][] g { get; set; }
-        public required Ng[] ng { get; set; }
-    }
-
-    public class Ng
-    {
-        public required string n { get; set; }
-        public required int[] g { get; set; }
-    }
-
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.crate == CrateEnum.regexr );
@@ -98,76 +79,14 @@ partial class SubengineRegexr( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
 #else
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
 #endif
 
-        if( root_object == null || root_object.matches == null || root_object.names == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Null response" );
 
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( var m in root_object.matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch? match = null;
-
-            for( int group_index = 0; group_index < m.g.Length; group_index++ )
-            {
-                int[] g = m.g[group_index];
-                bool success = g.Length == 2;
-
-                int native_start = success ? g[0] : 0;
-                int native_end = success ? g[1] : 0;
-
-                if( group_index == 0 )
-                {
-                    Debug.Assert( match == null );
-                    Debug.Assert( success );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                }
-
-                Debug.Assert( match != null );
-
-                string name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            Debug.Assert( match != null );
-
-            foreach( var ng in m.ng )
-            {
-                bool success = ng.g.Length == 2;
-
-                if( !success )
-                {
-                    match.AddFailedGroup( ng.n );
-                }
-                else
-                {
-                    int native_start = ng.g[0];
-                    int native_end = ng.g[1];
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), ng.n );
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object );
     }
 
     private static string? AdjustErrorMessage( string error, string pattern )

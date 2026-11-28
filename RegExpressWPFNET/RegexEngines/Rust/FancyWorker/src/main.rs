@@ -146,7 +146,7 @@ fn main()
 
     for name in re.capture_names()
     {
-        names.push( name.unwrap_or( "")).unwrap();
+        names.push( name).unwrap();
     }
 
     for cap0 in re.captures_iter_input( fancy_regex::RegexInput::new(text).start_text( start_text).end_text( end_text)) 
@@ -165,19 +165,16 @@ fn main()
 
         for g in cap.iter()
         {
-            let group;
-
-            if g.is_some()
+            if let Some(g) = g
             {
-                let g = g.unwrap();
-                group = json::array![ g.start(), g.end() ];
+                groups.push( g.start()).unwrap();
+                groups.push( g.end()).unwrap();
             }
             else
             {
-                group = json::array![];
+                groups.push( -1).unwrap();
+                groups.push( -1).unwrap();
             }
-
-            groups.push( group).unwrap();
         }
 
         matches.push( groups).unwrap();

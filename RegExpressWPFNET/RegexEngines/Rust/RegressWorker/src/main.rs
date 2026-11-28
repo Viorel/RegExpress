@@ -17,8 +17,8 @@ fn main()
     {
         let err = r.unwrap_err();
 
-        eprintln!("Failed to read from 'stdin'");
-        eprintln!("{}", err);
+        eprintln!( "Failed to read from 'stdin'");
+        eprintln!( "{}", err);
 
         return;
     }
@@ -27,14 +27,14 @@ fn main()
 
 //println!("D: Input '{}'", input);
 
-    let input_json = json::parse(&input);
+    let input_json = json::parse( &input);
 
     if input_json.is_err()
     {
         let err = input_json.unwrap_err();
 
-        eprintln!("Failed to parse input: {}", err);
-        eprintln!("Input: '{}'", input);
+        eprintln!( "Failed to parse input: {}", err);
+        eprintln!( "Input: '{}'", input);
 
         return;
     }
@@ -43,64 +43,61 @@ fn main()
 
     if ! input_json.is_object()
     {
-        eprintln!("Bad json: {}", input);
+        eprintln!( "Bad json: {}", input);
 
         return;
     }
 
-    let pattern = input_json["pattern"].as_str().unwrap_or("");
-    let text = input_json["text"].as_str().unwrap_or("");
+    let pattern = input_json["pattern"].as_str().unwrap_or( "");
+    let text = input_json["text"].as_str().unwrap_or( "");
     let options = &input_json["options"];
 
     let mut flags = regress::Flags::new(std::iter::empty::<u32>());
-    flags.icase = options["case_insensitive"].as_bool().unwrap_or(false);
-    flags.multiline = options["multi_line"].as_bool().unwrap_or(false);
-    flags.dot_all = options["dot_matches_new_line"].as_bool().unwrap_or(false);
-    flags.no_opt = options["no_opt"].as_bool().unwrap_or(false);
-    flags.unicode = options["unicode"].as_bool().unwrap_or(false);
-    flags.unicode_sets = options["unicode_sets"].as_bool().unwrap_or(false);
+    flags.icase = options["case_insensitive"].as_bool().unwrap_or( false);
+    flags.multiline = options["multi_line"].as_bool().unwrap_or( false);
+    flags.dot_all = options["dot_matches_new_line"].as_bool().unwrap_or( false);
+    flags.no_opt = options["no_opt"].as_bool().unwrap_or( false);
+    flags.unicode = options["unicode"].as_bool().unwrap_or( false);
+    flags.unicode_sets = options["unicode_sets"].as_bool().unwrap_or( false);
 
-    match regress::Regex::with_flags(pattern, flags)
+    let null_thing: Option<i32> = None;
+
+    match regress::Regex::with_flags( pattern, flags)
     {
-        Ok(re) =>
+        Ok( re) =>
         {
-            let mut matches = json::JsonValue::new_array();
+            let mut matches = json::array![];
 
-            for m in re.find_iter(text) 
+            for m in re.find_iter( text) 
             {
-                let mut groups = json::JsonValue::new_array();
+                let mut groups = json::array![];
 
                 for g in m.groups()
                 {
-                    let group;
-
-                    if g.is_some() 
+                    if let Some(g) = g
                     {
-                        let gu = g.unwrap();
-                        group = json::array![ gu.start, gu.end ];
+                        groups.push( g.start).unwrap();
+                        groups.push( g.end).unwrap();
                     }
                     else
                     {
-                        group = json::array![ ];
+                        groups.push( -1).unwrap();
+                        groups.push( -1).unwrap();
                     }
-
-                    groups.push(group).unwrap();
                 }
 
-                let mut named_groups = json::JsonValue::new_array();
+                let mut named_groups = json::array![];
 
-                for (n, v) in m.named_groups()
+                for (n, r) in m.named_groups()
                 {
                     let named_group;
 
-                    if v.is_some()
+                    if let Some(r) = r
                     {
-                        let vu = v.unwrap();
-
                         named_group = json::object!
                         {
                             n: n,
-                            r: json::array![ vu.start, vu.end ]
+                            r: json::array![ r.start, r.end ]
                         };
                     }
                     else
@@ -108,11 +105,11 @@ fn main()
                         named_group = json::object!
                         {
                             n: n,
-                            r: json::array![ ]
+                            r: null_thing
                         };
                     }
 
-                    named_groups.push(named_group).unwrap();
+                    named_groups.push( named_group).unwrap();
                 }
 
                 let one_match = json::object!
@@ -121,17 +118,17 @@ fn main()
                     ng: named_groups
                 };
 
-                matches.push(one_match).unwrap();
+                matches.push( one_match).unwrap();
             }
 
-            let output_json = json::stringify(matches);
+            let output_json = json::stringify( json::object! { matches: matches });
 
-            println!("{}", output_json);
+            println!( "{}", output_json);
         },
 
-        Err(err) =>
+        Err( err) =>
         {
-            eprintln!("{err}");
+            eprintln!( "{err}");
         }
     }
 

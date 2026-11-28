@@ -40,14 +40,8 @@ partial class SubengineRustyExpressions( Options options ) : RegexSubengine
 
     public class Rootobject
     {
-        public required Match[][] matches { get; set; }
+        public required int[][][] matches { get; set; }
         public required string[] names { get; set; }
-    }
-
-    public class Match
-    {
-        public required int[] g { get; set; }
-        public required int[] c { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -124,57 +118,72 @@ partial class SubengineRustyExpressions( Options options ) : RegexSubengine
         Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
-        if( root_object == null || root_object.matches == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Invalid response." );
+
+        if( root_object.matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
         Utf8IndexConverter index_converter = new( text );
         SimpleTextGetter? stg = new( text );
 
-        foreach( Match[] m in root_object.matches )
+        foreach( int[][] m in root_object.matches )
         {
             if( cnc.IsCancellationRequested ) break;
+
+            // match and default group
 
             SimpleMatch? match = null;
 
             {
-                int native_start = m[0].g[0];
-                int native_end = m[0].g[1];
+                int native_start = m[0][0];
+                int native_end = m[0][1];
+
+                Debug.Assert( native_start >= 0 && native_end >= native_start );
 
                 match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
                 match.AddDefaultGroup( );
             }
 
+            // other groups and captures
+
             for( int group_index = 1; group_index < m.Length; group_index++ )
             {
-                int native_start = m[group_index].g[0];
-                int native_end = m[group_index].g[1];
+                string? name = group_index >= root_object.names.Length ? null : root_object.names[group_index];
+                if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
 
-                bool success = native_start >= 0 && native_end >= 0;
+                int[] captures = m[group_index];
 
-                string? name = group_index < root_object.names.Length ? root_object.names[group_index] : null;
-                name ??= group_index.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
+                if( captures.Length == 0 ) // failed
                 {
                     match.AddFailedGroup( name );
                 }
                 else
                 {
-                    Debug.Assert( match != null );
+                    SimpleGroup group;
 
-                    SimpleGroup added_group = match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-
-                    // Captures
-
-                    if( ( m[group_index].c.Length % 2 ) != 0 ) throw new Exception( $"Invalid length of captures: {m[group_index].c.Length}." );
-
-                    for( int i = 0; i < m[group_index].c.Length; i += 2 )
                     {
-                        int c_native_start = m[group_index].c[i];
-                        int c_native_end = m[group_index].c[i + 1];
-                        Debug.Assert( c_native_start >= 0 && c_native_end >= c_native_start );
+                        // group
 
-                        added_group.AddCapture( index_converter.ConvertStartEnd( c_native_start, c_native_end ) );
+                        int native_start = captures[0];
+                        int native_end = captures[1];
+
+                        Debug.Assert( native_start >= 0 && native_end >= native_start );
+
+                        group = match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    }
+
+                    {
+                        // captures
+
+                        for( int k = 2; k < captures.Length; k += 2 ) // skip group, already added
+                        {
+                            int native_start = captures[k];
+                            int native_end = captures[k + 1];
+
+                            Debug.Assert( native_start >= 0 && native_end >= native_start );
+
+                            group.AddCapture( index_converter.ConvertStartEnd( native_start, native_end ) );
+                        }
                     }
                 }
             }

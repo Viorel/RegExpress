@@ -36,6 +36,12 @@ class SubengineAnre( Options options ) : RegexSubengine
         };
     }
 
+    sealed class Rootobject
+    {
+        [JsonPropertyName( "matches" )]
+        required public GroupResponse[][]? matches { get; set; }
+    }
+
     sealed class GroupResponse
     {
         [JsonPropertyName( "n" )]
@@ -43,12 +49,6 @@ class SubengineAnre( Options options ) : RegexSubengine
 
         [JsonPropertyName( "r" )]
         required public int[]? range { get; set; } // start, end
-    }
-
-    sealed class MatchesResponse
-    {
-        [JsonPropertyName( "matches" )]
-        required public GroupResponse[][]? matches { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -84,15 +84,21 @@ class SubengineAnre( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-        MatchesResponse? response = JsonSerializer.Deserialize<MatchesResponse>( ph.OutputStream );
+#if DEBUG
+        using StreamReader sr = new( ph.OutputStream );
+        string output = sr.ReadToEnd( );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+#else
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+#endif
 
-        if( response == null || response.matches == null ) throw new Exception( "Null response" );
+        if( root_object == null || root_object.matches == null ) throw new Exception( "Null response" );
 
         List<IMatch> matches = [];
         Utf8IndexConverter index_converter = new( text );
         SimpleTextGetter stg = new( text );
 
-        foreach( var m in response.matches )
+        foreach( var m in root_object.matches )
         {
             if( cnc.IsCancellationRequested ) break;
 

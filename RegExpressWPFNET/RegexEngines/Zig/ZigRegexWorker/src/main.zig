@@ -28,15 +28,9 @@ const INPUT_TYPE = struct {
     flags: FLAG_TYPE = .{},
 };
 
-const GROUP = struct {
-    value: ?[]const u8,
-    span: ?[2]usize,
-};
-
 const MATCH = struct {
-    start: usize,
-    length: usize,
-    groups: ?[]GROUP,
+    range: [2]usize,
+    groups: [][]const u8,
 };
 
 const OUTPUT = struct {
@@ -108,7 +102,7 @@ pub fn main1(init: std.process.Init) !void {
     var matches_arr: std.ArrayList(MATCH) = .empty;
 
     for (matches) |*m| {
-        var groups_arr: std.ArrayList(GROUP) = .empty;
+        var groups_arr: std.ArrayList([]const u8) = .empty;
 
         // std.debug.print("LenC {any}\n", .{m.captures.len});
         // std.debug.print("LenP {any}\n", .{m.captures_present.len});
@@ -116,7 +110,7 @@ pub fn main1(init: std.process.Init) !void {
 
         for (m.captures) |value| { // (no default group)
             //std.debug.print(" index {any} {any}\n", .{ group_index, 0 });
-            try groups_arr.append(allocator, GROUP{ .value = value, .span = null });
+            try groups_arr.append(allocator, value);
         }
 
         // for (m.captures_present, 0..) |is_present, group_index| { // (no default group)
@@ -128,7 +122,7 @@ pub fn main1(init: std.process.Init) !void {
         //     }
         // }
 
-        try matches_arr.append(allocator, MATCH{ .start = m.start, .length = m.end - m.start, .groups = groups_arr.items });
+        try matches_arr.append(allocator, MATCH{ .range = .{ m.start, m.end }, .groups = groups_arr.items });
     }
 
     output_object.matches = matches_arr.items;

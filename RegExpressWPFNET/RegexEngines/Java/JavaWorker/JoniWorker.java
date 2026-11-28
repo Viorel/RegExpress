@@ -4,6 +4,7 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import org.json.simple.JSONObject;
@@ -64,30 +65,23 @@ class JoniWorker
             org.joni.Regex regex = new org.joni.Regex( pattern_bytes, 0, pattern_bytes.length, options, UTF8Encoding.INSTANCE);
             org.joni.Matcher matcher = regex.matcher( text_bytes);
             
-            ArrayList<Object> all_matches = new ArrayList<>();
+            ArrayList<Object> matches = new ArrayList<>();
 
             for(int start = 0;;)
             {
                 int result = matcher.search( start, text_bytes.length, options);
-
                 if( result < 0) break;
             
                 org.joni.Region region = matcher.getEagerRegion();
 
                 // unnamed group, including main one
 
-                ArrayList<Object> unnamed_groups = new ArrayList<>();
+                ArrayList<Number> unnamed_groups = new ArrayList<>();
 
                 for( int i = 0; i < region.getNumRegs(); ++i)
                 {
-                    int begin = region.getBeg( i);
-                    int end = region.getEnd( i);
-
-                    ArrayList<Number> g = new ArrayList<>();
-                    g.add( begin);
-                    g.add( end);
-
-                    unnamed_groups.add( g);
+                    unnamed_groups.add( region.getBeg( i));
+                    unnamed_groups.add( region.getEnd( i));
                 }
 
                 // named group
@@ -103,26 +97,21 @@ class JoniWorker
                     for(int j = 0; j < br.length; ++j)
                     {
                         int number = br[j]; // can have many refs per name
-
-                        int begin = region.getBeg( number);
-                        int end = region.getEnd( number);
                         String name = new String( e.name, e.nameP, e.nameEnd - e.nameP, StandardCharsets.UTF_8);
 
-                        HashMap<String, Object> ng = new HashMap<>();
-                        ng.put( "n", name);
-                        ng.put( "s", begin);
-                        ng.put( "e", end);
+                        HashMap<String, Object> named_group = new HashMap<>();
+                        named_group.put( "r", Arrays.asList( region.getBeg( number), region.getEnd( number)));
+                        named_group.put( "n", name);
 
-                        named_groups.add( ng);
+                        named_groups.add( named_group);
                     }
                 }
 
-                HashMap<String, Object> one_match = new HashMap<>();
+                HashMap<String, Object> match = new HashMap<>();
+                match.put( "g", unnamed_groups);
+                match.put( "ng", named_groups);
 
-                one_match.put( "g", unnamed_groups);
-                one_match.put( "ng", named_groups);
-
-                all_matches.add( one_match);
+                matches.add( match);
 
                 if( ! find_all) break;
 
@@ -154,17 +143,14 @@ class JoniWorker
                 }
             }
 
-
             HashMap<String, Object> result = new HashMap<>();
-
-            result.put( "matches", all_matches);
+            result.put( "matches", matches);
 
             String json = JSONObject.toJSONString( result);
 
             OutLn( json);
 
             System.exit( 0);
-            return;
         } 
         catch( Exception e) 
         {

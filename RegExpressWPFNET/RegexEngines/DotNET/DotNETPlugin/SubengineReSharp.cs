@@ -1,15 +1,11 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
-using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 
 namespace DotNETPlugin;
@@ -31,11 +27,6 @@ class SubengineReSharp( Options options ) : RegexSubengine
             XLevel = XLevelEnum.none,
             FeatureMatrix = LazyFeatureMatrix.Value,
         };
-    }
-
-    public class Rootobject
-    {
-        public required int[][] Matches { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
@@ -80,31 +71,14 @@ class SubengineReSharp( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
 #else
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        List<SimpleMatch> matches = [];
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
-        SimpleTextGetter text_getter = new( text );
-
-        foreach( int[] m in root_object.Matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            int native_index = m[0];
-            int native_length = m[1];
-
-            SimpleMatch match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), text_getter );
-            match.AddDefaultGroup( );
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object );
     }
 
     static FeatureMatrix BuildFeatureMatrix( )

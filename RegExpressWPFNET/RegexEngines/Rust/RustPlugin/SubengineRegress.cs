@@ -36,24 +36,6 @@ class SubengineRegress( Options options ) : RegexSubengine
         };
     }
 
-    sealed class NamedGroupResponse
-    {
-        [JsonPropertyName( "n" )]
-        public string? Name { get; set; }
-
-        [JsonPropertyName( "r" )]
-        public int[]? Range { get; set; }
-    }
-
-    sealed class MatchResponse
-    {
-        [JsonPropertyName( "g" )]
-        public int[][]? Groups { get; set; }
-
-        [JsonPropertyName( "ng" )]
-        public NamedGroupResponse[]? NamedGroups { get; set; }
-    }
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.crate == CrateEnum.regress );
@@ -92,68 +74,17 @@ class SubengineRegress( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-        MatchResponse[]? response = JsonSerializer.Deserialize<MatchResponse[]>( ph.OutputStream );
+#if DEBUG
+        using StreamReader sr = new( ph.OutputStream );
+        string output = sr.ReadToEnd( );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
+#else
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
+#endif
 
-        if( response == null ) throw new Exception( "Null response" );
+        if( root_object == null ) throw new Exception( "Null response" );
 
-        List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
-        SimpleTextGetter? stg = new( text );
-
-        foreach( var m in response )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch? match = null;
-
-            List<string> assigned_names = [];
-
-            for( int group_index = 0; group_index < m.Groups!.Length; group_index++ )
-            {
-                int[] g = m.Groups[group_index];
-                bool success = g.Length == 2;
-
-                int native_start = success ? g[0] : 0;
-                int native_end = success ? g[1] : 0;
-
-                if( group_index == 0 )
-                {
-                    Debug.Assert( match == null );
-                    Debug.Assert( success );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                }
-
-                Debug.Assert( match != null );
-
-                string? name = null;
-                if( success )
-                {
-                    name = m.NamedGroups!
-                        .Where( ng => ng.Range?.Length == 2 && ng.Range[0] == g[0] && ng.Range[1] == g[1] )
-                        .Select( ng => ng.Name )
-                        .Where( n => !assigned_names.Contains( n! ) )
-                        .FirstOrDefault( );
-                    if( name != null ) assigned_names.Add( name );
-                }
-                if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
-                }
-            }
-
-            Debug.Assert( match != null );
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object );
     }
 
     static string GetWorkerExePath( )
