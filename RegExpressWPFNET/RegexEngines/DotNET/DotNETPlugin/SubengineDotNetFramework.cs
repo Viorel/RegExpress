@@ -90,7 +90,7 @@ class SubengineDotNetFramework( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object, IndexConverter.EncodingEnum.Identity, IndexConverter.RangeKindEnum.IndexLength );
     }
 
     public static string? GetVersion( ICancellable cnc )

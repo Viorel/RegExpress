@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Buffers;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -32,7 +33,7 @@ namespace LokadUtf8RegexWorker
 
         public sealed class Output
         {
-            public required string[] Names { get; init; }
+            public required List<string> Names { get; init; }
             public required List<List<List<int>>> Matches { get; init; }
         }
 
@@ -70,41 +71,46 @@ namespace LokadUtf8RegexWorker
 
                 byte[] text_bytes = Encoding.UTF8.GetBytes( text );
 
+                Lokad.Utf8Regex.Utf8RegexPolicy policy = new( )
+                {
+                    MatchTimeout = timeout,
+                };
+
+                Lokad.Utf8Regex.Utf8Regex regex = new( pattern, options, policy );
+
                 List<List<List<int>>> matches = [];
 
-                Lokad.Utf8Regex.Utf8Regex regex = new( pattern, options, timeout );
+                Lokad.Utf8Regex.Utf8RegexMatchCursor match_cursor = regex.CreateMatchCursor( text_bytes );
 
-                for( int start = 0; start <= text.Length; )
+                while( match_cursor.MoveNext( out Lokad.Utf8Regex.Utf8RangeMatch match ) )
                 {
-                    Lokad.Utf8Regex.Utf8MatchContext match = regex.MatchDetailedFromUtf16Offset( text_bytes, start );
-
                     if( !match.Success ) break;
 
-                    // ('IndexInBytes', 'LengthInBytes' give error in case of surrogate pairs)
+                    List<List<int>> groups = [[match.Value.StartOffsetInBytes, match.Value.EndOffsetInBytes]];
 
-                    List<List<int>> groups = [[match.IndexInUtf16, match.LengthInUtf16]];
-
-                    for( int group_index = 1; group_index < match.GroupCount; ++group_index ) // skip default group, already added
+                    for( int i = 1; i <= regex.CaptureGroupCount; ++i )
                     {
-                        Lokad.Utf8Regex.Utf8GroupContext group = match.GetGroup( group_index );
-
                         List<int> captures = [];
 
-                        if( !group.Success )
+                        if( !match.TryGetGroup( i, out Lokad.Utf8Regex.Utf8CaptureRange gr ) || !gr.Success )
                         {
                             // nothing added
                         }
                         else
                         {
-                            captures.Add( group.IndexInUtf16 );
-                            captures.Add( group.LengthInUtf16 );
+                            Debug.Assert( gr.Success );
 
-                            for( int capture_index = 0; capture_index < group.CaptureCount; ++capture_index )
+                            captures.Add( gr.StartOffsetInBytes );
+                            captures.Add( gr.EndOffsetInBytes );
+
+                            ReadOnlySpan<Lokad.Utf8Regex.Utf8CaptureRange> capture_ranges = match.GetCaptures( i );
+
+                            foreach( Lokad.Utf8Regex.Utf8CaptureRange capture_range in capture_ranges )
                             {
-                                Lokad.Utf8Regex.Utf8CaptureContext capture = group.GetCapture( capture_index );
+                                Debug.Assert( capture_range.Success );
 
-                                captures.Add( capture.IndexInUtf16 );
-                                captures.Add( capture.LengthInUtf16 );
+                                captures.Add( capture_range.StartOffsetInBytes );
+                                captures.Add( capture_range.EndOffsetInBytes );
                             }
                         }
 
@@ -112,33 +118,35 @@ namespace LokadUtf8RegexWorker
                     }
 
                     matches.Add( groups );
+                }
 
-                    // next start
+                List<string> names = [];
 
-                    if( match.LengthInUtf16 == 0 ) // empty match
+                for( int i = 0; i <= regex.CaptureGroupCount; ++i )
+                {
+                    byte[] buffer = [8];
+
+                    OperationStatus status = regex.TryCopyGroupNameUtf8( i, buffer.AsSpan( ), out int bytes_required );
+
+                    switch( status )
                     {
-                        start = match.IndexInUtf16;
-
-                        if( start < text.Length && char.IsHighSurrogate( text[start] ) )
-                        {
-                            start += 2;
-                        }
-                        else
-                        {
-                            ++start;
-                        }
-                    }
-                    else
-                    {
-                        Debug.Assert( start < match.IndexInUtf16 + match.LengthInUtf16 );
-
-                        start = match.IndexInUtf16 + match.LengthInUtf16;
+                    case OperationStatus.Done:
+                        names.Add( Encoding.UTF8.GetString( buffer[0..bytes_required] ) );
+                        break;
+                    case OperationStatus.DestinationTooSmall:
+                        buffer = new byte[bytes_required];
+                        status = regex.TryCopyGroupNameUtf8( i, buffer.AsSpan( ), out int _ );
+                        if( status != OperationStatus.Done ) throw new InvalidOperationException( "Failed to get group name" );
+                        names.Add( Encoding.UTF8.GetString( buffer[0..bytes_required] ) );
+                        break;
+                    default:
+                        throw new InvalidOperationException( "Failed to get group name" );
                     }
                 }
 
                 Output output = new( )
                 {
-                    Names = regex.GetGroupNames( ),
+                    Names = names,
                     Matches = matches
                 };
                 string json = JsonSerializer.Serialize( output );

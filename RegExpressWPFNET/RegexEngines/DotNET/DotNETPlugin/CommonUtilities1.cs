@@ -18,13 +18,13 @@ class Rootobject1
 
 static class CommonUtilities1
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject1 rootObject )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject1 rootObject, IndexConverter.EncodingEnum encoding, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.Matches.Length == 0 ) return RegexMatches.Empty;
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        IndexConverter index_converter = IndexConverter.Create( text, encoding );
 
         foreach( int[][] m in rootObject.Matches )
         {
@@ -35,12 +35,10 @@ static class CommonUtilities1
             SimpleMatch match;
 
             {
-                int native_index = m[0][0];
-                int native_length = m[0][1];
+                int native0 = m[0][0];
+                int native1 = m[0][1];
 
-                Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -64,12 +62,10 @@ static class CommonUtilities1
                     {
                         // group
 
-                        int native_index = captures[0];
-                        int native_length = captures[1];
+                        int native0 = captures[0];
+                        int native1 = captures[1];
 
-                        Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                        group = match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
+                        group = match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                     }
 
                     {
@@ -77,12 +73,10 @@ static class CommonUtilities1
 
                         for( int k = 2; k < captures.Length; k += 2 ) // skip group, already added
                         {
-                            int native_index = captures[k];
-                            int native_length = captures[k + 1];
+                            int native0 = captures[k];
+                            int native1 = captures[k + 1];
 
-                            Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                            group.AddCapture( index_converter.ConvertIndexLength( native_index, native_length ) );
+                            group.AddCapture( index_converter.Convert( native0, native1, rangeKind ) );
                         }
                     }
                 }
