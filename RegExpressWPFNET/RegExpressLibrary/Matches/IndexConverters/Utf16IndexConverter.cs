@@ -1,10 +1,10 @@
 ﻿namespace RegExpressLibrary.Matches.IndexConverters;
 
-public sealed class IdentityIndexConverter : IndexConverter
+public sealed class Utf16IndexConverter : IndexConverter
 {
-    public static IdentityIndexConverter Instance { get; } = new IdentityIndexConverter( );
+    public static Utf16IndexConverter Instance { get; } = new Utf16IndexConverter( );
 
-    private IdentityIndexConverter( )
+    private Utf16IndexConverter( )
     {
     }
 

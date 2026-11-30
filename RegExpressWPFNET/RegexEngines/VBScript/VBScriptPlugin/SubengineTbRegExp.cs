@@ -61,7 +61,7 @@ partial class SubengineTbRegExp( Options options ) : RegexSubengine
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
         List<SimpleMatch> matches = [];
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleTextGetter stg = new( text );
         SimpleMatch? current_match = null;
 

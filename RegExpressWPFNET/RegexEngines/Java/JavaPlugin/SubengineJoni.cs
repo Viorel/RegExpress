@@ -1,5 +1,6 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
+using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Diagnostics;
@@ -107,7 +108,7 @@ class SubengineJoni( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object, utf8: true, tryNames: true );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, tryNames: true, indexKind: IndexConverter.IndexKindEnum.Utf8, rangeKind: IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static FeatureMatrix BuildFeatureMatrix( )

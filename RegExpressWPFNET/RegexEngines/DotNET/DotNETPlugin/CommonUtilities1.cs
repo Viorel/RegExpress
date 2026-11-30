@@ -18,13 +18,13 @@ class Rootobject1
 
 static class CommonUtilities1
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject1 rootObject, IndexConverter.EncodingEnum encoding, IndexConverter.RangeKindEnum rangeKind )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject1 rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.Matches.Length == 0 ) return RegexMatches.Empty;
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IndexConverter index_converter = IndexConverter.Create( text, encoding );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
 
         foreach( int[][] m in rootObject.Matches )
         {

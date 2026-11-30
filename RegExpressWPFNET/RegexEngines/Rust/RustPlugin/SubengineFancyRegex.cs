@@ -1,12 +1,9 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -107,7 +104,7 @@ internal partial class SubengineFancyRegex( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     private static string? AdjustErrorMessage( string error, string pattern )

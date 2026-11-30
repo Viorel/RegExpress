@@ -69,7 +69,7 @@ partial class Subengine( Options options ) : RegexSubengine
 
         List<string?> names = [];
         List<IMatch> matches = [];
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleTextGetter stg = new( text );
         SimpleMatch? current_match = null;
         string? line;

@@ -83,7 +83,7 @@ class SubengineLokadUtf8Regex( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        return CommonUtilities1.ProcessResponse( cnc, text, root_object, IndexConverter.EncodingEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

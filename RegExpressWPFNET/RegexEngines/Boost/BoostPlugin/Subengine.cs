@@ -127,7 +127,7 @@ partial class Subengine( Options options ) : RegexSubengine
 
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleMatch? current_match = null;
         SimpleGroup? current_group = null;
 

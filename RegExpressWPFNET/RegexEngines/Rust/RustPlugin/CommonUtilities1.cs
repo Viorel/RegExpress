@@ -4,9 +4,7 @@ using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.Matches.Simple;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 
 namespace RustPlugin;
 
@@ -18,12 +16,12 @@ sealed class Rootobject
 
 internal static class CommonUtilities1
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
         SimpleTextGetter? stg = new( text );
 
         foreach( int[] m in rootObject.matches )
@@ -37,12 +35,10 @@ internal static class CommonUtilities1
             SimpleMatch match;
 
             {
-                int native_start = m[0];
-                int native_end = m[1];
+                int native0 = m[0];
+                int native1 = m[1];
 
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -52,13 +48,13 @@ internal static class CommonUtilities1
             {
                 int group_index = i / 2;
 
-                int native_start = m[i];
-                int native_end = m[i + 1];
+                int native0 = m[i];
+                int native1 = m[i + 1];
 
                 string? name = rootObject.names?[group_index];
                 if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
 
-                bool success = native_start >= 0 && native_end >= 0;
+                bool success = native0 >= 0 && native1 >= 0;
 
                 if( !success )
                 {
@@ -66,7 +62,7 @@ internal static class CommonUtilities1
                 }
                 else
                 {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                 }
             }
 

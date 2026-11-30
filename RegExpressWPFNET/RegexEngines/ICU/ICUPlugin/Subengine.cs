@@ -103,7 +103,7 @@ partial class Subengine( Options options ) : RegexSubengine
         // read matches
 
         List<IMatch> matches = [];
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleTextGetter? stg = new( text );
 
         for(; ; )

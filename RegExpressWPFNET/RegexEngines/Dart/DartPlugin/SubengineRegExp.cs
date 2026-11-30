@@ -116,7 +116,7 @@ class SubengineRegExp( Options options ) : RegexSubengine
 
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
 
         foreach( Match m in root_object.Matches )
         {

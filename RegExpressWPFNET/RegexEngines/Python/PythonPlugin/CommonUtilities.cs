@@ -15,11 +15,11 @@ namespace PythonPlugin;
 
 static partial class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, StreamReader streamReader )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, StreamReader streamReader, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        CodepointIndexConverter index_converter = new( text );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
         SimpleMatch? match = null;
         Dictionary<int, string> names = [];
         string? line;
@@ -54,21 +54,19 @@ static partial class CommonUtilities
                 break;
                 case "M":
                 {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
+                    int native0 = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
+                    int native1 = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
 
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                    match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                     matches.Add( match );
                 }
                 break;
                 case "g":
                 {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
+                    int native0 = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
+                    int native1 = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
 
-                    bool success = native_start >= 0;
+                    bool success = native0 >= 0 || native1 >= 0;
 
                     Debug.Assert( match != null );
 
@@ -83,20 +81,20 @@ static partial class CommonUtilities
                     }
                     else
                     {
-                        match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                        match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                     }
                 }
                 break;
                 case "c":
                 {
-                    int native_start = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
-                    int native_end = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
+                    int native0 = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
+                    int native1 = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
 
                     Debug.Assert( match != null );
 
                     SimpleGroup group = (SimpleGroup)match.Groups.Last( );
 
-                    group.AddCapture( index_converter.ConvertStartEnd( native_start, native_end ) );
+                    group.AddCapture( index_converter.Convert( native0, native1, rangeKind ) );
                 }
                 break;
                 default:

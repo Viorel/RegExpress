@@ -1,18 +1,13 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
-using System.Linq;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Threading;
 
 
@@ -94,7 +89,7 @@ partial class SubengineNodeJs( Options options ) : RegexSubengine
         if( root_object == null ) throw new Exception( "JavaScript failed." );
         if( !string.IsNullOrWhiteSpace( root_object.Error ) ) throw new Exception( root_object.Error );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetPluginDirectory( )

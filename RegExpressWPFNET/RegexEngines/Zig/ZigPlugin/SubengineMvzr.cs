@@ -1,5 +1,6 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
+using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Diagnostics;
@@ -65,7 +66,7 @@ class SubengineMvzr( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Null response" );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

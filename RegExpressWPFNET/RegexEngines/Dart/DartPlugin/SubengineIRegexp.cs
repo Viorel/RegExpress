@@ -87,7 +87,7 @@ class SubengineIRegexp( Options options ) : RegexSubengine
             List<IMatch> matches = [];
 
             SimpleTextGetter? stg = new( text );
-            IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+            Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
 
             SimpleMatch match = SimpleMatch.Create( index_converter.ConvertIndexLength( 0, text.Length ), stg );
             match.AddDefaultGroup( );

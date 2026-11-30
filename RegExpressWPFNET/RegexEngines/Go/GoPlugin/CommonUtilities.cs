@@ -17,13 +17,13 @@ internal sealed class Rootobject
 
 internal static class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject, bool isCodepoint )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.Matches == null || rootObject.Matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IndexConverter index_converter = isCodepoint ? new CodepointIndexConverter( text ) : new Utf8IndexConverter( text );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
 
         foreach( int[] m in rootObject.Matches )
         {
@@ -36,12 +36,10 @@ internal static class CommonUtilities
             // match and main group
 
             {
-                int native_start = m[0];
-                int native_end = m[1];
+                int native0 = m[0];
+                int native1 = m[1];
 
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -62,12 +60,10 @@ internal static class CommonUtilities
                 }
                 else
                 {
-                    int native_start = m[i];
-                    int native_end = m[i + 1];
+                    int native0 = m[i];
+                    int native1 = m[i + 1];
 
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                 }
             }
 

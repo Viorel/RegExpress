@@ -18,12 +18,12 @@ sealed class Rootobject
 
 static class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.matches == null || rootObject.matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
         SimpleTextGetter? stg = new( text );
 
         foreach( var m in rootObject.matches )
@@ -35,10 +35,10 @@ static class CommonUtilities
             SimpleMatch match;
 
             {
-                int native_start = m[0];
-                int native_end = m[1];
+                int native0 = m[0];
+                int native1 = m[1];
 
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -49,16 +49,16 @@ static class CommonUtilities
                 string? name = rootObject.names != null && group_index <= rootObject.names.Length ? rootObject.names[group_index - 1] : null;
                 name ??= group_index.ToString( CultureInfo.InvariantCulture );
 
-                int native_start = m[i];
-                int native_end = m[i + 1];
+                int native0 = m[i];
+                int native1 = m[i + 1];
 
-                if( native_start < 0 || native_end < 0 )
+                if( native0 < 0 || native1 < 0 )
                 {
                     match.AddFailedGroup( name );
                 }
                 else
                 {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                 }
             }
 

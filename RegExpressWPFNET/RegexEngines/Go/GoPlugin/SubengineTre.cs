@@ -1,12 +1,9 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -91,7 +88,7 @@ class SubengineTre( Options options ) : RegexSubengine
 
         if( options.NoSub ) throw new Exception( "Match found, but details are not reported due to NoSub option." );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object, isCodepoint: true );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

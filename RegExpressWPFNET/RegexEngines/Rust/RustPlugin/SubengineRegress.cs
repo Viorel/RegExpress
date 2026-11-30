@@ -1,17 +1,12 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 
 namespace RustPlugin;
@@ -84,7 +79,7 @@ class SubengineRegress( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Null response" );
 
-        return CommonUtilities2.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd ); 
     }
 
     static string GetWorkerExePath( )

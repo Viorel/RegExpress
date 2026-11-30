@@ -1,12 +1,9 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -88,7 +85,7 @@ class SubengineResharp( Options options ) : RegexSubengine
 #endif
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities1.ProcessResponse( cnc, text, root_object );
+        return CommonUtilities1.ProcessResponse(cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

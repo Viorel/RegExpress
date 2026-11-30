@@ -1,14 +1,10 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -82,7 +78,7 @@ partial class SubengineRe( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
-        return CommonUtilities.ProcessResponse( cnc, text, ph.StreamReader );
+        return CommonUtilities.ProcessResponse( cnc, text, ph.StreamReader, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     private static string? AdjustErrorMessage( string error, string text )

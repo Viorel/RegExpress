@@ -4,9 +4,7 @@ using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.Matches.Simple;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
-using System.Text;
 
 namespace RustPlugin;
 
@@ -31,12 +29,12 @@ sealed class Ng2
 
 internal static class CommonUtilities2
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject2 rootObject )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject2 rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.matches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
-        Utf8IndexConverter index_converter = new( text );
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
         SimpleTextGetter? stg = new( text );
 
         foreach( Match2 m in rootObject.matches )
@@ -50,12 +48,10 @@ internal static class CommonUtilities2
             SimpleMatch match;
 
             {
-                int native_start = m.g[0];
-                int native_end = m.g[1];
+                int native0 = m.g[0];
+                int native1 = m.g[1];
 
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -67,10 +63,10 @@ internal static class CommonUtilities2
 
                 int group_index = i / 2;
 
-                int native_start = m.g[i];
-                int native_end = m.g[i + 1];
+                int native0 = m.g[i];
+                int native1 = m.g[i + 1];
 
-                bool success = native_start >= 0 && native_end >= 0;
+                bool success = native0 >= 0 && native1 >= 0;
 
                 string name = group_index.ToString( CultureInfo.InvariantCulture );
 
@@ -80,7 +76,7 @@ internal static class CommonUtilities2
                 }
                 else
                 {
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                 }
             }
 
@@ -100,12 +96,10 @@ internal static class CommonUtilities2
                 {
                     if( ng.r!.Length != 2 ) throw new Exception( $"Invalid length: {ng.r.Length}." );
 
-                    int native_start = ng.r[0];
-                    int native_end = ng.r[1];
+                    int native0 = ng.r[0];
+                    int native1 = ng.r[1];
 
-                    Debug.Assert( native_start >= 0 && native_end >= native_start );
-
-                    match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), ng.n );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), ng.n );
                 }
             }
 

@@ -1,20 +1,13 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
-using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
-using System.Threading;
 
 
 namespace JavaScriptPlugin;
@@ -93,7 +86,7 @@ partial class SubengineJint( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "JavaScript failed." );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

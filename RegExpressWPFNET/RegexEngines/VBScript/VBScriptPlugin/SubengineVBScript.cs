@@ -74,7 +74,7 @@ partial class SubengineVBScript( Options options ) : RegexSubengine
         }
 
         List<SimpleMatch> matches = [];
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleTextGetter stg = new( text );
         SimpleMatch? current_match = null;
 

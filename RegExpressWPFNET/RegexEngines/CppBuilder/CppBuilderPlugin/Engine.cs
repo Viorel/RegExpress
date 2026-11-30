@@ -108,8 +108,8 @@ class Engine : RegexEngine
 
     public override void SetCollectCaptures( bool yes )
     {
-        Options.roExplicitCapture = !yes;
-        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
+        //Options.roExplicitCapture = !yes;
+        //if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
     }
 
     public override void SetStickyMode( bool yes )

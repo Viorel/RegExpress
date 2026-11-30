@@ -1,5 +1,6 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
+using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Diagnostics;
@@ -70,7 +71,7 @@ class SubengineRegexp( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object, isCodepoint: false );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf8, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static string GetWorkerExePath( )

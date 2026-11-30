@@ -1,17 +1,13 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
-using RegExpressLibrary.Matches.Simple;
+using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -92,7 +88,7 @@ partial class SubengineWebView2( Options options ) : RegexSubengine
         if( root_object == null ) throw new Exception( "JavaScript failed." );
         if( !string.IsNullOrWhiteSpace( root_object.Error ) ) throw new Exception( root_object.Error );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     public static string? GetVersion( ICancellable cnc )

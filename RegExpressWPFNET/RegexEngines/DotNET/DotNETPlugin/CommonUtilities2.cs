@@ -17,13 +17,13 @@ sealed class Rootobject2
 
 static class CommonUtilities2
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject2 rootObject )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject2 rootObject, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.Matches.Length == 0 ) return RegexMatches.Empty;
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
 
         foreach( int[] m in rootObject.Matches )
         {
@@ -32,12 +32,10 @@ static class CommonUtilities2
             SimpleMatch match;
 
             {
-                int native_index = m[0];
-                int native_length = m[1];
+                int native0 = m[0];
+                int native1 = m[1];
 
-                Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
 
                 match.AddDefaultGroup( );
             }
@@ -46,10 +44,10 @@ static class CommonUtilities2
             {
                 int group_index = i / 2;
 
-                int native_index = m[i];
-                int native_length = m[i + 1];
+                int native0 = m[i];
+                int native1 = m[i + 1];
 
-                bool success = native_index >= 0 && native_length >= 0;
+                bool success = native0 >= 0 && native1 >= 0;
                 string name = group_index.ToString( CultureInfo.InvariantCulture );
 
                 if( !success )
@@ -58,7 +56,7 @@ static class CommonUtilities2
                 }
                 else
                 {
-                    match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
+                    match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                 }
             }
 

@@ -1,5 +1,6 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
+using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Diagnostics;
@@ -77,7 +78,7 @@ partial class SubengineRexa( Options options ) : RegexSubengine
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object, isCodepoint: true );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd );
     }
 
     private static string? AdjustErrorMessage( string error, string pattern )

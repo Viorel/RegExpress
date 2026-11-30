@@ -107,7 +107,7 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
 
         List<SimpleMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
 
         foreach( OutputGroup[] m in root_object.Matches )
         {

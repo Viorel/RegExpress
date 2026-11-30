@@ -99,7 +99,7 @@ partial class SubengineRE2JS( Options options ) : RegexSubengine
 
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
 
         foreach( OutputMatch native_match in root_object.Matches )
         {

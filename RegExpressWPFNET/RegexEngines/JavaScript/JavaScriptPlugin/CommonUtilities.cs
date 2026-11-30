@@ -22,15 +22,15 @@ internal class OutputMatch
 
 internal static class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, OutputMatch[]? outputMatches )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, OutputMatch[]? outputMatches, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
-        if( outputMatches == null ) return RegexMatches.Empty;
+        if( outputMatches == null || outputMatches.Length == 0 ) return RegexMatches.Empty;
 
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
-        IdentityIndexConverter index_converter = IdentityIndexConverter.Instance;
+        IndexConverter index_converter = IndexConverter.Create( text, indexKind );
 
-        foreach( var native_match in outputMatches )
+        foreach( OutputMatch native_match in outputMatches )
         {
             if( cnc.IsCancellationRequested ) break;
 
@@ -42,11 +42,10 @@ internal static class CommonUtilities
                 int[] g = native_match.UnnamedGroups[0]!;
                 Debug.Assert( g != null && g.Length == 2 );
 
-                int native_start = g[0];
-                int native_end = g[1];
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
+                int native0 = g[0];
+                int native1 = g[1];
 
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
+                match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
                 match.AddDefaultGroup( );
             }
 
@@ -66,11 +65,10 @@ internal static class CommonUtilities
                     }
                     else
                     {
-                        int native_start = g[0];
-                        int native_end = g[1];
-                        Debug.Assert( native_start >= 0 && native_end >= native_start );
+                        int native0 = g[0];
+                        int native1 = g[1];
 
-                        match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                        match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                     }
                 }
             }
@@ -92,11 +90,10 @@ internal static class CommonUtilities
                         }
                         else
                         {
-                            int native_start = g[0];
-                            int native_end = g[1];
-                            Debug.Assert( native_start >= 0 && native_end >= native_start );
+                            int native0 = g[0];
+                            int native1 = g[1];
 
-                            match.AddSucceededGroup( index_converter.ConvertStartEnd( native_start, native_end ), name );
+                            match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
                         }
                     }
                 }
