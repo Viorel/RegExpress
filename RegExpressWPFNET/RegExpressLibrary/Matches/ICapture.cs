@@ -6,6 +6,7 @@ public interface ICapture
 
     public int CharIndex => Coordinates.CharIndex;
     public int CharLength => Coordinates.CharLength;
+    public Coordinates.IssueEnum Issue => Coordinates.Issue;
 
     string Value { get; }
 }

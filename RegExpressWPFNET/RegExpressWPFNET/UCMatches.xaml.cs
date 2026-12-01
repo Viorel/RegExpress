@@ -45,6 +45,7 @@ namespace RegExpressWPFNET
         readonly StyleInfo GroupValueStyleInfo;
         readonly StyleInfo GroupFailedStyleInfo;
         readonly StyleInfo GroupOverflowStyleInfo;
+        readonly StyleInfo BadLocationStyleInfo;
 
         bool IsFullyLoaded = false;
 
@@ -101,6 +102,7 @@ namespace RegExpressWPFNET
             GroupValueStyleInfo = new StyleInfo( "MatchGroupValue" );
             GroupFailedStyleInfo = new StyleInfo( "MatchGroupFailed" );
             GroupOverflowStyleInfo = new StyleInfo( "GroupOverflow" );
+            BadLocationStyleInfo = new StyleInfo( "BadLocation" );
 
             secOverflow.Blocks.Remove( paraOverflow );
 
@@ -605,10 +607,26 @@ namespace RegExpressWPFNET
                             plain_text += value_plain_text;
                         }
 
-                        string index_and_length = $"\x200E  （{match.CharIndex}, {match.CharLength}）";
-                        run = new Run( index_and_length, span.ContentEnd );
-                        run.Style( MatchNormalStyleInfo, LocationStyleInfo );
-                        plain_text += index_and_length;
+                        string coordinates = $"\x200E  （{match.CharIndex}, {match.CharLength}）";
+                        StyleInfo style;
+
+                        if( match.Issue == Coordinates.IssueEnum.BadUtf8Location )
+                        {
+                            coordinates += $"⚠ Bad UTF-8 location";
+                            style = BadLocationStyleInfo;
+                        }
+                        else
+                        {
+                            if( match.Value.Length > 0 && ( char.IsLowSurrogate( match.Value.First( ) ) || char.IsHighSurrogate( match.Value.Last( ) ) ) )
+                            {
+                                coordinates += $"⚠ Partial surrogate";
+                            }
+
+                            style = LocationStyleInfo;
+                        }
+                        run = new Run( coordinates, span.ContentEnd );
+                        run.Style( MatchNormalStyleInfo, style );
+                        plain_text += coordinates;
 
                         _ = new LineBreak( span.ElementEnd ); // (after span)
 
@@ -745,8 +763,16 @@ namespace RegExpressWPFNET
                         }
                         else if( group.CharLength == 0 )
                         {
-                            value_inline = new Run( no_group_success_flag ? "empty or failed" : "empty", span.ContentEnd );
-                            value_inline.Style( LocationStyleInfo );
+                            if( no_group_success_flag )
+                            {
+                                value_inline = new Run( "empty or failed", span.ContentEnd );
+                                value_inline.Style( LocationStyleInfo );
+                            }
+                            else
+                            {
+                                value_inline = new Run( "empty", span.ContentEnd );
+                                value_inline.Style( LocationStyleInfo );
+                            }
                         }
                         else
                         {
@@ -800,8 +826,26 @@ namespace RegExpressWPFNET
                         {
                             if( !no_group_index && !group.ValueOnly )
                             {
-                                run = new Run( $"\x200E  （{group.CharIndex}, {group.CharLength}）", span.ContentEnd );
-                                run.Style( MatchNormalStyleInfo, LocationStyleInfo );
+                                string coordinates = $"\x200E  （{group.CharIndex}, {group.CharLength}）";
+                                StyleInfo style;
+
+                                if( group.Issue == Coordinates.IssueEnum.BadUtf8Location )
+                                {
+                                    coordinates += $"⚠ Bad UTF-8 location";
+                                    style = BadLocationStyleInfo;
+                                }
+                                else
+                                {
+                                    if( group.Value.Length > 0 && ( char.IsLowSurrogate( group.Value.First( ) ) || char.IsHighSurrogate( group.Value.Last( ) ) ) )
+                                    {
+                                        coordinates += $"⚠ Partial surrogate";
+                                    }
+
+                                    style = LocationStyleInfo;
+                                }
+
+                                run = new Run( coordinates, span.ContentEnd );
+                                run.Style( MatchNormalStyleInfo, style );
                             }
                         }
 
@@ -1026,8 +1070,26 @@ namespace RegExpressWPFNET
                     }
                 }
 
-                inline = new Run( $"\x200E  （{capture.CharIndex}, {capture.CharLength}]）", span.ContentEnd );
-                inline.Style( MatchNormalStyleInfo, LocationStyleInfo );
+                string coordinates = $"\x200E  （{capture.CharIndex}, {capture.CharLength}）";
+                StyleInfo style;
+
+                if( capture.Issue == Coordinates.IssueEnum.BadUtf8Location )
+                {
+                    coordinates += $"⚠ Bad UTF-8 location";
+                    style = BadLocationStyleInfo;
+                }
+                else
+                {
+                    if( capture.Value.Length > 0 && ( char.IsLowSurrogate( capture.Value.First( ) ) || char.IsHighSurrogate( capture.Value.Last( ) ) ) )
+                    {
+                        coordinates += $"⚠ Partial surrogate";
+                    }
+
+                    style = LocationStyleInfo;
+                }
+
+                inline = new Run( coordinates, span.ContentEnd );
+                inline.Style( MatchNormalStyleInfo, style );
 
                 para.Inlines.Add( span );
                 _ = new LineBreak( span.ElementEnd ); // (after span)
