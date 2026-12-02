@@ -4,5 +4,5 @@ static class Versions
 {
     public static string Dart { get; } = "3.14.1";
     public static string OnigurumaDart { get; } = "1.0.1";
-    public static string IRegexp { get; } = "0.2.1";
+    public static string IRegexp { get; } = "0.3.0";
 }

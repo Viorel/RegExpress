@@ -40,17 +40,24 @@ class PatternTestObj : BoolStep
         {
             try
             {
-                RegexMatches? resultMatch = engine.GetMatches( ICancellable.NonCancellable, pattern, textMatch );
+                RegexMatches resultMatch = engine.GetMatches( ICancellable.NonCancellable, pattern, textMatch );
 
-                if( resultMatch.Count > 0 )
+                if( resultMatch.IsMatchedButNoResults )
                 {
-                    if( expected == null )
+                    match_satisfied = true;
+                }
+                else
+                {
+                    if( resultMatch.Count > 0 )
                     {
-                        match_satisfied = true;
-                    }
-                    else
-                    {
-                        match_satisfied = resultMatch.Matches.First( ).Value == expected;
+                        if( expected == null )
+                        {
+                            match_satisfied = true;
+                        }
+                        else
+                        {
+                            match_satisfied = resultMatch.Matches.First( ).Value == expected;
+                        }
                     }
                 }
             }
@@ -64,9 +71,9 @@ class PatternTestObj : BoolStep
         {
             try
             {
-                RegexMatches? resultNoMatch = engine.GetMatches( ICancellable.NonCancellable, pattern, textNoMatch );
+                RegexMatches resultNoMatch = engine.GetMatches( ICancellable.NonCancellable, pattern, textNoMatch );
 
-                nomatch_satisfied = resultNoMatch.Count == 0;
+                nomatch_satisfied = resultNoMatch.Count == 0 && !resultNoMatch.IsMatchedButNoResults;
             }
             catch
             {

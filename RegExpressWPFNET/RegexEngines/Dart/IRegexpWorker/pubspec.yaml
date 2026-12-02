@@ -8,7 +8,7 @@ environment:
 
 # Add regular dependencies here.
 dependencies:
-  iregexp: ^0.2.1
+  iregexp: ^0.3.0
   path: ^1.9.1
 
 dev_dependencies:

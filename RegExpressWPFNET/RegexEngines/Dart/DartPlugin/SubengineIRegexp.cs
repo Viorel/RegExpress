@@ -234,8 +234,8 @@ class SubengineIRegexp( Options options ) : RegexSubengine
             InsideSets_Operator_DoubleMinus = false,
             InsideSets_Operator_DoubleTilde = false,
 
-            Anchor_Circumflex = true,
-            Anchor_Dollar = true,
+            Anchor_Circumflex = false,
+            Anchor_Dollar = false,
             Anchor_A = false,
             Anchor_Z = FeatureMatrix.AnchorZModeEnum.None,
             Anchor_z = false,
@@ -321,8 +321,8 @@ class SubengineIRegexp( Options options ) : RegexSubengine
 
             EmptyConstruct = false,
             EmptyConstructX = false,
-            EmptySet = true,
-            EmptySetAny = true,
+            EmptySet = false,
+            EmptySetAny = false,
 
             Unicode_Class_Dot = true,
             Unicode_Class_wW = false,
