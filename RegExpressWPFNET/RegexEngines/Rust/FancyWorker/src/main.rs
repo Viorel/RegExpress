@@ -79,6 +79,7 @@ fn main()
         reb.unicode_mode( options["unicode"].as_bool().unwrap_or(  false));
         reb.delegate_dfa_skip_cache_capacity_check( options["delegate_dfa_skip_cache_capacity_check"].as_bool().unwrap_or( false));
         reb.find_not_empty( options["find_not_empty"].as_bool().unwrap_or( false));
+        //reb.backref_fold ?
         reb.optimize( options["optimize"].as_bool().unwrap_or( false));
         reb.leftmost_longest( options["leftmost_longest"].as_bool().unwrap_or( false));
         reb.ignore_numbered_groups_when_named_groups_exist( options["ignore_numbered_groups_when_named_groups_exist"].as_bool().unwrap_or( false));

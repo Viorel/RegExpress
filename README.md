@@ -50,7 +50,7 @@ The following engines are included:
 * **Rust** 1.100.1:
   * [_regex_](https://crates.io/crates/regex) 1.13.2,
   * [_regex-lite_](https://crates.io/crates/regex-lite) 0.1.9,
-  * [_fancy-regex_](https://crates.io/crates/fancy-regex) 0.20.2, 
+  * [_fancy-regex_](https://crates.io/crates/fancy-regex) 0.21.0, 
   * [_regress_](https://crates.io/crates/regress) 0.12.0,
   * [_resharp_](https://crates.io/crates/resharp) 0.8.1,
   * [_anre_](https://crates.io/crates/regex-anre) 3.0.0,

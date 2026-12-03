@@ -5,7 +5,7 @@ static class Versions
     public static string Rust { get; } = "1.100.1";
     public static string Regex { get; } = "1.13.2";
     public static string RegexLite { get; } = "0.1.9";
-    public static string FancyRegex { get; } = "0.20.2";
+    public static string FancyRegex { get; } = "0.21.0";
     public static string Regress { get; } = "0.12.0";
     public static string Resharp { get; } = "0.8.1";
     public static string Anre { get; } = "3.0.0";
