@@ -3,38 +3,26 @@ using System.Linq;
 using System.Windows;
 
 
-namespace RegExpressWPFNET.Code
+namespace RegExpressWPFNET.Code;
+
+public sealed class StyleInfo
 {
-    public sealed class StyleInfo
+    readonly List<(DependencyProperty prop, object val)> mValues = [];
+
+
+    public StyleInfo( string key )
     {
-        readonly List<(DependencyProperty prop, object val)> mValues = new( );
+        Init( (Style)App.Current.Resources[key] );
+    }
 
+    public StyleInfo( Style style ) => Init( style );
 
-        public StyleInfo( string key )
-        {
-            Init( (Style)App.Current.Resources[key] );
-        }
+    public IEnumerable<(DependencyProperty prop, object val)> Values => mValues;
 
-        public StyleInfo( Style style )
-        {
-            Init( style );
-        }
+    void Init( Style style )
+    {
+        IEnumerable<Setter> setters = style.Setters.OfType<Setter>( );
 
-
-        public IEnumerable<(DependencyProperty prop, object val)> Values
-        {
-            get { return mValues; }
-        }
-
-
-        void Init( Style style )
-        {
-            IEnumerable<Setter> setters = style.Setters.OfType<Setter>( );
-
-            foreach( Setter setter in setters )
-            {
-                mValues.Add( (setter.Property, setter.Value) );
-            }
-        }
+        mValues.AddRange( setters.Select( setter => (setter.Property, setter.Value) ) );
     }
 }

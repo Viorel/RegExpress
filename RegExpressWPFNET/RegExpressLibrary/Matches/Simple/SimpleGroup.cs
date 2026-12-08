@@ -1,12 +1,10 @@
 ﻿using System.Collections.Generic;
 
-
 namespace RegExpressLibrary.Matches.Simple;
 
 public sealed class SimpleGroup : SimpleBase, IGroup
 {
     readonly List<ICapture> mCaptures = [];
-
 
     internal SimpleGroup( Coordinates coordinates, bool success, string name, ISimpleTextGetter textGetter )
         : base( coordinates, textGetter )
@@ -32,19 +30,13 @@ public sealed class SimpleGroup : SimpleBase, IGroup
     {
         TextGetter.ThrowIfInvalid( coordinates.CharIndex, coordinates.CharLength );
 
-        var capture = new SimpleCapture( coordinates, TextGetter );
+        SimpleCapture capture = new( coordinates, TextGetter );
         mCaptures.Add( capture );
 
         return capture;
     }
 
-    public void SetName( string name )
-    {
-        Name = name;
-    }
+    public void SetName( string name ) => Name = name;
 
-    public void SetValueOnly( )
-    {
-        ValueOnly = true;
-    }
+    public void SetValueOnly( ) => ValueOnly = true;
 }

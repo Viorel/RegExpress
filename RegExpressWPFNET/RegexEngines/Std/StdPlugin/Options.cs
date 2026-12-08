@@ -20,7 +20,7 @@ enum GrammarEnum
     egrep,
 }
 
-class Options
+sealed class Options
 {
     public CompilerEnum Compiler { get; set; } = CompilerEnum.MSVC;
     public GrammarEnum Grammar { get; set; } = GrammarEnum.ECMAScript;

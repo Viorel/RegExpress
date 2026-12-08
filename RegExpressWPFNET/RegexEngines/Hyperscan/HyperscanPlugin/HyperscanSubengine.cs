@@ -19,8 +19,6 @@ partial class HyperscanSubengine( HyperscanOptions options ) : RegexSubengine
     static readonly LazyData<(bool HS_FLAG_UCP, bool HS_FLAG_SOM_LEFTMOST), FeatureMatrix> LazyFeatureMatrix =
         new( d => BuildFeatureMatrix( d.HS_FLAG_UCP, d.HS_FLAG_SOM_LEFTMOST ) );
 
-    static readonly Encoding AsciiEncodingWithExceptionFallback = Encoding.GetEncoding( Encoding.ASCII.WebName, new EncoderExceptionFallback( ), new DecoderExceptionFallback( ) );
-
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
         return RegexEngineCapabilityEnum.NoGroups | RegexEngineCapabilityEnum.OverlappingMatches;
@@ -50,7 +48,7 @@ partial class HyperscanSubengine( HyperscanOptions options ) : RegexSubengine
             bool is_bad_pattern = false;
             try
             {
-                AsciiEncodingWithExceptionFallback.GetByteCount( pattern );
+                _ = EncodingUtilities.StrictAsciiEncoding.GetByteCount( pattern );
             }
             catch( EncoderFallbackException )
             {
@@ -60,7 +58,7 @@ partial class HyperscanSubengine( HyperscanOptions options ) : RegexSubengine
             bool is_bad_text = false;
             try
             {
-                AsciiEncodingWithExceptionFallback.GetByteCount( text );
+                _ = EncodingUtilities.StrictAsciiEncoding.GetByteCount( text );
             }
             catch( EncoderFallbackException )
             {

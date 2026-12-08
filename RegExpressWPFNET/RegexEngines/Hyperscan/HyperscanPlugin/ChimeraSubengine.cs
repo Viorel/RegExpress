@@ -18,8 +18,6 @@ class ChimeraSubengine( ChimeraOptions options ) : RegexSubengine
 {
     static readonly LazyData<bool /*CH_FLAG_UCP*/, FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
-    static readonly Encoding AsciiEncodingWithExceptionFallback = Encoding.GetEncoding( Encoding.ASCII.WebName, new EncoderExceptionFallback( ), new DecoderExceptionFallback( ) );
-
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
         return RegexEngineCapabilityEnum.None;
@@ -46,7 +44,7 @@ class ChimeraSubengine( ChimeraOptions options ) : RegexSubengine
             bool is_bad_pattern = false;
             try
             {
-                AsciiEncodingWithExceptionFallback.GetByteCount( pattern );
+                _ = EncodingUtilities.StrictAsciiEncoding.GetByteCount( pattern );
             }
             catch( EncoderFallbackException )
             {
@@ -56,7 +54,7 @@ class ChimeraSubengine( ChimeraOptions options ) : RegexSubengine
             bool is_bad_text = false;
             try
             {
-                AsciiEncodingWithExceptionFallback.GetByteCount( text );
+                _ = EncodingUtilities.StrictAsciiEncoding.GetByteCount( text );
             }
             catch( EncoderFallbackException )
             {

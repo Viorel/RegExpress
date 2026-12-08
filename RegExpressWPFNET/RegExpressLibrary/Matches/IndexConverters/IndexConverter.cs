@@ -81,10 +81,10 @@ public abstract class IndexConverter
     {
         return indexKind switch
         {
-            IndexConverter.IndexKindEnum.Utf8 => new Utf8IndexConverter( text ),
-            IndexConverter.IndexKindEnum.Utf16 => Utf16IndexConverter.Instance,
-            IndexConverter.IndexKindEnum.Codepoint => new CodepointIndexConverter( text ),
-            _ => throw new NotSupportedException( $"Encoding not supported: {indexKind}" )
+            IndexKindEnum.Utf8 => new Utf8IndexConverter( text ),
+            IndexKindEnum.Utf16 => Utf16IndexConverter.Instance,
+            IndexKindEnum.Codepoint => new CodepointIndexConverter( text ),
+            _ => throw new NotSupportedException( $"Index kind not supported: {indexKind}" )
         };
     }
 }

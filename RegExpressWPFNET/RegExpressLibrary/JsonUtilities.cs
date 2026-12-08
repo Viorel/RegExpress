@@ -2,20 +2,23 @@
 using System.Text.Json.Serialization;
 
 
-namespace RegExpressLibrary
+namespace RegExpressLibrary;
+
+public static class JsonUtilities
 {
-    public static class JsonUtilities
+    /// <summary>
+    /// Common JSON serialiser options.
+    /// </summary>
+    public static readonly JsonSerializerOptions JsonOptions = new( )
     {
-        /// <summary>
-        /// Common JSON serialiser options.
-        /// </summary>
-        public static readonly JsonSerializerOptions JsonOptions = new( )
-        {
-            AllowTrailingCommas = true,
-            IncludeFields = true,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-            WriteIndented = true,
-            Converters = { new JsonStringEnumConverter( namingPolicy: null, allowIntegerValues: false ) },
-        };
-    }
+        AllowTrailingCommas = true,
+        IncludeFields = true,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        Converters = { new JsonStringEnumConverter( namingPolicy: null, allowIntegerValues: false ) },
+#if DEBUG
+        WriteIndented = true,
+#else
+        WriteIndented = false,
+#endif
+    };
 }

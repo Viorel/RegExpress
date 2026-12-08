@@ -1,10 +1,9 @@
 ﻿using System;
 
 
-namespace RegExpressLibrary
+namespace RegExpressLibrary;
+
+public sealed class RegexEngineOptionsChangedArgs : EventArgs
 {
-    public sealed class RegexEngineOptionsChangedArgs : EventArgs
-    {
-        public bool PreferImmediateReaction;
-    }
+    public bool PreferImmediateReaction;
 }

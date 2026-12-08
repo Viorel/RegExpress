@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
+
 namespace RegExpressWPFNET.Code;
 
 public sealed class TextData
@@ -129,7 +130,6 @@ public sealed class TextData
 
         return bd;
     }
-
 
 
     [Conditional( "DEBUG" )]

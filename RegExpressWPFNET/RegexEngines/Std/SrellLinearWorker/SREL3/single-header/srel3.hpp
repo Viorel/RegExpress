@@ -1,6 +1,6 @@
 /*****************************************************************************
 **
-**  SRELL (std::regex-like library) linear version 2026.07
+**  SRELL (std::regex-like library) linear version 2026.08
 **
 **  Copyright (c) 2026, Nozomu Katoo. All rights reserved.
 **
@@ -31,7 +31,7 @@
 */
 
 #ifndef SREL3_HPP_
-#define SREL3_HPP_ 202607
+#define SREL3_HPP_ 202608
 
 #define SRELL_LINEAR
 
@@ -17232,7 +17232,7 @@ public:
 	void max_dfacache(const std::size_t newlimit)
 	{
 		dcache_limit_ = newlimit / sizeof (cached_value_type);
-		clear_dcache_();
+		init_dfacache_();
 	}
 
 	std::size_t dfacache_size() const
@@ -17450,7 +17450,7 @@ protected:
 		return static_cast<regex_constants::error_type>(soflags >> constants::errshift);
 	}
 
-	void clear_dcache_()
+	void clear_dcache_() const
 	{
 		dcache_state_.free_if_not(dcache_start_.data());
 
@@ -17462,7 +17462,7 @@ protected:
 		dcache_size_ = 0;
 	}
 
-	bool init_dfacache_()
+	bool init_dfacache_() const
 	{
 		const dcache_size_type eachsize = groupno_maxp1_ + 4;
 		const dcache_size_type startqsize = eachsize * 40;
@@ -21463,10 +21463,14 @@ public:
 				}
 			}
 
+			if (reason)
+			{
+				this->init_dfacache_();
 #if !defined(SRELL_NO_THROW)
-			if (reason && !(this->soflags & regex_constants::quiet))
-				throw regex_error(static_cast<regex_constants::error_type>(reason));
+				if (!(this->soflags & regex_constants::quiet))
+					throw regex_error(static_cast<regex_constants::error_type>(reason));
 #endif
+			}
 		}
 		return results.set_as_failed_(reason);
 	}

@@ -20,7 +20,6 @@ namespace AdaPlugin;
 partial class Subengine( Options options ) : RegexSubengine
 {
     internal static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
-    static readonly Encoding StrictAsciiEncoding = Encoding.GetEncoding( "ASCII", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback );
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
@@ -42,7 +41,7 @@ partial class Subengine( Options options ) : RegexSubengine
     {
         try
         {
-            _ = StrictAsciiEncoding.GetBytes( pattern );
+            _ = EncodingUtilities.StrictAsciiEncoding.GetBytes( pattern );
         }
         catch( EncoderFallbackException exc )
         {
@@ -51,7 +50,7 @@ partial class Subengine( Options options ) : RegexSubengine
 
         try
         {
-            _ = StrictAsciiEncoding.GetBytes( text );
+            _ = EncodingUtilities.StrictAsciiEncoding.GetBytes( text );
         }
         catch( EncoderFallbackException exc )
         {

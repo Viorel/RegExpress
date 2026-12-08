@@ -21,7 +21,7 @@ public sealed class Utf8IndexConverter( string text ) : IndexConverter
             char_end = IntolerantEncoding.GetCharCount( Utf8Bytes, 0, native_end );
             issue = Coordinates.IssueEnum.None;
         }
-        catch( System.Text.DecoderFallbackException )
+        catch( DecoderFallbackException )
         {
             char_start = TolerantEncoding.GetCharCount( Utf8Bytes, 0, nativeIndex );
             char_end = TolerantEncoding.GetCharCount( Utf8Bytes, 0, native_end );

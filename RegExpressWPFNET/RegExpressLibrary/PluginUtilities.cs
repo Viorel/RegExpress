@@ -15,16 +15,14 @@ namespace RegExpressLibrary;
  * See: https://learn.microsoft.com/en-us/dotnet/core/tutorials/creating-app-with-plugin-support
  */
 
-public class PluginLoadContext : AssemblyLoadContext
+public sealed class PluginLoadContext : AssemblyLoadContext
 {
     private readonly AssemblyDependencyResolver _resolver;
-
 
     public PluginLoadContext( string pluginPath )
     {
         _resolver = new AssemblyDependencyResolver( pluginPath );
     }
-
 
     protected override Assembly? Load( AssemblyName assemblyName )
     {
@@ -32,7 +30,6 @@ public class PluginLoadContext : AssemblyLoadContext
 
         return assemblyPath != null ? LoadFromAssemblyPath( assemblyPath ) : null;
     }
-
 
     protected override IntPtr LoadUnmanagedDll( string unmanagedDllName )
     {
@@ -58,7 +55,7 @@ public static class PluginLoader
             using FileStream plugins_stream = File.OpenRead( enginesJsonPath );
 
             engines_data = await JsonSerializer.DeserializeAsync<EnginesData>( plugins_stream, JsonOptions );
-            Debug.WriteLine( $"Total {engines_data?.engines?.Length} paths" );
+            Debug.WriteLine( $"Total {engines_data?.engines.Length} paths" );
         }
         catch( Exception exc )
         {
@@ -79,7 +76,7 @@ public static class PluginLoader
         {
             foreach( EngineData engine_data in engines_data.engines )
             {
-                string plugin_absolute_path = Path.Combine( plugin_root_folder, engine_data.path! );
+                string plugin_absolute_path = Path.Combine( plugin_root_folder, engine_data.path );
 
                 try
                 {

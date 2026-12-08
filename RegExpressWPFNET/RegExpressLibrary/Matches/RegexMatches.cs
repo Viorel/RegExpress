@@ -11,16 +11,16 @@ public sealed class RegexMatches
     public int Count { get; }
     public IEnumerable<IMatch> Matches { get; }
 
-    public RegexMatches( bool isMatchedButNoResults )
+    private RegexMatches( bool isMatchedButNoResults )
     {
         IsMatchedButNoResults = isMatchedButNoResults;
-
         Count = 0;
         Matches = [];
     }
 
     public RegexMatches( int count, IEnumerable<IMatch> matches )
     {
+        Debug.Assert( count >= 0 );
         Debug.Assert( matches != null );
 
         IsMatchedButNoResults = false;
@@ -28,6 +28,6 @@ public sealed class RegexMatches
         Matches = matches;
     }
 
-    public static RegexMatches Empty { get; } = new RegexMatches( 0, [] );
+    public static RegexMatches Empty { get; } = new RegexMatches( isMatchedButNoResults: false );
     public static RegexMatches MatchedButNoResults { get; } = new RegexMatches( isMatchedButNoResults: true );
 }

@@ -21,7 +21,6 @@ partial class SubengineMRegex( Options options ) : RegexSubengine
 {
     static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
-    static readonly Encoding StrictAsciiEncoding = Encoding.GetEncoding( "ASCII", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback );
     static readonly Lock Locker = new( );
     static readonly List<string> PathsToDeleteOnExit = [];
 
@@ -50,7 +49,7 @@ partial class SubengineMRegex( Options options ) : RegexSubengine
 
         try
         {
-            _ = StrictAsciiEncoding.GetBytes( pattern );
+            _ = EncodingUtilities.StrictAsciiEncoding.GetBytes( pattern );
         }
         catch( EncoderFallbackException exc )
         {
@@ -59,7 +58,7 @@ partial class SubengineMRegex( Options options ) : RegexSubengine
 
         try
         {
-            _ = StrictAsciiEncoding.GetBytes( text );
+            _ = EncodingUtilities.StrictAsciiEncoding.GetBytes( text );
         }
         catch( EncoderFallbackException exc )
         {

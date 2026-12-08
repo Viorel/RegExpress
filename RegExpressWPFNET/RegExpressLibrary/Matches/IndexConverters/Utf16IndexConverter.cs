@@ -8,8 +8,5 @@ public sealed class Utf16IndexConverter : IndexConverter
     {
     }
 
-    public override Coordinates ConvertIndexLength( int nativeIndex, int nativeLength )
-    {
-        return new Coordinates( nativeIndex, nativeLength, nativeIndex, nativeLength );
-    }
+    public override Coordinates ConvertIndexLength( int nativeIndex, int nativeLength ) => new( nativeIndex, nativeLength, nativeIndex, nativeLength );
 }

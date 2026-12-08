@@ -6,98 +6,70 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 
 
-namespace RegExpressWPFNET.Code
+namespace RegExpressWPFNET.Code;
+
+public sealed class ChangeEventHelper
 {
-    public sealed class ChangeEventHelper
+    int mChangeIndex = 0;
+    readonly RichTextBox mRtb;
+    //bool mIsFocused = false;
+
+    public ChangeEventHelper( RichTextBox rtb )
     {
-        int mChangeIndex = 0;
-        readonly RichTextBox mRtb;
-        //bool mIsFocused = false;
+        mRtb = rtb;
 
+        //mUIElement.GotFocus += UIElement_GotFocus;
+        //mUIElement.LostFocus += UIElement_LostFocus;
 
-        public ChangeEventHelper( RichTextBox rtb )
+        // TODO: consider "-="
+    }
+
+    public bool IsInChange => mChangeIndex != 0;
+
+    public Task BeginInvoke( CancellationToken ct, Action action )
+    {
+        Debug.Assert( !mRtb.Dispatcher.CheckAccess( ) ); // (should not happen, but the code handles it)
+
+        ct.ThrowIfCancellationRequested( );
+
+        if( !mRtb.Dispatcher.CheckAccess( ) )
         {
-            mRtb = rtb;
-
-            //mUIElement.GotFocus += UIElement_GotFocus;
-            //mUIElement.LostFocus += UIElement_LostFocus;
-
-            // TODO: consider "-="
-        }
-
-
-        public bool IsInChange => mChangeIndex != 0;
-
-
-        public Task BeginInvoke( CancellationToken ct, Action action )
-        {
-            Debug.Assert( !mRtb.Dispatcher.CheckAccess( ) ); // (should not happen, but the code handles it)
-
-            ct.ThrowIfCancellationRequested( );
-
-            if( !mRtb.Dispatcher.CheckAccess( ) )
-            {
-                return mRtb.Dispatcher.InvokeAsync( ( ) =>
-                    {
-                        ct.ThrowIfCancellationRequested( );
-
-                        Do( action );
-                    },
-                    DispatcherPriority.Background,
-                    ct ).Task;
-            }
-            else
-            {
-                Do( action );
-
-                return Task.CompletedTask;
-            }
-        }
-
-
-        public void Invoke( CancellationToken ct, Action action )
-        {
-            Debug.Assert( !mRtb.Dispatcher.CheckAccess( ) ); // (should not happen, but the code handles it)
-
-            ct.ThrowIfCancellationRequested( );
-
-            if( !mRtb.Dispatcher.CheckAccess( ) )
-            {
-                try
+            return mRtb.Dispatcher.InvokeAsync( ( ) =>
                 {
-                    mRtb.Dispatcher.Invoke(
-                        ( ) => Do( action ),
-                        DispatcherPriority.Background,
-                        ct );
-                }
-                catch( OperationCanceledException exc ) // also 'TaskCanceledException'
-                {
-                    _ = exc;
-                    throw;
-                }
-                catch( Exception exc )
-                {
-                    _ = exc;
-                    if( Debugger.IsAttached ) Debugger.Break( );
-                    throw;
-                }
-            }
-            else
-            {
-                Do( action );
-            }
+                    ct.ThrowIfCancellationRequested( );
+
+                    Do( action );
+                },
+                DispatcherPriority.Background,
+                ct ).Task;
         }
-
-
-        public void Do( Action action )
+        else
         {
-            Debug.Assert( action != null );
+            Do( action );
 
-            Interlocked.Increment( ref mChangeIndex );
-            mRtb.BeginChange( );
+            return Task.CompletedTask;
+        }
+    }
+
+    public void Invoke( CancellationToken ct, Action action )
+    {
+        Debug.Assert( !mRtb.Dispatcher.CheckAccess( ) ); // (should not happen, but the code handles it)
+
+        ct.ThrowIfCancellationRequested( );
+
+        if( !mRtb.Dispatcher.CheckAccess( ) )
+        {
             try
             {
-                action( );
+                mRtb.Dispatcher.Invoke(
+                    ( ) => Do( action ),
+                    DispatcherPriority.Background,
+                    ct );
+            }
+            catch( OperationCanceledException exc ) // also 'TaskCanceledException'
+            {
+                _ = exc;
+                throw;
             }
             catch( Exception exc )
             {
@@ -105,24 +77,43 @@ namespace RegExpressWPFNET.Code
                 if( Debugger.IsAttached ) Debugger.Break( );
                 throw;
             }
-            finally
-            {
-                mRtb.EndChange( );
-                Interlocked.Decrement( ref mChangeIndex );
-            }
         }
-
-
-        //private void UIElement_GotFocus( object sender, RoutedEventArgs e )
-        //{
-        //    mIsFocused = true;
-        //}
-
-
-        //private void UIElement_LostFocus( object sender, RoutedEventArgs e )
-        //{
-        //    mIsFocused = false;
-        //}
-
+        else
+        {
+            Do( action );
+        }
     }
+
+    public void Do( Action action )
+    {
+        Debug.Assert( action != null );
+
+        Interlocked.Increment( ref mChangeIndex );
+        mRtb.BeginChange( );
+        try
+        {
+            action( );
+        }
+        catch( Exception exc )
+        {
+            _ = exc;
+            if( Debugger.IsAttached ) Debugger.Break( );
+            throw;
+        }
+        finally
+        {
+            mRtb.EndChange( );
+            Interlocked.Decrement( ref mChangeIndex );
+        }
+    }
+
+    //private void UIElement_GotFocus( object sender, RoutedEventArgs e )
+    //{
+    //    mIsFocused = true;
+    //}
+
+    //private void UIElement_LostFocus( object sender, RoutedEventArgs e )
+    //{
+    //    mIsFocused = false;
+    //}
 }

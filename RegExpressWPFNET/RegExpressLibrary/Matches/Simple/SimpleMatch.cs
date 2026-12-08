@@ -1,12 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 
-
 namespace RegExpressLibrary.Matches.Simple;
 
 public sealed class SimpleMatch : SimpleBase, IMatch
 {
     readonly List<IGroup> mGroups = [];
+    static readonly Coordinates ZeroCoordinates = new( 0, 0, 0, 0 );
 
     private SimpleMatch( Coordinates coordinates, ISimpleTextGetter textGetter )
         : base( coordinates, textGetter )
@@ -56,14 +56,11 @@ public sealed class SimpleMatch : SimpleBase, IMatch
 
     #endregion IGroup
 
-    public SimpleGroup AddDefaultGroup( )
-    {
-        return AddSucceededGroup( Coordinates, "" );
-    }
+    public SimpleGroup AddDefaultGroup( ) => AddSucceededGroup( Coordinates, "" );
 
     public SimpleGroup AddFailedGroup( string name )
     {
-        SimpleGroup group = new( new Coordinates( 0, 0, 0, 0 ), false, name, TextGetter );
+        SimpleGroup group = new( ZeroCoordinates, false, name, TextGetter );
         mGroups.Add( group );
 
         return group;
@@ -88,8 +85,5 @@ public sealed class SimpleMatch : SimpleBase, IMatch
         return group;
     }
 
-    public void SetGroupName( int index, string name )
-    {
-        ( (SimpleGroup)mGroups[index] ).SetName( name );
-    }
+    public void SetGroupName( int index, string name ) => ( (SimpleGroup)mGroups[index] ).SetName( name );
 }

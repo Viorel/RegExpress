@@ -8,9 +8,10 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 
+
 namespace DotNETPlugin;
 
-class Rootobject1
+sealed class Rootobject1
 {
     public required string[] Names { get; init; }
     public required int[][][] Matches { get; init; }

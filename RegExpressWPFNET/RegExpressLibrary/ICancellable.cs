@@ -1,45 +1,43 @@
-﻿namespace RegExpressLibrary
+﻿namespace RegExpressLibrary;
+
+public interface ICancellable
 {
-    public interface ICancellable
-    {
-        bool IsCancellationRequested { get; }
+    bool IsCancellationRequested { get; }
 
-        public static ICancellable NonCancellable => RegExpressLibrary.NonCancellable.Instance;
+    public static ICancellable NonCancellable => RegExpressLibrary.NonCancellable.Instance;
+}
+
+public sealed class NonCancellable : ICancellable
+{
+    public static readonly ICancellable Instance = new NonCancellable( );
+
+    private NonCancellable( )
+    {
+
     }
 
+    #region ICancellable
 
-    public sealed class NonCancellable : ICancellable
+    public bool IsCancellationRequested
     {
-        public static readonly ICancellable Instance = new NonCancellable( );
-
-        private NonCancellable( )
+        get
         {
-
+            return false;
         }
-
-        #region ICancellable
-
-        public bool IsCancellationRequested
-        {
-            get
-            {
-                return false;
-            }
-        }
-
-        #endregion ICancellable
     }
 
-    public sealed class SimpleCancellable : ICancellable
-    {
-        bool mCancel = false;
+    #endregion ICancellable
+}
 
-        public void SetCancel( ) => mCancel = true;
+public sealed class SimpleCancellable : ICancellable
+{
+    bool mCancel = false;
 
-        #region ICancellable
+    public void SetCancel( ) => mCancel = true;
 
-        public bool IsCancellationRequested => mCancel;
+    #region ICancellable
 
-        #endregion ICancellable
-    }
+    public bool IsCancellationRequested => mCancel;
+
+    #endregion ICancellable
 }

@@ -1,10 +1,9 @@
 using System.Collections.Generic;
 
 
-namespace RegExpressLibrary
+namespace RegExpressLibrary;
+
+public abstract class RegexPlugin
 {
-    public abstract class RegexPlugin
-    {
-        public abstract IReadOnlyList<RegexEngine> GetEngines( ); // returns fresh engines (not cached)
-    }
+    public abstract IReadOnlyList<RegexEngine> GetEngines( ); // returns fresh engines (not cached)
 }

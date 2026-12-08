@@ -40,7 +40,6 @@ public abstract class RegexEngine
     public SyntaxOptions GetSyntaxOptions( ) => GetSubengine( ).GetSyntaxOptions( );
     public RegexMatches GetMatches( ICancellable cnc, [StringSyntax( StringSyntaxAttribute.Regex )] string pattern, string text ) => GetSubengine( ).GetMatches( cnc, pattern, text );
 
-
     protected void InvokeOptionsChanged( RegexEngineOptionsChangedArgs args )
     {
         OptionsChanged?.Invoke( this, args );

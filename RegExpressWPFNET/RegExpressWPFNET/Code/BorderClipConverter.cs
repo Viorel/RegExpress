@@ -6,49 +6,47 @@ using System.Windows.Data;
 using System.Windows.Media;
 
 
-namespace RegExpressWPFNET.Code
+namespace RegExpressWPFNET.Code;
+
+// See: https://stackoverflow.com/questions/5649875/how-to-make-the-border-trim-the-child-elements
+
+public sealed class BorderClipConverter : IMultiValueConverter
 {
-    // See: https://stackoverflow.com/questions/5649875/how-to-make-the-border-trim-the-child-elements
-
-    public sealed class BorderClipConverter : IMultiValueConverter
+    public object Convert( object[] values, Type targetType, object parameter, CultureInfo culture )
     {
-        public object Convert( object[] values, Type targetType, object parameter, CultureInfo culture )
+        double width = (double)values[0];
+        double height = (double)values[1];
+
+        double radius = 0;
+
+        switch( values[2] )
         {
-            double width = (double)values[0];
-            double height = (double)values[1];
+        case double dbl:
+            radius = dbl;
+            break;
+        case int i:
+            radius = i;
+            break;
+        case CornerRadius corner_radius:
+            Debug.Assert( corner_radius.TopRight == corner_radius.TopLeft );
+            Debug.Assert( corner_radius.BottomLeft == corner_radius.TopLeft );
+            Debug.Assert( corner_radius.BottomRight == corner_radius.TopLeft );
 
-            double radius = 0;
-
-            switch( values[2] )
-            {
-            case double dbl:
-                radius = dbl;
-                break;
-            case int i:
-                radius = i;
-                break;
-            case CornerRadius corner_radius:
-                Debug.Assert( corner_radius.TopRight == corner_radius.TopLeft );
-                Debug.Assert( corner_radius.BottomLeft == corner_radius.TopLeft );
-                Debug.Assert( corner_radius.BottomRight == corner_radius.TopLeft );
-
-                radius = corner_radius.TopLeft;
-                break;
-            default:
-                Debug.Assert( false );
-                break;
-            }
-
-            var geometry = new RectangleGeometry( new Rect( 0, 0, width, height ), radius, radius );
-            geometry.Freeze( );
-
-            return geometry;
+            radius = corner_radius.TopLeft;
+            break;
+        default:
+            Debug.Assert( false );
+            break;
         }
 
+        RectangleGeometry geometry = new( new Rect( 0, 0, width, height ), radius, radius );
+        geometry.Freeze( );
 
-        public object[] ConvertBack( object value, Type[] targetTypes, object parameter, CultureInfo culture )
-        {
-            throw new NotSupportedException( );
-        }
+        return geometry;
+    }
+
+    public object[] ConvertBack( object value, Type[] targetTypes, object parameter, CultureInfo culture )
+    {
+        throw new NotSupportedException( );
     }
 }

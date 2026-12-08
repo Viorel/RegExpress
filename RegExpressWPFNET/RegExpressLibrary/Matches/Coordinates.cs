@@ -4,7 +4,7 @@ using System.Text;
 
 namespace RegExpressLibrary.Matches;
 
-public struct Coordinates
+public readonly struct Coordinates( int nativeIndex, int nativeLength, int charIndex, int charLength, Coordinates.IssueEnum issue = Coordinates.IssueEnum.None )
 {
     public enum IssueEnum
     {
@@ -12,19 +12,11 @@ public struct Coordinates
         BadUtf8Location,
     }
 
-    public int NativeIndex { get; }
-    public int NativeLength { get; }
-    public int CharIndex { get; }
-    public int CharLength { get; }
+    public int NativeIndex { get; } = nativeIndex;
+    public int NativeLength { get; } = nativeLength;
 
-    public IssueEnum Issue { get; }
+    public int CharIndex { get; } = charIndex;
+    public int CharLength { get; } = charLength;
 
-    public Coordinates( int nativeIndex, int nativeLength, int charIndex, int charLength, IssueEnum issue = IssueEnum.None )
-    {
-        NativeIndex = nativeIndex;
-        NativeLength = nativeLength;
-        CharIndex = charIndex;
-        CharLength = charLength;
-        Issue = issue;
-    }
+    public IssueEnum Issue { get; } = issue;
 }

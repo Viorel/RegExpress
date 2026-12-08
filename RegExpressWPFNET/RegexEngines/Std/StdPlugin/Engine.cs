@@ -9,9 +9,8 @@ using System.Windows.Controls;
 
 namespace StdPlugin;
 
-class Engine : RegexEngine
+sealed class Engine : RegexEngine
 {
-    Options mOptions = new( );
     readonly Lazy<UCOptions> mOptionsControl;
 
     public Engine( )
@@ -28,17 +27,14 @@ class Engine : RegexEngine
 
     public Options Options
     {
-        get
-        {
-            return mOptions;
-        }
+        get;
         set
         {
-            mOptions = value;
+            field = value;
 
-            if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
+            if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( field );
         }
-    }
+    } = new( );
 
     #region RegexEngine
 
@@ -52,17 +48,9 @@ class Engine : RegexEngine
 
     public override string? NoteForCaptures => null;
 
-    public override Control GetOptionsControl( )
-    {
-        return mOptionsControl.Value;
-    }
+    public override Control GetOptionsControl( ) => mOptionsControl.Value;
 
-    public override string? ExportOptions( )
-    {
-        string json = JsonSerializer.Serialize( Options, JsonUtilities.JsonOptions );
-
-        return json;
-    }
+    public override string? ExportOptions( ) => JsonSerializer.Serialize( Options, JsonUtilities.JsonOptions );
 
     public override void ImportOptions( string? json )
     {
@@ -154,7 +142,7 @@ class Engine : RegexEngine
     public override void SetIgnoreCase( bool yes )
     {
         Options.icase = yes;
-        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( Options );
     }
 
     public override void SetIgnorePatternWhitespace( bool yes )
@@ -170,7 +158,7 @@ class Engine : RegexEngine
     public override void SetStickyMode( bool yes )
     {
         Options.match_continuous = yes;
-        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( Options );
     }
 
     public override RegexSubengine GetSubengine( )

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
+
 namespace DotNET11Worker;
 
 sealed class Input
@@ -52,7 +53,7 @@ internal class Program
                     {
                         string version = new Version( Environment.Version.Major, Environment.Version.Minor, Environment.Version.Build ).ToString( ); // not interested in revision
                         var response = new { Version = version };
-                        var response_string = JsonSerializer.Serialize( response );
+                        string response_string = JsonSerializer.Serialize( response );
 
                         Console.Out.WriteLine( response_string );
 
@@ -104,17 +105,15 @@ internal class Program
 
                     if( !group.Success )
                     {
-                        // nothing added
+                        // nothing added, list remains empty
                     }
                     else
                     {
-                        captures.Add( group.Index );
-                        captures.Add( group.Length );
+                        captures.AddRange( group.Index, group.Length );
 
                         foreach( Capture capture in group.Captures )
                         {
-                            captures.Add( capture.Index );
-                            captures.Add( capture.Length );
+                            captures.AddRange( capture.Index, capture.Length );
                         }
                     }
 

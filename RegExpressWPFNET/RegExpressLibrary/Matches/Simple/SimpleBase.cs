@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Diagnostics;
 
-
 namespace RegExpressLibrary.Matches.Simple;
 
 public abstract class SimpleBase
