@@ -7,7 +7,7 @@ static class Versions
     public static string RegexLite { get; } = "0.1.9";
     public static string FancyRegex { get; } = "0.21.0";
     public static string Regress { get; } = "0.12.0";
-    public static string Resharp { get; } = "0.8.1";
+    public static string Resharp { get; } = "0.8.2";
     public static string Anre { get; } = "3.0.0";
     public static string RealRegex { get; } = "2026.10.19";
     public static string JavaRegex { get; } = "0.1.0";

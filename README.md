@@ -52,7 +52,7 @@ The following engines are included:
   * [_regex-lite_](https://crates.io/crates/regex-lite) 0.1.9,
   * [_fancy-regex_](https://crates.io/crates/fancy-regex) 0.21.0, 
   * [_regress_](https://crates.io/crates/regress) 0.12.0,
-  * [_resharp_](https://crates.io/crates/resharp) 0.8.1,
+  * [_resharp_](https://crates.io/crates/resharp) 0.8.2,
   * [_anre_](https://crates.io/crates/regex-anre) 3.0.0,
   * [_real-regex_](https://crates.io/crates/real-regex) 2026.10.19,
   * [_java_regex_](https://crates.io/crates/java_regex) 0.1.0,

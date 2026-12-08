@@ -116,9 +116,11 @@ fn main() {
         return;
     }
 
+    let captures = captures.unwrap();
+
     let mut matches = json::array![];
 
-    for c in captures.unwrap()
+    for c in captures.iter()
     {
         let mut groups = json::array![];
 

@@ -10,5 +10,5 @@ strip = true
 
 [dependencies]
 json = "0.12.4"
-resharp = { version = "=0.8.1", features = [ "experimental_capture_groups" ] }
+resharp = { version = "=0.8.2", features = [ "experimental_capture_groups" ] }
 
