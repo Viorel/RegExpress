@@ -14,6 +14,7 @@ enum RegexLibraryEnum
     ZRegex,
     Regex_Zig, // "regex.zig"
     Spectra,
+    StdxRegex,
 }
 
 enum CaseFoldEnum

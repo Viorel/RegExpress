@@ -59,6 +59,7 @@ class Engine : RegexEngine
         RegexLibraryEnum.ZRegex => "zregex",
         RegexLibraryEnum.Regex_Zig => "regex.zig",
         RegexLibraryEnum.Spectra => "spectra",
+        RegexLibraryEnum.StdxRegex => "stdx.regex",
         _ => "Unknown"
     }})";
 
@@ -177,6 +178,9 @@ class Engine : RegexEngine
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.Spectra, Dialect = DialectEnum.ecmascript, unicode = true, unicode_sets = true, utf8 = true } }; // ('utf8' cannot be false)
         variants.Add( new FeatureMatrixVariant( "spectra (ecma, “uv”)", engine ) );
 
+        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.StdxRegex } };
+        variants.Add( new FeatureMatrixVariant( "stdx.regex", engine ) );
+
         return variants;
     }
 
@@ -215,11 +219,12 @@ class Engine : RegexEngine
             RegexLibraryEnum.ZRegex => new SubengineZRegex( Options ),
             RegexLibraryEnum.Regex_Zig => new SubengineRegex_Zig( Options ),
             RegexLibraryEnum.Spectra => new SubengineSpectra( Options ),
+            RegexLibraryEnum.StdxRegex => new SubengineStdxRegex( Options ),
             _ => throw new InvalidOperationException( ),
         };
     }
 
-#endregion
+    #endregion
 
     private void OptionsControl_Changed( object? sender, RegexEngineOptionsChangedArgs args )
     {

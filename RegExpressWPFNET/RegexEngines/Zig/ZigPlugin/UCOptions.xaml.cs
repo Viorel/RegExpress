@@ -31,7 +31,7 @@ namespace ZigPlugin
 
             IsFullyLoaded = true;
 
-            UpdateControls( );
+            UpdateUI( );
         }
 
         void UpdateUI( )
@@ -43,6 +43,30 @@ namespace ZigPlugin
             {
                 ++ChangeCounter;
 
+                bool is_ZigRegex = Options.Library == RegexLibraryEnum.ZigRegex;
+                bool is_Mvzr = Options.Library == RegexLibraryEnum.Mvzr;
+                bool is_Pzre = Options.Library == RegexLibraryEnum.Pzre;
+                bool is_EziGex = Options.Library == RegexLibraryEnum.EziGex;
+                bool is_Zoptia0regex = Options.Library == RegexLibraryEnum.Zoptia0regex;
+                bool is_z_regex = Options.Library == RegexLibraryEnum.Z_Regex;
+                bool is_zregex = Options.Library == RegexLibraryEnum.ZRegex;
+                bool is_regex_zig = Options.Library == RegexLibraryEnum.Regex_Zig;
+                bool is_spectra = Options.Library == RegexLibraryEnum.Spectra;
+                bool is_stdx_regex = Options.Library == RegexLibraryEnum.StdxRegex;
+
+                lblDialect.Display( is_spectra );
+                cbxDialect.Display( is_spectra );
+
+                pnlZigRegexOptions.Display( is_ZigRegex );
+                pnlMvzrOptions.Display( is_Mvzr );
+                pnlPzreOptions.Display( is_Pzre );
+                pnlEziGexOptions.Display( is_EziGex );
+                pnlZoptia0regex.Display( is_Zoptia0regex );
+                pnlZ_Regex.Display( is_z_regex );
+                pnlZRegex.Display( is_zregex );
+                pnlRegex_Zig.Display( is_regex_zig );
+                pnlSpectra.Display( is_spectra );
+                pnlStdxRegex.Display( is_stdx_regex );
             }
             finally
             {
@@ -67,47 +91,9 @@ namespace ZigPlugin
             UpdateUI( );
         }
 
-        void UpdateControls( )
-        {
-            if( !IsFullyLoaded ) return;
-            if( ChangeCounter != 0 ) return;
-
-            try
-            {
-                ++ChangeCounter;
-
-                bool is_ZigRegex = Options.Library == RegexLibraryEnum.ZigRegex;
-                bool is_Mvzr = Options.Library == RegexLibraryEnum.Mvzr;
-                bool is_Pzre = Options.Library == RegexLibraryEnum.Pzre;
-                bool is_EziGex = Options.Library == RegexLibraryEnum.EziGex;
-                bool is_Zoptia0regex = Options.Library == RegexLibraryEnum.Zoptia0regex;
-                bool is_z_regex = Options.Library == RegexLibraryEnum.Z_Regex;
-                bool is_zregex = Options.Library == RegexLibraryEnum.ZRegex;
-                bool is_regex_zig = Options.Library == RegexLibraryEnum.Regex_Zig;
-                bool is_spectra = Options.Library == RegexLibraryEnum.Spectra;
-
-                lblDialect.Display( is_spectra );
-                cbxDialect.Display( is_spectra );
-
-                pnlZigRegexOptions.Display( is_ZigRegex );
-                pnlMvzrOptions.Display( is_Mvzr );
-                pnlPzreOptions.Display( is_Pzre );
-                pnlEziGexOptions.Display( is_EziGex );
-                pnlZoptia0regex.Display( is_Zoptia0regex );
-                pnlZ_Regex.Display( is_z_regex );
-                pnlZRegex.Display( is_zregex );
-                pnlRegex_Zig.Display( is_regex_zig );
-                pnlSpectra.Display( is_spectra );
-            }
-            finally
-            {
-                --ChangeCounter;
-            }
-        }
-
         private void cbxLibrary_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
-            UpdateControls( );
+            UpdateUI( );
             Notify( preferImmediateReaction: true );
         }
 

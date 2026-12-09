@@ -43,6 +43,7 @@
                 <ui:ComboBoxItemWithVersion Tag="ZRegex"        Text="zregex"           Version="{x:Static local:Versions.ZRegex}" />
                 <ui:ComboBoxItemWithVersion Tag="Regex_Zig"     Text="regex.zig"        Version="{x:Static local:Versions.Regex_Zig}" />
                 <ui:ComboBoxItemWithVersion Tag="Spectra"       Text="spectra"          Version="{x:Static local:Versions.Spectra}" />
+                <ui:ComboBoxItemWithVersion Tag="StdxRegex"     Text="stdx.regex"       Version="{x:Static local:Versions.StdxRegex}" />
             </ComboBox>
 
             <Label x:Name="lblDialect" Grid.Column="0" Grid.Row="1" Content="Dialect:" Target="{Binding ElementName=cbxDialect}" />
@@ -211,6 +212,15 @@
             <ui:CheckboxWithNote Prop="extended" Text="ignore_whitespace" Note="Whitespace and `#` comments in the pattern are ignored"/>
             <ui:CheckboxWithNote Prop="unicode_sets" Text="unicode_sets" Note="ECMAScript's `v`: class set expressions (`&quot;&quot;`, `--`, nested classes, `\q{...}`) and properties of strings"/>
             <ui:CheckboxWithNote Prop="utf8" Text="utf8" Note="The haystack is UTF-8 and a match never splits a code point; false: any bytes, `.` takes one"/>
+
+        </StackPanel>
+
+        <StackPanel x:Name="pnlStdxRegex" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note="`(?i)`: a character matches each character of its case orbit"/>
+            <ui:CheckboxWithNote Prop="multiline" Text="multi_line" Note="`(?m)`: `^` and `$` match at each line's start and end, not at the text's alone"/>
+            <ui:CheckboxWithNote Prop="dot_all" Text="dot_matches_line_feed" Note="`(?s)`: `.` matches a line feed too"/>
+            <ui:CheckboxWithNote Prop="ungreedy" Text="swap_greed" Note="`(?U)`: a quantifier is lazy, and greedy with a `?` after it"/>
 
         </StackPanel>
 

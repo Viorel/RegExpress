@@ -12,4 +12,5 @@ static class Versions
     public static string ZRegex { get; } = "2026-10-05";
     public static string Regex_Zig { get; } = "0.0.2";
     public static string Spectra { get; } = "2026-11-12";
+    public static string StdxRegex { get; } = "0.9.0";
 }
