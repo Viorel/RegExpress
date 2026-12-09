@@ -105,7 +105,7 @@ class SubengineZ_Regex( Options options ) : RegexSubengine
             InsideSets_XModeComments = false,
 
             Flags = false,
-            ScopedFlags = false,
+            ScopedFlags = true,
             CircumflexFlags = false,
             ScopedCircumflexFlags = false,
             XFlag = false,
@@ -238,8 +238,8 @@ class SubengineZ_Regex( Options options ) : RegexSubengine
             NoncapturingGroup = true,
             PositiveLookahead = true,
             NegativeLookahead = true,
-            PositiveLookbehind = !( unicode || v ) ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.FixedLength,
-            NegativeLookbehind = !( unicode || v ) ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.FixedLength,
+            PositiveLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
+            NegativeLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
             NestedLookaround = true,
             AtomicGroup = false,
             BranchReset = false,
@@ -247,7 +247,7 @@ class SubengineZ_Regex( Options options ) : RegexSubengine
             NonatomicPositiveLookbehind = false,
             AbsentOperator = false,
             AllowSpacesInGroups = false,
-            CapturingLookaroundGroups = false,
+            CapturingLookaroundGroups = true,
 
             Backref_Num = FeatureMatrix.BackrefEnum.Any,
             Backref_kApos = false,

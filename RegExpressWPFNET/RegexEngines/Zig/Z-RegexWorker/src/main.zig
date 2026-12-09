@@ -84,16 +84,13 @@ pub fn main1(init: std.process.Init) !void {
             names_arr.items[named_group.index] = named_group.name;
         }
 
-        try groups_arr.append(allocator, @intCast(match.start));
-        try groups_arr.append(allocator, @intCast(match.end));
+        try groups_arr.appendSlice(allocator, &.{ @intCast(match.start), @intCast(match.end) });
 
         for (match.captures[1..]) |capture| {
             if (capture.start != null and capture.end != null) {
-                try groups_arr.append(allocator, @intCast(capture.start.?));
-                try groups_arr.append(allocator, @intCast(capture.end.?));
+                try groups_arr.appendSlice(allocator, &.{ @intCast(capture.start.?), @intCast(capture.end.?) });
             } else {
-                try groups_arr.append(allocator, @intCast(-1));
-                try groups_arr.append(allocator, @intCast(-1));
+                try groups_arr.appendSlice(allocator, &.{ @intCast(-1), @intCast(-1) });
             }
         }
 
