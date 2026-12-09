@@ -307,6 +307,7 @@ call :cpy "%BasePath%\Z-RegexWorker\zig-out\bin\Z_RegexWorker.exe" "%EnginesTarg
 call :cpy "%BasePath%\ZRegexWorker\zig-out\bin\ZRegexWorker.exe" "%EnginesTargetPath%\Zig\*.bin"
 call :cpy "%BasePath%\RegexZigWorker\zig-out\bin\RegexZigWorker.exe" "%EnginesTargetPath%\Zig\*.bin"
 call :cpy "%BasePath%\SpectraWorker\zig-out\bin\SpectraWorker.exe" "%EnginesTargetPath%\Zig\*.bin"
+call :cpy "%BasePath%\StdxRegexWorker\zig-out\bin\StdxRegexWorker.exe" "%EnginesTargetPath%\Zig\*.bin"
 
 
 rem -- Go --
