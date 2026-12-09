@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:ZigPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="730.447" d:DesignWidth="460.336" 
+             d:DesignHeight="932.111" d:DesignWidth="460.336" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -221,6 +221,22 @@
             <ui:CheckboxWithNote Prop="multiline" Text="multi_line" Note="`(?m)`: `^` and `$` match at each line's start and end, not at the text's alone"/>
             <ui:CheckboxWithNote Prop="dot_all" Text="dot_matches_line_feed" Note="`(?s)`: `.` matches a line feed too"/>
             <ui:CheckboxWithNote Prop="ungreedy" Text="swap_greed" Note="`(?U)`: a quantifier is lazy, and greedy with a `?` after it"/>
+
+            <Grid Style="{StaticResource DetailsTable}" >
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto" MinWidth="55"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=storageSize}" Content="Storage size:"/>
+                <TextBox x:Name="storageSize" Grid.Column="1" Grid.Row="0" Text="{Binding storageSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– The instructions a pattern may take. (Default: 1000)" />
+
+            </Grid>
 
         </StackPanel>
 

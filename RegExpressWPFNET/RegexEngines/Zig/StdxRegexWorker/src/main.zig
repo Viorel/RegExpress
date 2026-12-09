@@ -10,6 +10,8 @@ const OPTIONS_TYPE = struct {
     multi_line: bool = false,
     dot_matches_line_feed: bool = false,
     swap_greed: bool = false,
+    //
+    storageSize: ?usize = null,
 };
 
 const INPUT_TYPE = struct {
@@ -64,11 +66,12 @@ pub fn main1(init: std.process.Init) !void {
     var storage_for_names: [stdx.regex.constants.group_names_max](stdx.regex.GroupName) = undefined;
     compile_options.names = &storage_for_names;
 
-    const instructions_len = 256; // The instructions a pattern of the regex example may take. See also: 'stdx.constants.instructions_max'
-    const features = stdx.platform.CpuFeatures.detect();
+    const default_instructions_len = 1000; // The instructions a pattern of the regex example may take. See also: 'stdx.constants.instructions_max'
+    var storage: std.ArrayList(stdx.regex.Instruction) = .empty;
+    const storage_slice: []stdx.regex.Instruction = try storage.addManyAsSlice(allocator, options.storageSize orelse default_instructions_len);
 
-    var storage: [instructions_len]stdx.regex.Instruction = undefined;
-    const program = try stdx.regex.compile(pattern, compile_options, &storage);
+    const features = stdx.platform.CpuFeatures.detect();
+    const program = try stdx.regex.compile(pattern, compile_options, storage_slice);
     const cache_words = stdx.regex.constants.cache_words_default;
     const memory = try allocator.alloc(u64, stdx.regex.Searcher.memory_len(program.forward_len, program.slot_count(), cache_words));
     //defer allocator.free(memory);

@@ -45,6 +45,8 @@ class SubengineStdxRegex( Options options ) : RegexSubengine
                 multi_line = options.multiline,
                 dot_matches_line_feed = options.dot_all,
                 swap_greed = options.ungreedy,
+
+                storageSize = ValidationUtilities.ParseUInt64( "Storage size", options.storageSize ),
             },
         };
 
