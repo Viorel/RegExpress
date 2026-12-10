@@ -54,8 +54,6 @@ pub fn main1(init: std.process.Init) !void {
     const text = input_object.text;
     const options = input_object.options;
 
-    // TODO: errors from stdx.regex.Error
-
     var compile_options: stdx.regex.Options = .{};
 
     compile_options.flags.case_insensitive = options.case_insensitive;
@@ -66,7 +64,7 @@ pub fn main1(init: std.process.Init) !void {
     var storage_for_names: [stdx.regex.constants.group_names_max](stdx.regex.GroupName) = undefined;
     compile_options.names = &storage_for_names;
 
-    const default_instructions_len = 1000; // The instructions a pattern of the regex example may take. See also: 'stdx.constants.instructions_max'
+    const default_instructions_len = 1000; // the instructions a pattern of the regex example may take. See also: 'stdx.constants.instructions_max'
     var storage: std.ArrayList(stdx.regex.Instruction) = .empty;
     const storage_slice: []stdx.regex.Instruction = try storage.addManyAsSlice(allocator, options.storageSize orelse default_instructions_len);
 
@@ -83,42 +81,38 @@ pub fn main1(init: std.process.Init) !void {
     var from: usize = 0;
 
     while (true) {
-        const groups = searcher.captures(text, from);
-
-        if (groups == null) break;
+        const groups = searcher.captures(text, from) orelse break;
 
         var groups_arr: std.ArrayList(i32) = .empty;
 
-        const g0 = groups.?.get(0).?;
+        const group_0 = groups.get(0) orelse std.debug.panic("Main group is null", .{});
 
-        try groups_arr.appendSlice(allocator, &.{ @intCast(g0.start), @intCast(g0.end) });
+        try groups_arr.appendSlice(allocator, &.{ @intCast(group_0.start), @intCast(group_0.end) });
 
         for (1..program.group_count) |i| {
-            const g = groups.?.get(i);
+            const group = groups.get(i);
 
-            if (g == null) {
-                try groups_arr.appendSlice(allocator, &.{ -1, -1 });
+            if (group) |g| {
+                try groups_arr.appendSlice(allocator, &.{ @intCast(g.start), @intCast(g.end) });
             } else {
-                try groups_arr.appendSlice(allocator, &.{ @intCast(g.?.start), @intCast(g.?.end) });
+                try groups_arr.appendSlice(allocator, &.{ -1, -1 });
             }
         }
 
         try matches_arr.append(allocator, groups_arr.items);
 
-        if (g0.start == g0.end) {
+        if (group_0.start == group_0.end) {
             // empty match
 
-            if (g0.start == from) {
-                const ln = try std.unicode.utf8ByteSequenceLength(text[from]);
-                from = from + ln;
-            } else {
-                from = g0.end;
-            }
+            if (group_0.end >= text.len) break; // (otherwise "index out of bound")
+
+            const len = try std.unicode.utf8ByteSequenceLength(text[group_0.end]);
+            from = group_0.end + len;
         } else {
-            from = g0.end;
+            from = group_0.end;
         }
 
-        if (from >= text.len) break;
+        if (from >= text.len) break; // (otherwise "index out of bound")
     }
 
     //

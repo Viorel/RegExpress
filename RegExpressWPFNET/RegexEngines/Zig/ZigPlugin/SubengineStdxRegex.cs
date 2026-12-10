@@ -35,6 +35,13 @@ class SubengineStdxRegex( Options options ) : RegexSubengine
     {
         Debug.Assert( options.Library == RegexLibraryEnum.StdxRegex );
 
+        UInt64? storageSize = ValidationUtilities.ParseUInt64( "Storage size", options.storageSize );
+
+        if( storageSize == null )
+        {
+            throw new Exception( "“Storage size” is required" );
+        }
+
         var json_object = new
         {
             pattern = pattern,
@@ -46,7 +53,7 @@ class SubengineStdxRegex( Options options ) : RegexSubengine
                 dot_matches_line_feed = options.dot_all,
                 swap_greed = options.ungreedy,
 
-                storageSize = ValidationUtilities.ParseUInt64( "Storage size", options.storageSize ),
+                storageSize = storageSize,
             },
         };
 

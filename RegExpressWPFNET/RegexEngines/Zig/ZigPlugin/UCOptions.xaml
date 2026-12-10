@@ -234,7 +234,7 @@
 
                 <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=storageSize}" Content="Storage size:"/>
                 <TextBox x:Name="storageSize" Grid.Column="1" Grid.Row="0" Text="{Binding storageSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– The instructions a pattern may take. (Default: 1000)" />
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– The instructions a pattern may take" />
 
             </Grid>
 

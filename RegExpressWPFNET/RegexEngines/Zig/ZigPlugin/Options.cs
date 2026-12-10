@@ -88,7 +88,7 @@ class Options
     public DialectEnum Dialect { get; set; } = DialectEnum.rust;
     public bool utf8 { get; set; } = true;
 
-    public string? storageSize { get; set; }
+    public string? storageSize { get; set; } = "1000";
 
 
     public Options Clone( )
