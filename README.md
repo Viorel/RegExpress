@@ -27,7 +27,7 @@ The following engines are included:
   * GCC _wregex_,
   * [_SRELL_](https://www.akenotsuki.com/misc/srell/en/) _u8regex_ 2026.11,
   * [_SRELL linear_](https://www.akenotsuki.com/misc/srell/en/#linear) _u8regex_ 2026.08.
-* [**Boost.Regex**](https://www.boost.org/doc/libs/1_89_0/libs/regex/doc/html/index.html) from Boost C++ Libraries 1.89.0.
+* [**Boost.Regex**](https://www.boost.org/library/1.93.0/regex/) from Boost C++ Libraries 1.93.0.
 * [**PCRE2**](https://github.com/PCRE2Project/pcre2) Open Source Regex Library 10.49 (in C).
 * [**RE2**](https://github.com/google/re2) Library 2025-11-05 from Google (in C++).
 * [**Oniguruma**](https://github.com/kkos/oniguruma) Regular Expression Library 6.9.10 (in C++).

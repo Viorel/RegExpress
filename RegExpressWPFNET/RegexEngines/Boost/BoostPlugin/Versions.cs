@@ -2,5 +2,5 @@
 
 static class Versions
 {
-    public static string Boost { get; } = "1.89.0";
+    public static string Boost { get; } = "1.93.0";
 }
