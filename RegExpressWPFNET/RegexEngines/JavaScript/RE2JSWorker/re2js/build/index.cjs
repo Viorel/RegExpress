@@ -2,7 +2,7 @@
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
 *
-* @version v2.10.0
+* @version v2.11.0
 * @author Oleksii Vasyliev
 * @homepage https://github.com/le0pard/re2js#readme
 * @repository [object Object]
@@ -2210,7 +2210,7 @@ var Machine = class Machine {
 };
 // src/DFA.js
 const hashState = (pcs, flag, ids) => {
-	let h = -2128831035;
+	let h = -0x7ee3623b;
 	for (let i = 0; i < pcs.length; i++) {
 		h ^= pcs[i];
 		h = Math.imul(h, 16777619);
@@ -6248,6 +6248,35 @@ var RE2Set = class RE2Set {
 	}
 };
 // src/TranslateRegExpString.js
+const JS_SPACE_RANGES = [
+	[9, 13],
+	[32, 32],
+	[160, 160],
+	[5760, 5760],
+	[8192, 8202],
+	[8232, 8233],
+	[8239, 8239],
+	[8287, 8287],
+	[12288, 12288],
+	[65279, 65279]
+];
+const complementRanges = (ranges) => {
+	const result = [];
+	let next = 0;
+	for (const [lo, hi] of ranges) {
+		if (lo > next) result.push([next, lo - 1]);
+		next = hi + 1;
+	}
+	if (next <= Unicode.MAX_RUNE) result.push([next, Unicode.MAX_RUNE]);
+	return result;
+};
+const hexEscape = (codePoint) => `\\x{${codePoint.toString(16).toUpperCase()}}`;
+const classMembers = (ranges) => ranges.map(([lo, hi]) => lo === hi ? hexEscape(lo) : `${hexEscape(lo)}-${hexEscape(hi)}`).join("");
+const JS_SPACE = classMembers(JS_SPACE_RANGES);
+const JS_NOT_SPACE = classMembers(complementRanges(JS_SPACE_RANGES));
+const JS_DOT = "[^\\n\\r\\x{2028}\\x{2029}]";
+const ERR_NAMED_BACKREFERENCE = "unsupported named backreference";
+const ERR_CLASS_SET = "unsupported class set syntax of the v flag";
 /**
 * Transform JS regex string to RE2 regex string
 */
@@ -6255,12 +6284,35 @@ var TranslateRegExpString = class TranslateRegExpString {
 	static isHexadecimal(ch) {
 		return "0" <= ch && ch <= "9" || "A" <= ch && ch <= "F" || "a" <= ch && ch <= "f";
 	}
+	static unicodeEscapeAt(data, pos) {
+		if (data[pos] !== "\\" || data[pos + 1] !== "u" || pos + 5 >= data.length) return -1;
+		for (let j = pos + 2; j < pos + 6; j++) if (!TranslateRegExpString.isHexadecimal(data[j])) return -1;
+		return parseInt(data.substring(pos + 2, pos + 6), 16);
+	}
+	static dotAllInGroup(data, pos, dotAll) {
+		let result = dotAll;
+		let adding = true;
+		for (let j = pos; j < data.length; j++) {
+			const ch = data[j];
+			if (ch === ":") return result;
+			if (ch === "-" && adding) adding = false;
+			else if (ch === "s") result = adding;
+			else if (ch !== "i" && ch !== "m") break;
+		}
+		return dotAll;
+	}
 	static translate(data) {
 		let prefixFlags = "";
+		let hasFlags = false;
+		let dotAll = false;
+		let unicodeSets = false;
 		if (Object.prototype.toString.call(data) === "[object RegExp]") {
 			if (data.ignoreCase) prefixFlags += "i";
 			if (data.multiline) prefixFlags += "m";
 			if (data.dotAll) prefixFlags += "s";
+			hasFlags = true;
+			dotAll = data.dotAll === true;
+			unicodeSets = data.unicodeSets === true;
 			data = data.source;
 		}
 		if (typeof data !== "string") return data;
@@ -6272,6 +6324,10 @@ var TranslateRegExpString = class TranslateRegExpString {
 			changed = true;
 		}
 		let inCharClass = false;
+		let classStart = 0;
+		const dotAllOutside = [];
+		let hasNamedGroup = false;
+		let namedBackreference = null;
 		let i = 0;
 		while (i < size) {
 			let ch = data[i];
@@ -6322,15 +6378,17 @@ var TranslateRegExpString = class TranslateRegExpString {
 										changed = true;
 										continue;
 									}
-								} else if (i + 5 < size) {
-									let isHex4 = true;
-									for (let j = 0; j < 4; j++) if (!TranslateRegExpString.isHexadecimal(data[i + 2 + j])) {
-										isHex4 = false;
-										break;
-									}
-									if (isHex4) {
-										result += "\\x{" + data.substring(i + 2, i + 6) + "}";
-										i += 6;
+								} else {
+									const unit = TranslateRegExpString.unicodeEscapeAt(data, i);
+									if (unit >= 0) {
+										const trail = unit >= 55296 && unit <= 56319 ? TranslateRegExpString.unicodeEscapeAt(data, i + 6) : -1;
+										if (trail >= 56320 && trail <= 57343) {
+											result += hexEscape((unit - 55296 << 10) + (trail - 56320) + 65536);
+											i += 12;
+										} else {
+											result += "\\x{" + data.substring(i + 2, i + 6) + "}";
+											i += 6;
+										}
 										changed = true;
 										continue;
 									}
@@ -6368,6 +6426,32 @@ var TranslateRegExpString = class TranslateRegExpString {
 							}
 							continue;
 						}
+						case "s":
+						case "S": {
+							const members = ch === "s" ? JS_SPACE : JS_NOT_SPACE;
+							if (inCharClass) {
+								result += members;
+								i += 2;
+								if (data[i] === "-" && !unicodeSets) {
+									result += "\\-";
+									i += 1;
+								}
+							} else {
+								result += (ch === "s" ? "[" : "[^") + JS_SPACE + "]";
+								i += 2;
+							}
+							changed = true;
+							continue;
+						}
+						case "k":
+							if (!inCharClass && namedBackreference === null) {
+								const end = data[i + 2] === "<" ? data.indexOf(">", i + 3) : -1;
+								namedBackreference = end < 0 ? "\\k" : data.substring(i, end + 1);
+							}
+							result += "k";
+							i += 2;
+							changed = true;
+							continue;
 						case "n":
 						case "r":
 						case "t":
@@ -6376,8 +6460,6 @@ var TranslateRegExpString = class TranslateRegExpString {
 						case "v":
 						case "d":
 						case "D":
-						case "s":
-						case "S":
 						case "w":
 						case "W":
 						case "b":
@@ -6400,6 +6482,7 @@ var TranslateRegExpString = class TranslateRegExpString {
 							i += 2;
 							continue;
 						default: {
+							if (ch === "q" && inCharClass && unicodeSets) throw new RE2JSSyntaxException(ERR_CLASS_SET, data.substring(classStart));
 							let cp = data.codePointAt(i + 1);
 							if (cp >= 48 && cp <= 57 || cp >= 65 && cp <= 90 || cp >= 97 && cp <= 122) {
 								let symSize = Utils.charCount(cp);
@@ -6421,6 +6504,17 @@ var TranslateRegExpString = class TranslateRegExpString {
 				i += 1;
 				changed = true;
 				continue;
+			} else if (ch === "." && !inCharClass && hasFlags && !dotAll) {
+				result += JS_DOT;
+				i += 1;
+				changed = true;
+				continue;
+			} else if (inCharClass && unicodeSets && (ch === "[" || (ch === "-" || ch === "&") && data[i + 1] === ch)) throw new RE2JSSyntaxException(ERR_CLASS_SET, data.substring(classStart));
+			else if (inCharClass && ch === "-" && data[i + 1] === "\\" && (data[i + 2] === "s" || data[i + 2] === "S")) {
+				result += "\\-";
+				i += 1;
+				changed = true;
+				continue;
 			} else if (ch === "[") {
 				if (!inCharClass && data[i + 1] === "]") {
 					result += "[^\\x00-\\x{10FFFF}]";
@@ -6434,21 +6528,30 @@ var TranslateRegExpString = class TranslateRegExpString {
 					changed = true;
 					continue;
 				}
+				if (!inCharClass) classStart = i;
 				inCharClass = true;
 			} else if (ch === "]") inCharClass = false;
-			else if (!inCharClass && ch === "(" && i + 2 < size && data[i + 1] === "?" && data[i + 2] === "<") {
-				if (i + 3 < size && !"=!>)".includes(data[i + 3])) {
-					result += "(?P<";
-					i += 3;
-					changed = true;
-					continue;
+			else if (!inCharClass && ch === "(") {
+				dotAllOutside.push(dotAll);
+				if (data[i + 1] === "?") {
+					if (data[i + 2] === "<" && i + 3 < size && !"=!>)".includes(data[i + 3])) {
+						hasNamedGroup = true;
+						result += "(?P<";
+						i += 3;
+						changed = true;
+						continue;
+					}
+					dotAll = TranslateRegExpString.dotAllInGroup(data, i + 2, dotAll);
 				}
+			} else if (!inCharClass && ch === ")") {
+				if (dotAllOutside.length > 0) dotAll = dotAllOutside.pop();
 			}
 			let cp = data.codePointAt(i);
 			let symSize = Utils.charCount(cp);
 			result += data.substring(i, i + symSize);
 			i += symSize;
 		}
+		if (hasNamedGroup && namedBackreference !== null) throw new RE2JSSyntaxException(ERR_NAMED_BACKREFERENCE, namedBackreference);
 		const finalResult = changed ? result : data;
 		if (prefixFlags.length > 0) return `(?${prefixFlags})${finalResult}`;
 		return finalResult;
@@ -6526,15 +6629,23 @@ var RE2JS = class RE2JS {
 		return Matcher.quoteReplacement(str, javaMode);
 	}
 	/**
-	* Translates a given regular expression string to ensure compatibility with RE2JS.
+	* Rewrites the parts of a JavaScript regular expression that RE2 writes in another way.
 	*
-	* This function preprocesses the input regex string by applying necessary transformations,
-	* such as escaping special characters (e.g., `/`), converting named capture groups to
-	* RE2JS-compatible syntax, and handling Unicode sequences properly. It ensures that the
-	* resulting regex is safe and properly formatted before compilation.
+	* This covers named groups, Unicode and control escapes (a surrogate pair of escapes becomes
+	* one code point), `/`, the empty classes `[]` and `[^]`, and `\s` and `\S`, which become
+	* classes of the JavaScript white space. For a RegExp object the flags `i`, `m` and `s` become
+	* a `(?ims)` prefix, and `.` without the `s` flag becomes a class that also excludes `\r`,
+	* U+2028 and U+2029. A string has no flags: its `.` is left as it is.
 	*
-	* @param {string|RegExp} expr - The regular expression string to be translated.
-	* @returns {string} - The transformed regular expression string, ready for compilation.
+	* It does not turn any JavaScript regular expression into an RE2 one. What RE2 cannot do
+	* (backreferences, lookaheads, the class set syntax of the `v` flag) is rejected here or by
+	* `RE2JS.compile()`, and some constructs keep their RE2 meaning, such as `^` and `$` with the
+	* `m` flag, which see only `\n` as the end of a line. The README lists them.
+	*
+	* @param {string|RegExp} expr - The JavaScript regular expression, or its source.
+	* @returns {string} - The regular expression in RE2 syntax, to pass to `RE2JS.compile()`.
+	* @throws {RE2JSSyntaxException} For a named backreference (`\k<name>`), and for the class
+	* set syntax of a RegExp with the `v` flag.
 	*/
 	static translateRegExp(expr) {
 		return TranslateRegExpString.translate(expr);
