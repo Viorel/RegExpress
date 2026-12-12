@@ -48,7 +48,7 @@ class Engine : RegexEngine
 
     public override string Name => "Go";
 
-    public override string Subtitle => $"{Name} ({Enum.GetName<PackageEnum>( Options.Package )})";
+    public override string Subtitle => $"{Name} ({Options.Package switch { PackageEnum.goEcmaRegexp => "go-ecma-regexp", _ => Enum.GetName<PackageEnum>( Options.Package ) }})";
 
     public override string? NoteForCaptures => null;
 
@@ -102,6 +102,10 @@ class Engine : RegexEngine
                 //new FeatureMatrixVariant( "tre u", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = false, Ungreedy = true }} ),
                 new FeatureMatrixVariant( "tre (extended)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = false }} ),
                 //new FeatureMatrixVariant( "tre (extended u)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = true }} ),
+
+                //new FeatureMatrixVariant( "go-ecma-regexp", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = false  }} ),
+                //new FeatureMatrixVariant( "go-ecma-regexp (“u”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = true, v = false  }} ),
+                new FeatureMatrixVariant( "go-ecma-regexp (“v”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = true  }} ),
             ];
     }
 
@@ -125,6 +129,8 @@ class Engine : RegexEngine
 
     public override void SetStickyMode( bool yes )
     {
+        Options.y = yes;
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
     }
 
     public override RegexSubengine GetSubengine( )
@@ -137,6 +143,7 @@ class Engine : RegexEngine
             PackageEnum.coregex => new SubengineCoregex( Options ),
             PackageEnum.onigmo => new SubengineOnigmoGoRegexp( Options ),
             PackageEnum.tre => new SubengineTre( Options ),
+            PackageEnum.goEcmaRegexp => new SubengineGoEcmaRegexp( Options ),
             _ => throw new NotImplementedException( )
         };
     }

@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:GoPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="776.689" d:DesignWidth="705.436" 
+             d:DesignHeight="919.996" d:DesignWidth="705.436" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -34,12 +34,13 @@
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}"/>
             <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="cbxPackage_SelectionChanged">
-                <ui:ComboBoxItemWithVersion Tag ="regexp"   Text="regexp"   Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
-                <ui:ComboBoxItemWithVersion Tag ="regexp2"  Text="regexp2"  Version="{x:Static local:Versions.Regexp2}"/>
-                <ui:ComboBoxItemWithVersion Tag ="rexa"     Text="rexa"     Version="{x:Static local:Versions.Rexa}"/>
-                <ui:ComboBoxItemWithVersion Tag ="coregex"  Text="coregex"  Version="{x:Static local:Versions.Coregex}"/>
-                <ui:ComboBoxItemWithVersion Tag ="onigmo"   Text="onigmo"   Version="{x:Static local:Versions.OnigmoGoRegexp}"/>
-                <ui:ComboBoxItemWithVersion Tag ="tre"      Text="tre"      Version="{x:Static local:Versions.Tre}"/>
+                <ui:ComboBoxItemWithVersion Tag ="regexp"       Text="regexp"           Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
+                <ui:ComboBoxItemWithVersion Tag ="regexp2"      Text="regexp2"          Version="{x:Static local:Versions.Regexp2}"/>
+                <ui:ComboBoxItemWithVersion Tag ="rexa"         Text="rexa"             Version="{x:Static local:Versions.Rexa}"/>
+                <ui:ComboBoxItemWithVersion Tag ="coregex"      Text="coregex"          Version="{x:Static local:Versions.Coregex}"/>
+                <ui:ComboBoxItemWithVersion Tag ="onigmo"       Text="onigmo"           Version="{x:Static local:Versions.OnigmoGoRegexp}"/>
+                <ui:ComboBoxItemWithVersion Tag ="tre"          Text="tre"              Version="{x:Static local:Versions.Tre}"/>
+                <ui:ComboBoxItemWithVersion Tag ="goEcmaRegexp" Text="go-ecma-regexp"   Version="{x:Static local:Versions.GoEcmaRegexp}"/>
             </ComboBox>
         </Grid>
 
@@ -174,6 +175,18 @@
             <ui:CheckboxWithNote Prop="BacktrackingMatcher" Text="BacktrackingMatcher" Note=""/>
             <Separator Visibility="Hidden"/>
             <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
+        </StackPanel>
+        
+        <!-- go-ecma-regexp -->
+        <StackPanel x:Name="pnlGoEcmaRegexp" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="d" Text="d" Note="requests indices in ECMAScript; this package always makes complete index spans available on results"/>
+            <ui:CheckboxWithNote Prop="g" Text="g" Note="controls replacement repetition and stateful `Session` execution"/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="i" Note="selects ignore-case behavior"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="m" Note="selects multiline behavior"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="s" Note="selects dot-all behavior"/>
+            <ui:CheckboxWithNote Prop="Unicode" Text="u" Note="enables Unicode code-point matching"/>
+            <ui:CheckboxWithNote Prop="v" Text="v" Note="enables Unicode Sets syntax and Unicode code-point matching"/>
+            <ui:CheckboxWithNote Prop="y" Text="y" Note="makes search sticky at the explicit start or `lastIndex`"/>
         </StackPanel>
 
         <ui:CheckboxWithNote x:Name="cbxPosix" Prop="posix" Text="posix" Note="restrict pattern to POSIX egrep syntax"/>

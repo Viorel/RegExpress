@@ -9,4 +9,5 @@ static class Versions
     public static string Coregex { get; } = "0.12.30";
     public static string OnigmoGoRegexp { get; } = "0.4.2";
     public static string Tre { get; } = "0.1.3";
+    public static string GoEcmaRegexp { get; } = "2.0.2";
 }
