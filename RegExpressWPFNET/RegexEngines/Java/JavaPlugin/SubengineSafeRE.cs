@@ -232,7 +232,7 @@ class SubengineSafeRE( Options options ) : RegexSubengine
             Anchor_A = true,
             Anchor_Z = FeatureMatrix.AnchorZModeEnum.Correct,
             Anchor_z = true,
-            Anchor_G = false,
+            Anchor_G = true,
             Anchor_G_Option = false,
             Anchor_bB = true,
             Anchor_bg = true,

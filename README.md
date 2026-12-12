@@ -66,7 +66,7 @@ The following engines are included:
 * **Java** 26.0.2.1:
   * [_java.util.regex_](https://docs.oracle.com/en/java/javase/26/docs/api/java.base/java/util/regex/package-summary.html),
   * [_RE2/J_](https://github.com/google/re2j) 1.9 ,
-  * [_SafeRE_](https://github.com/eaftan/safere) 1.1.0,
+  * [_SafeRE_](https://github.com/eaftan/safere) 1.2.0,
   * [_Reggie_](https://github.com/DataDog/java-reggie) 0.5.0,
   * [_Joni_](https://github.com/jruby/joni) 2.2.12.
 * [**Python**](https://www.python.org/) 3.14.6:
