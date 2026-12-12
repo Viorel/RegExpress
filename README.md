@@ -2,13 +2,15 @@
 
 This is a collection of Regular Expression engines, a playground, and a comparison chart.
 
-The Playground is a desktop application:
-
-![Screenshot of RegExpress](Screenshot1.png)
-
 The comparison chart is an Excel file:
 
 ![Feature Matrix](FM.png)
+
+<br/>
+
+The Playground is a desktop application:
+
+![Screenshot of RegExpress](Screenshot1.png)
 
 <br/>
 
@@ -108,6 +110,7 @@ The following engines are included:
   * [_coregex_](https://pkg.go.dev/github.com/coregx/coregex) 0.12.30,
   * [_onigmo go-regexp_](https://pkg.go.dev/github.com/go-regexp/engine) 0.4.2,
   * [_tre_](https://pkg.go.dev/github.com/go-embedded-r/tre) 0.1.3,
+  * [_go-ecma-regexp_](https://pkg.go.dev/github.com/faustbrian/go-ecma-regexp/v2) 2.0.2.
 * **Dart** 3.14.1:
   * [_RegExp_](https://api.dart.dev/dart-core/RegExp-class.html),
   * [_oniguruma\_dart_](https://pub.dev/packages/oniguruma_dart) 1.0.1,

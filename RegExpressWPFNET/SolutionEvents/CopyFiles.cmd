@@ -320,6 +320,7 @@ call :cpy "%BasePath%\RexaWorker\RexaWorker.exe" "%EnginesTargetPath%\Go\*.bin"
 call :cpy "%BasePath%\CoregexWorker\CoregexWorker.exe" "%EnginesTargetPath%\Go\*.bin"
 call :cpy "%BasePath%\OnigmoGoRegexpWorker\OnigmoGoRegexpWorker.exe" "%EnginesTargetPath%\Go\*.bin"
 call :cpy "%BasePath%\TreWorker\TreWorker.exe" "%EnginesTargetPath%\Go\*.bin"
+call :cpy "%BasePath%\GoEcmaRegexpWorker\GoEcmaRegexpWorker.exe" "%EnginesTargetPath%\Go\*.bin"
 
 
 rem -- Dart --

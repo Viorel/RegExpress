@@ -71,12 +71,14 @@ namespace GoPlugin
                 bool is_coregex = Options.Package == PackageEnum.coregex;
                 bool is_onigmo = Options.Package == PackageEnum.onigmo;
                 bool is_tre = Options.Package == PackageEnum.tre;
+                bool is_goEcmaRegexp = Options.Package == PackageEnum.goEcmaRegexp;
 
                 pnlRegexp2Flags.Display( is_regexp2 );
                 pnlRexaFlags.Display( is_rexa );
                 pnlCoregex.Display( is_coregex );
                 pnlOnigmo.Display( is_onigmo );
                 pnlTre.Display( is_tre );
+                pnlGoEcmaRegexp.Display( is_goEcmaRegexp );
 
                 cbxPosix.Display( is_regexp );
                 cbxLongest.Display( is_regexp || is_rexa || is_coregex );

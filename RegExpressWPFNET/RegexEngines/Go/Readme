@@ -3,6 +3,8 @@ HOW IT'S MADE
 
 - Install Go, or download and unarchive.
 
+- To update the installed Go, download and run the new installer (.msi).
+
 - If Go was updated, adjust the version in "go.mod".
 
 - To add a module:

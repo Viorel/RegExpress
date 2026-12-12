@@ -11,7 +11,7 @@ namespace GoPlugin;
 
 internal sealed class Rootobject
 {
-    public string[]? Names { get; set; } // (not in 'tre')
+    public string[]? Names { get; set; } // (not in 'tre'; can be incomplete it 'go-ecma-regexp')
     public required int[][]? Matches { get; set; }
 }
 
@@ -49,7 +49,7 @@ internal static class CommonUtilities
             {
                 int group_index = i / 2;
 
-                string? name = rootObject.Names?[group_index]; // (for unnamed groups, 'regexp2' returns numbers)
+                string? name = group_index < rootObject.Names?.Length ? rootObject.Names[group_index] : null; // (for unnamed groups, 'regexp2' returns numbers)
                 if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
 
                 bool success = m[i] >= 0 && m[i + 1] >= 0;

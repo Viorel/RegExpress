@@ -9,6 +9,7 @@ enum PackageEnum
     coregex,
     onigmo,
     tre,
+    goEcmaRegexp,
 }
 
 class Options
@@ -56,6 +57,11 @@ class Options
     public bool NotBOL { get; set; }
     public bool NotEOL { get; set; }
     public bool BacktrackingMatcher { get; set; }
+
+    public bool d { get; set; } = true;
+    public bool g { get; set; } = true;
+    public bool v { get; set; }
+    public bool y { get; set; }
 
 
     public bool FindAll { get; set; } = true;
