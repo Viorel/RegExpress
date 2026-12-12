@@ -1,6 +1,6 @@
 /*****************************************************************************
 **
-**  SRELL (std::regex-like library) linear version 2026.08
+**  SRELL (std::regex-like library) linear version 2026.09
 **
 **  Copyright (c) 2026, Nozomu Katoo. All rights reserved.
 **
@@ -31,7 +31,7 @@
 */
 
 #ifndef SREL3_HPP_
-#define SREL3_HPP_ 202608
+#define SREL3_HPP_ 202609
 
 #define SRELL_LINEAR
 
@@ -160,12 +160,7 @@ namespace srel3
 	namespace re_detail
 	{
 
-#if defined(__cpp_unicode_characters)
-typedef char32_t ui_l32;	//  uint_least32.
-#else
-typedef unsigned int ui_l32;
-#endif
-
+typedef unsigned int ui_l32;	//  uint_least32.
 typedef std::size_t cntr_type;
 
 	}	//  namespace re_detail
@@ -287,7 +282,7 @@ inline match_flag_type &operator^=(match_flag_type &left, const match_flag_type 
 	return left;
 }
 
-typedef unsigned int error_type;
+typedef re_detail::ui_l32 error_type;
 
 #define SRELLTMP_ET(n,v) SRELL_STACON error_type n = v;
 
@@ -397,7 +392,7 @@ enum re_state_type
 		namespace constants
 		{
 SRELLTMP_UIL32(unicode_max_codepoint, 0x10ffff)
-SRELLTMP_UIL32(invalid_utf8, 0x1fffff)
+SRELLTMP_UIL32(invalid_utf8or32, 0x1fffff)
 SRELLTMP_UIL32(invalid_u32value, static_cast<ui_l32>(-1))
 SRELLTMP_UIL32(max_u32value, static_cast<ui_l32>(-2))
 SRELLTMP_UIL32(textendchar, static_cast<ui_l32>(-1))
@@ -640,13 +635,13 @@ public:
 	template <typename ForwardIterator>
 	static ui_l32 codepoint_inc(const ui_l32 cp, ForwardIterator &, const ForwardIterator)
 	{
-		return cp;
+		return (cb_ <= 21 || cp <= 0x1fffff) ? cp : constants::invalid_utf8or32;
 	}
 
 	template <typename BidirectionalIterator>
 	static ui_l32 dec_codepoint(const ui_l32 cp, BidirectionalIterator &, const BidirectionalIterator)
 	{
-		return cp;
+		return (cb_ <= 21 || cp <= 0x1fffff) ? cp : constants::invalid_utf8or32;
 	}
 
 	template <typename I>	//  ui_l32 or char_type2.
@@ -714,10 +709,10 @@ public:
 	static
 	ui_l32 codepoint_inc(ForwardIterator &begin, const ForwardIterator end)
 	{
-		ui_l32 codeunits = static_cast<ui_l32>(*begin++ & 0xff);
+		ui_l32 codeunits = static_cast<ui_l32>(*begin++);
 
 		if ((codeunits & 0x80) == 0)
-			return codeunits;
+			return static_cast<ui_l32>(codeunits & 0xff);
 
 		return codepoint_inc(codeunits, begin, end);
 	}
@@ -728,7 +723,7 @@ public:
 		if (begin != end)
 		{
 //			codeunits = static_cast<ui_l32>((codeunits << 6) | _pdep_u32(*begin, 0xc03f));
-			codeunits = static_cast<ui_l32>((*begin & 0x3f) | ((*begin & 0xc0) << 8) | (codeunits << 6));
+			codeunits = static_cast<ui_l32>((*begin & 0x3f) | ((*begin & 0xc0) << 8) | ((codeunits & 0xff) << 6));
 			++begin;
 
 			//  1011 0aaa aabb bbbb?
@@ -759,7 +754,7 @@ public:
 			}
 			--begin;
 		}
-		return re_detail::constants::invalid_utf8;
+		return re_detail::constants::invalid_utf8or32;
 	}
 
 	template <typename BidirectionalIterator>
@@ -807,7 +802,7 @@ public:
 			}
 			++cur;
 		}
-		return re_detail::constants::invalid_utf8;
+		return re_detail::constants::invalid_utf8or32;
 	}
 
 	template <typename I>
@@ -17858,8 +17853,14 @@ private:
 					//  "(?=(?:\r\n?|[\n\u2028\u2029])?\z)"
 					static const ui_l32 escZ[] = { 0x28, 0x3f, 0x3d, 0x28, 0x3f, 0x3a, 0x0d, 0x0a, 0x3f, 0x7c, 0x5b, 0x0a, 0x2028, 0x2029, 0x5d, 0x29, 0x3f, 0x5c, 0x7a, 0x29 };
 					const ui_l32 *begin = escZ;
+
+					if (++cvars.depth > SRELL_MAX_DEPTH)
+						return this->set_error(regex_constants::error_complexity);
+
 					if (!make_nfa_states(piece, astate.quantifier, begin, begin + 20, cvars))
 						return false;
+
+					--cvars.depth;
 					astate.quantifier.reset(0);
 					goto AFTER_PIECE_SET;
 				}
@@ -21797,7 +21798,7 @@ SRELL_NO_VCWARNING(4127)
 SRELL_NO_VCWARNING_END
 			{
 				if (srchcurpos != srchend)
-					curchar = static_cast<ui_l32>(*srchcurpos++ & utf_traits::bitsetmask);
+					curchar = static_cast<ui_l32>(*srchcurpos++);
 				else
 				{
 					curchar = constants::textendchar;
@@ -21810,7 +21811,7 @@ SRELL_NO_VCWARNING_END
 			else	//  reverse == true.
 			{
 				if (srchcurpos != srchbegin)
-					curchar = static_cast<ui_l32>(*--srchcurpos & utf_traits::bitsetmask);
+					curchar = static_cast<ui_l32>(*--srchcurpos);
 				else
 				{
 					curchar = constants::textendchar;
