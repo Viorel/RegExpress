@@ -61,8 +61,8 @@
         //},
 
         .z_regex = .{
-            .url = "https://github.com/carlos-sweb/z-regex/archive/refs/tags/v0.9.7.tar.gz",
-            .hash = "zregex-0.9.7-c2ExG-TFvQBHHYmTG47lKC6C6tqBATE26n4sJuZH5Gnq",
+            .url = "https://github.com/carlos-sweb/z-regex/archive/refs/tags/v1.0.1.tar.gz",
+            .hash = "zregex-1.0.1-c2ExG-NNsgAMQmDhHgjQDfFmM6wxylcP9ibFYNiOAuEC",
         },
     
     },
