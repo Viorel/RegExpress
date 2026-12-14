@@ -8,6 +8,25 @@ enum PackageEnum
     safere,
     reggie,
     joni,
+    regulator,
+}
+
+enum KindEnum
+{
+    None,
+    RE2,
+    Rust,
+    Java,
+    TrinoJoni,
+    TrinoLike,
+}
+
+enum ByteFrequenciesEnum
+{
+    None,
+    uniform,
+    englishText,
+    json,
 }
 
 class Options
@@ -55,12 +74,30 @@ class Options
 
     public bool FindAll { get; set; } = true;
 
-
     // Reggie
 
     public bool CAPTURE_NAMED_ONLY { get; set; }
     public bool ALLOW_JDK_FALLBACK { get; set; }
 
+    // Regulator
+
+    public KindEnum Kind { get; set; } = KindEnum.Java;
+    public ByteFrequenciesEnum ByteFrequencies { get; set; } = ByteFrequenciesEnum.None;
+
+    public bool AnyByteEscape { get; set; }
+    public bool EmptyMatchAfterMatch { get; set; }
+    public bool NeverNewline { get; set; }
+    public bool OneLine { get; set; } //
+    public bool PerlClasses { get; set; }
+    public bool PosixSyntax { get; set; }
+    public bool Utf8EmptyMatchBoundaries { get; set; }
+    public bool WordBoundary { get; set; }
+    public bool Octal { get; set; }
+    public bool Bytes { get; set; }
+    public bool SwapGreed { get; set; }
+    public string? MaxMemory { get; set; }
+    public string? NestLimit { get; set; }
+    public string? Escape { get; set; }
 
     public Options Clone( )
     {

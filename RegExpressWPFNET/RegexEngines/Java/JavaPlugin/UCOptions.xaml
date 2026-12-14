@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:JavaPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="670.459" d:DesignWidth="739.461" 
+             d:DesignHeight="1634.661" d:DesignWidth="739.461" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -30,16 +30,37 @@
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Package:" Target="{Binding ElementName=cbxPackage}" />
-            <ComboBox x:Name="cbxPackage" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regex'}" SelectionChanged="cbxPackage_SelectionChanged">
-                <ui:ComboBoxItemWithVersion Tag ="regex"    Text="java.util.regex"  Version="{x:Static local:Versions.Regex}" IsSelected="True" />
-                <ui:ComboBoxItemWithVersion Tag ="re2j"     Text="RE2/J"            Version="{x:Static local:Versions.Re2j}"/>
-                <ui:ComboBoxItemWithVersion Tag ="safere"   Text="SafeRE"           Version="{x:Static local:Versions.SafeRE}"/>
-                <ui:ComboBoxItemWithVersion Tag ="reggie"   Text="Reggie"           Version="{x:Static local:Versions.Reggie}"/>
-                <ui:ComboBoxItemWithVersion Tag ="joni"     Text="Joni"             Version="{x:Static local:Versions.Joni}"/>
+            <ComboBox x:Name="cbxPackage" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regex'}" SelectionChanged="cbx_SelectionChanged">
+                <ui:ComboBoxItemWithVersion Tag ="regex"        Text="java.util.regex"  Version="{x:Static local:Versions.Regex}" IsSelected="True" />
+                <ui:ComboBoxItemWithVersion Tag ="re2j"         Text="RE2/J"            Version="{x:Static local:Versions.Re2j}"/>
+                <ui:ComboBoxItemWithVersion Tag ="safere"       Text="SafeRE"           Version="{x:Static local:Versions.SafeRE}"/>
+                <ui:ComboBoxItemWithVersion Tag ="reggie"       Text="Reggie"           Version="{x:Static local:Versions.Reggie}"/>
+                <ui:ComboBoxItemWithVersion Tag ="joni"         Text="Joni"             Version="{x:Static local:Versions.Joni}"/>
+                <ui:ComboBoxItemWithVersion Tag ="regulator"    Text="regulator"        Version="{x:Static local:Versions.Regulator}"/>
             </ComboBox>
+
+            <Label x:Name="lblKind" Grid.Row="1" Grid.Column="0" Content="Kind:" Target="{Binding ElementName=cbxKind}" />
+            <ComboBox x:Name="cbxKind" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Kind, FallbackValue='Java'}" SelectionChanged="cbx_SelectionChanged">
+                <ComboBoxItem Tag ="RE2"            Content="RE2" />
+                <ComboBoxItem Tag ="Rust"           Content="Rust" />
+                <ComboBoxItem Tag ="Java"           Content="Java" />
+                <ComboBoxItem Tag ="TrinoJoni"      Content="Trino Joni" />
+                <ComboBoxItem Tag ="TrinoLike"      Content="Trino LIKE" />
+            </ComboBox>
+
+            <Label x:Name="lblByteFrequencies" Grid.Row="2" Grid.Column="0" Content="ByteFreq.:" Target="{Binding ElementName=cbxByteFrequencies}" />
+            <ComboBox x:Name="cbxByteFrequencies" Grid.Row="2" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ByteFrequencies, FallbackValue='None'}" SelectionChanged="cbx_SelectionChanged">
+                <ComboBoxItem Tag ="None"           Content="default" />
+                <ComboBoxItem Tag ="uniform"        Content="uniform" />
+                <ComboBoxItem Tag ="englishText"    Content="englishText" />
+                <ComboBoxItem Tag ="json"           Content="json" />
+            </ComboBox>
+
         </Grid>
 
         <StackPanel x:Name="pnlCommon" Orientation="Vertical">
@@ -71,7 +92,7 @@
             <ui:CheckboxWithNote Prop="NEGATE_SINGLELINE"       Text="NEGATE_SINGLELINE" Note=""/>
             <ui:CheckboxWithNote Prop="DONT_CAPTURE_GROUP"      Text="DONT_CAPTURE_GROUP" Note=""/>
             <ui:CheckboxWithNote Prop="CAPTURE_GROUP"           Text="CAPTURE_GROUP" Note=""/>
-            
+
             <ui:CheckboxWithNote Prop="NOTBOL"                  Text="NOTBOL" Note="" />
             <ui:CheckboxWithNote Prop="NOTEOL"                  Text="NOTEOL" Note=""/>
             <ui:CheckboxWithNote Prop="POSIX_REGION"            Text="POSIX_REGION" Note=""/>
@@ -84,9 +105,137 @@
             <ui:CheckboxWithNote Prop="NOTBOS"                  Text="NOTBOS" Note=""/>
             <ui:CheckboxWithNote Prop="NOTEOS"                  Text="NOTEOS" Note=""/>
             <ui:CheckboxWithNote Prop="CR_7_BIT"                Text="CR_7_BIT" Note=""/>
-            
+
             <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
 
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRegulatorRe2" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="AnyByteEscape"               Text="AnyByteEscape" Note=""/>
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"            Text="CaseSensitive" IsInverted="True" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"                      Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="EmptyMatchAfterMatch"        Text="EmptyMatchAfterMatch" Note=""/>
+            <ui:CheckboxWithNote Prop="DISABLE_UNICODE_GROUPS"      Text="ExtendedUnicodeProperties" IsInverted="True" Note=""/>
+            <ui:CheckboxWithNote Prop="LITERAL"                     Text="Literal" Note=""/>
+            <ui:CheckboxWithNote Prop="LONGEST_MATCH"               Text="LongestMatch" Note=""/>
+            <ui:CheckboxWithNote Prop="DONT_CAPTURE_GROUP"          Text="NeverCapture" Note=""/>
+            <ui:CheckboxWithNote Prop="NeverNewline"                Text="NeverNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="OneLine"                     Text="OneLine" Note=""/>
+            <ui:CheckboxWithNote Prop="PerlClasses"                 Text="PerlClasses" Note=""/>
+            <ui:CheckboxWithNote Prop="PosixSyntax"                 Text="PosixSyntax" Note=""/>
+            <ui:CheckboxWithNote Prop="Utf8EmptyMatchBoundaries"    Text="Utf8EmptyMatchBoundaries" Note=""/>
+            <ui:CheckboxWithNote Prop="WordBoundary"                Text="WordBoundary" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemory}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemory" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRegulatorRust" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"    Text="CaseInsensitive" Note=""/>
+            <ui:CheckboxWithNote Prop="COMMENTS"            Text="Comments" Note=""/>
+            <ui:CheckboxWithNote Prop="NEWLINE_CRLF"        Text="Crlf" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"              Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="MULTILINE"           Text="Multiline" Note=""/>
+            <ui:CheckboxWithNote Prop="Octal"               Text="Octal" Note=""/>
+            <ui:CheckboxWithNote Prop="SwapGreed"           Text="SwapGreed" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CASE"        Text="Unicode" Note=""/>
+            <ui:CheckboxWithNote Prop="Bytes"               Text="Bytes" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryRust}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryRust" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+
+                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=NestLimitRust}">NestLimit:</Label>
+                <TextBox x:Name="NestLimitRust" Grid.Column="1" Grid.Row="1" Text="{Binding NestLimit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="1" Text="– syntax nesting depth" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRegulatorJava" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"        Text="CaseInsensitive" Note=""/>
+            <ui:CheckboxWithNote Prop="COMMENTS"                Text="Comments" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"                  Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="LITERAL"                 Text="Literal" Note=""/>
+            <ui:CheckboxWithNote Prop="MULTILINE"               Text="Multiline" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CASE"            Text="UnicodeCase" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CHARACTER_CLASS" Text="UnicodeCharacterClasses" Note=""/>
+            <ui:CheckboxWithNote Prop="UNIX_LINES"              Text="UnixLines" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryJava}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryJava" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRegulatorTrinoJoni" Orientation="Vertical">
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryTrinoJoni}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryTrinoJoni" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRegulatorTrinoLike" Orientation="Vertical">
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="33"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=Escape}">Escape:</Label>
+                <TextBox x:Name="Escape" Grid.Column="1" Grid.Row="0" Text="{Binding Escape, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– escape character, which makes the `%`, `_`, or escape character after it literal" />
+            </Grid>
         </StackPanel>
 
         <StackPanel x:Name="pnlRegion" Orientation="Vertical" >

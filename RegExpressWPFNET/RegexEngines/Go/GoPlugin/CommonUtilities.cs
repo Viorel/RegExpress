@@ -11,7 +11,7 @@ namespace GoPlugin;
 
 internal sealed class Rootobject
 {
-    public string[]? Names { get; set; } // (not in 'tre'; can be incomplete it 'go-ecma-regexp')
+    public string[]? Names { get; set; } // (not in 'tre'; can be incomplete in 'go-ecma-regexp')
     public required int[][]? Matches { get; set; }
 }
 

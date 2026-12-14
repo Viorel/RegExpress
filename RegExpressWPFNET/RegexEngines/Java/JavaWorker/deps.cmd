@@ -5,3 +5,4 @@
 "%JDK_ROOT%\bin\jdeps" SafeREWorker.class
 "%JDK_ROOT%\bin\jdeps" ReggieWorker.class
 "%JDK_ROOT%\bin\jdeps" JoniWorker.class
+"%JDK_ROOT%\bin\jdeps" RegulatorWorker.class

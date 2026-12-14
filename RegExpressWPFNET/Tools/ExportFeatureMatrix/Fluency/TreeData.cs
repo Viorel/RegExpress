@@ -296,7 +296,7 @@ static class TreeData
                     .Test( @"\C\C", "îî", "î", "îî" )
 
                 .Flag( @"\d, \D", @"Digit", context => context.Fm.Class_dD )
-                    .Test( @"\d\D", "9x", null, "9x" )
+                    .Test( @"\d\D", "a9x", null, "9x" )
 
                 .Flag( @"\h, \H", @"Hexadecimal character", context => context.Fm.Class_hHhexa )
                     .Test( @"\h\H", "Ax", null, "Ax" )
@@ -329,7 +329,7 @@ static class TreeData
                     .Test( @"\v\v", "\r\f", null, "\r\f" )
 
                 .Flag( @"\w, \W", @"Word character", context => context.Fm.Class_wW )
-                    .Test( @"\w\w\w", "xyz", null, "xyz" )
+                    .Test( @"\w\w\W\W", "xy?!", null, "xy?!" )
 
                 .Flag( @"\X", @"Extended grapheme cluster", context => context.Fm.Class_X )
                     .Test( @"\X", "a", null, "a" )
@@ -343,7 +343,7 @@ static class TreeData
             .Category( @"Classes inside sets" )
 
                 .Flag( @"[\d], [\D]", @"Digit", context => context.Fm.InsideSets_Class_dD )
-                    .Test( @"a[\d]", "a9", null, "a9" )
+                    .Test( @"[\d][\D]", "9x", null, "9x" )
 
                 .Flag( @"[\h], [\H]", @"Hexadecimal character", context => context.Fm.InsideSets_Class_hHhexa )
                     .Test( @"[\h][\H]", "Ax", null, "Ax" )
@@ -370,7 +370,7 @@ static class TreeData
                     .Test( @"[\v][\v]", "\r\f", null, "\r\f" )
 
                 .Flag( @"[\w], [\W]", @"Word character", context => context.Fm.InsideSets_Class_wW )
-                    .Test( @"a[\w][\w][\w]", "axyz", null, "axyz" )
+                    .Test( @"[\w][\w][\W][\W]", "xy?!", null, "xy?!" )
 
                 .Flag( @"[\X]", @"Extended grapheme cluster", context => context.Fm.InsideSets_Class_X )
                     .Test( @"[\X]", "a", null, "a" )
