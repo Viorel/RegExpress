@@ -98,12 +98,29 @@ class Engine : RegexEngine
     {
         return
         [
-            new FeatureMatrixVariant("regex",  new Engine( ) { Options = new Options { Package = PackageEnum.regex, CANON_EQ = true, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
-            new FeatureMatrixVariant("RE2/J",  new Engine( ) { Options = new Options { Package = PackageEnum.re2j } }),
-            new FeatureMatrixVariant("SafeRE", new Engine( ) { Options = new Options { Package = PackageEnum.safere, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
-            //new FeatureMatrixVariant("Reggie", new Engine( ) { Options = new Options { Package = PackageEnum.reggie, UNICODE_CHARACTER_CLASS = false } }),
-            new FeatureMatrixVariant("Reggie (“U”)", new Engine( ) { Options = new Options { Package = PackageEnum.reggie, UNICODE_CHARACTER_CLASS = true } }),
-            new FeatureMatrixVariant("Joni",   new Engine( ) { Options = new Options { Package = PackageEnum.joni, CAPTURE_GROUP = true } }),
+            new FeatureMatrixVariant("regex",           new Engine( ) { Options = new Options { Package = PackageEnum.regex, CANON_EQ = true, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
+            new FeatureMatrixVariant("RE2/J",           new Engine( ) { Options = new Options { Package = PackageEnum.re2j } }),
+            new FeatureMatrixVariant("SafeRE",          new Engine( ) { Options = new Options { Package = PackageEnum.safere, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
+            
+            //new FeatureMatrixVariant("Reggie",        new Engine( ) { Options = new Options { Package = PackageEnum.reggie, UNICODE_CHARACTER_CLASS = false } }),
+            new FeatureMatrixVariant("Reggie (“U”)",    new Engine( ) { Options = new Options { Package = PackageEnum.reggie, UNICODE_CHARACTER_CLASS = true } }),
+
+            new FeatureMatrixVariant("Joni",            new Engine( ) { Options = new Options { Package = PackageEnum.joni, CAPTURE_GROUP = true } }),
+
+            //new FeatureMatrixVariant("Regulator (re2) nu",    new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.RE2, DISABLE_UNICODE_GROUPS = true } }),
+            //new FeatureMatrixVariant("Regulator (re2) a",     new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.RE2, DISABLE_UNICODE_GROUPS = false, AnyByteEscape = true } }),
+            //new FeatureMatrixVariant("Regulator (re2) pe",    new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.RE2, DISABLE_UNICODE_GROUPS = false, PerlClasses = true } }),
+            //new FeatureMatrixVariant("Regulator (re2) po",    new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.RE2, DISABLE_UNICODE_GROUPS = false, PosixSyntax = true } }),
+            //new FeatureMatrixVariant("Regulator (re2)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.RE2, DISABLE_UNICODE_GROUPS = false } }),
+
+            //new FeatureMatrixVariant("Regulator (rust)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Rust, UNICODE_CASE = false } }),
+            //new FeatureMatrixVariant("Regulator (rust “u”)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Rust, UNICODE_CASE = true } }),
+
+            //new FeatureMatrixVariant("Regulator (java)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = false, UNICODE_CHARACTER_CLASS = false } }),
+            //new FeatureMatrixVariant("Regulator (java u)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = false } }),
+            //new FeatureMatrixVariant("Regulator (java v)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = false, UNICODE_CHARACTER_CLASS = true } }),
+            new FeatureMatrixVariant("Regulator (“java uv”)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
+            //new FeatureMatrixVariant("Regulator (Trino Joni)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.TrinoJoni } }),
         ];
     }
 
@@ -136,6 +153,7 @@ class Engine : RegexEngine
             PackageEnum.safere => new SubengineSafeRE( Options ),
             PackageEnum.reggie => new SubengineReggie( Options ),
             PackageEnum.joni => new SubengineJoni( Options ),
+            PackageEnum.regulator => new SubengineRegulator( Options ),
             _ => throw new NotImplementedException( ),
         };
     }
@@ -146,5 +164,4 @@ class Engine : RegexEngine
     {
         InvokeOptionsChanged( args );
     }
-
 }

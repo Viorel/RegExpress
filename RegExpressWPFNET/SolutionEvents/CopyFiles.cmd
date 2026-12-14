@@ -191,11 +191,7 @@ rem -- Java --
 set BasePath=%SolutionDir%\RegexEngines\Java
 call :cpy "%BasePath%\JavaPlugin\bin\%Configuration%\%TargetDir%\JavaPlugin.dll" "%EnginesTargetPath%\Java\*"
 call :cpy "%BasePath%\JavaWorker\JRE-min.zip" "%EnginesTargetPath%\Java\*"
-call :cpy "%BasePath%\JavaWorker\JavaWorker.class" "%EnginesTargetPath%\Java\*"
-call :cpy "%BasePath%\JavaWorker\RE2JWorker.class" "%EnginesTargetPath%\Java\*"
-call :cpy "%BasePath%\JavaWorker\SafeREWorker.class" "%EnginesTargetPath%\Java\*"
-call :cpy "%BasePath%\JavaWorker\ReggieWorker.class" "%EnginesTargetPath%\Java\*"
-call :cpy "%BasePath%\JavaWorker\JoniWorker.class" "%EnginesTargetPath%\Java\*"
+call :cpy "%BasePath%\JavaWorker\*.class" "%EnginesTargetPath%\Java\*"
 call :cpy "%BasePath%\JavaWorker\*.jar" "%EnginesTargetPath%\Java\*"
 
 

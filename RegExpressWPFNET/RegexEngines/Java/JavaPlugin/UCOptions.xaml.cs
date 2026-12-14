@@ -43,7 +43,7 @@ namespace JavaPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbxPackage_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
 
@@ -76,6 +76,7 @@ namespace JavaPlugin
                 bool is_safere = package == PackageEnum.safere;
                 bool is_reggie = package == PackageEnum.reggie;
                 bool is_joni = package == PackageEnum.joni;
+                bool is_regulator = package == PackageEnum.regulator;
 
                 pnlCommon.Display( is_regex || is_re2j || is_safere || is_reggie );
 
@@ -90,8 +91,17 @@ namespace JavaPlugin
 
                 pnlRegion.Display( is_regex || is_safere );
                 pnlReggie.Display( is_reggie );
-
                 pnlJoni.Display( is_joni );
+
+                lblKind.Display( is_regulator );
+                cbxKind.Display( is_regulator );
+                lblByteFrequencies.Display( is_regulator );
+                cbxByteFrequencies.Display( is_regulator );
+                pnlRegulatorRe2.Display( is_regulator && Options.Kind == KindEnum.RE2 );
+                pnlRegulatorRust.Display( is_regulator && Options.Kind == KindEnum.Rust );
+                pnlRegulatorJava.Display( is_regulator && Options.Kind == KindEnum.Java );
+                pnlRegulatorTrinoJoni.Display( is_regulator && Options.Kind == KindEnum.TrinoJoni );
+                pnlRegulatorTrinoLike.Display( is_regulator && Options.Kind == KindEnum.TrinoLike );
             }
             finally
             {
@@ -117,9 +127,9 @@ namespace JavaPlugin
                 PackageEnum.safere => "SafeRE",
                 PackageEnum.reggie => "Reggie",
                 PackageEnum.joni => "Joni",
+                PackageEnum.regulator => "regulator",
                 _ => "Unknown"
             };
         }
-
     }
 }

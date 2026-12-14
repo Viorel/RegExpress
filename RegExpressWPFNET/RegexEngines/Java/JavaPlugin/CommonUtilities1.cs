@@ -10,7 +10,7 @@ using System.Linq;
 
 namespace JavaPlugin;
 
-internal sealed class Rootobject
+internal sealed class Rootobject1
 {
     public required Match[] matches { get; set; }
 }
@@ -27,9 +27,9 @@ internal sealed class Ng
     public required int[] r { get; set; }
 }
 
-internal static class CommonUtilities
+internal static class CommonUtilities1
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject rootObject, bool tryNames, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, Rootobject1 rootObject, bool tryNames, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
     {
         if( rootObject.matches.Length == 0 ) return RegexMatches.Empty;
 

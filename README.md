@@ -70,7 +70,8 @@ The following engines are included:
   * [_RE2/J_](https://github.com/google/re2j) 1.9 ,
   * [_SafeRE_](https://github.com/eaftan/safere) 1.2.0,
   * [_Reggie_](https://github.com/DataDog/java-reggie) 0.5.0,
-  * [_Joni_](https://github.com/jruby/joni) 2.2.12.
+  * [_Joni_](https://github.com/jruby/joni) 2.2.12,
+  * [_regulator_](https://github.com/airlift/regulator) 2.2.
 * [**Python**](https://www.python.org/) 3.14.6:
   * _re_,
   * [_regex_](https://pypi.org/project/regex) 2026.9.29,
