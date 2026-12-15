@@ -65,6 +65,11 @@ call :cpy "%BasePath%\DotNET11Worker\bin\Release\net11.0\DotNET11Worker.dll" "%E
 call :cpy "%BasePath%\DotNET11Worker\bin\Release\net11.0\DotNET11Worker.deps.json" "%EnginesTargetPath%\DotNET\DotNET11Worker\*"
 call :cpy "%BasePath%\DotNET11Worker\bin\Release\net11.0\DotNET11Worker.runtimeconfig.json" "%EnginesTargetPath%\DotNET\DotNET11Worker\*"
 
+call :cpy "%BasePath%\RegineWorker\bin\%Configuration%\net10.0\*.dll" "%EnginesTargetPath%\DotNET\RegineWorker\*"
+call :cpy "%BasePath%\RegineWorker\bin\%Configuration%\net10.0\RegineWorker.exe" "%EnginesTargetPath%\DotNET\RegineWorker\*.bin"
+call :cpy "%BasePath%\RegineWorker\bin\%Configuration%\net10.0\RegineWorker.deps.json" "%EnginesTargetPath%\DotNET\RegineWorker\*"
+call :cpy "%BasePath%\RegineWorker\bin\%Configuration%\net10.0\RegineWorker.runtimeconfig.json" "%EnginesTargetPath%\DotNET\RegineWorker\*"
+
 
 rem -- STD --
 

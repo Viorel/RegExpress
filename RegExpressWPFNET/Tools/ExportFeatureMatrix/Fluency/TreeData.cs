@@ -1201,7 +1201,7 @@ static class TreeData
                         }
                         else
                         {
-                            e.SetIgnoreCase( true ); // (for example, 'zig-regex' depends on this)
+                            e.SetIgnoreCase( true ); // (for example, 'zig-regex' and 'Regine' depend on this)
 
                             var r = SimpleReDosChecker.CheckCatastrophicPattern( e, fm );
 

@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:DotNETPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             Loaded="UserControl_Loaded" d:DesignHeight="1579.954" d:DesignWidth="526.328" >
+             Loaded="UserControl_Loaded" d:DesignHeight="1843.954" d:DesignWidth="526.328" >
 
 
     <UserControl.Resources>
@@ -34,10 +34,12 @@
                 <RowDefinition/>
                 <RowDefinition/>
                 <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
             </Grid.RowDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Kind:" Target="{Binding ElementName=cbxClass}" />
-            <ComboBox x:Name="cbxClass" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Class, FallbackValue='RegexDotNet'}" SelectionChanged="cbxClass_SelectionChanged">
+            <ComboBox x:Name="cbxClass" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Class, FallbackValue='DotNet10'}" SelectionChanged="cbx_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag ="DotNet11"             Text="Regex .NET"           Version="{x:Static local:Versions.DotNet11}"        d:Version="###" />
                 <ui:ComboBoxItemWithVersion Tag ="DotNet10"             Text="Regex .NET"           Version="{x:Static local:Versions.DotNet10}"        d:Version="###" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag ="DotNetFramework"      Text="Regex .NET Framework" Version="{x:Static local:Versions.DotNetFramework}" d:Version="###" />
@@ -47,10 +49,11 @@
                 <ui:ComboBoxItemWithVersion Tag ="GregsEx"              Text="GregsEx"              Version="{x:Static local:Versions.GregsEx}"         d:Version="###" />
                 <ui:ComboBoxItemWithVersion Tag ="CorvusEcma262"        Text="Corvus.Regex.Ecma262" Version="{x:Static local:Versions.CorvusEcma262}"   d:Version="###" />
                 <ui:ComboBoxItemWithVersion Tag ="FuzzyRegex"           Text="FuzzyRegex"           Version="{x:Static local:Versions.FuzzyRegex}"      d:Version="###" />
+                <ui:ComboBoxItemWithVersion Tag ="Regine"               Text="Regine"               Version="{x:Static local:Versions.Regine}"          d:Version="###" />
             </ComboBox>
 
             <Label Grid.Row="1" Grid.Column="0" Content="Profile:" Target="{Binding ElementName=GregsExProfile}" Visibility="{Binding Visibility, ElementName=GregsExProfile}" d:Visibility="Visible" />
-            <ComboBox x:Name="GregsExProfile" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExProfile, FallbackValue='EcmaScript'}" SelectionChanged="cbxGregsExProfile_SelectionChanged"
+            <ComboBox x:Name="GregsExProfile" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExProfile, FallbackValue='EcmaScript'}" SelectionChanged="cbx_SelectionChanged"
                       Visibility="Collapsed" d:Visibility="Visible" >
                 <ComboBoxItem Tag="EcmaScript"  Content="EcmaScriptProfile" IsSelected="True" />
                 <ComboBoxItem Tag="Xsd"         Content="XsdProfile" />
@@ -63,20 +66,36 @@
             </ComboBox>
 
             <Label Grid.Row="2" Grid.Column="0" Content="Unicode:" Target="{Binding ElementName=GregsExUnicodeVersion}" Visibility="{Binding Visibility, ElementName=GregsExUnicodeVersion}" d:Visibility="Visible" />
-            <ComboBox x:Name="GregsExUnicodeVersion" Grid.Row="2" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExUnicodeVersion, FallbackValue='Unicode16_0'}" SelectionChanged="cbxGregsExUnicodeVersion_SelectionChanged"
+            <ComboBox x:Name="GregsExUnicodeVersion" Grid.Row="2" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExUnicodeVersion, FallbackValue='Unicode16_0'}" SelectionChanged="cbx_SelectionChanged"
                       Visibility="Collapsed" d:Visibility="Visible" >
                 <ComboBoxItem Tag="Unicode16_0" Content="Unicode16_0" IsSelected="True" />
                 <ComboBoxItem Tag="Unicode17_0" Content="Unicode17_0" />
             </ComboBox>
 
             <Label Grid.Row="3" Grid.Column="0" Content="Unicode:" Target="{Binding ElementName=CorvusUnicodeVersion}" Visibility="{Binding Visibility, ElementName=CorvusUnicodeVersion}" d:Visibility="Visible" />
-            <ComboBox x:Name="CorvusUnicodeVersion" Grid.Row="3" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding CorvusUnicodeVersion, FallbackValue='Default'}" SelectionChanged="cbxCorvusUnicodeVersion_SelectionChanged"
+            <ComboBox x:Name="CorvusUnicodeVersion" Grid.Row="3" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding CorvusUnicodeVersion, FallbackValue='Default'}" SelectionChanged="cbx_SelectionChanged"
                       Visibility="Collapsed" d:Visibility="Visible" >
                 <ComboBoxItem Tag="Default" Content="Default" IsSelected="True" />
                 <ComboBoxItem Tag="V13" Content="V13" />
                 <ComboBoxItem Tag="V17" Content="V17" />
                 <ComboBoxItem Tag="V18" Content="V18" />
                 <ComboBoxItem Tag="Latest" Content="Latest" />
+            </ComboBox>
+
+            <Label Grid.Row="4" Grid.Column="0" Content="Function:" Target="{Binding ElementName=Function}" Visibility="{Binding Visibility, ElementName=Function}" d:Visibility="Visible" />
+            <ComboBox x:Name="Function" Grid.Row="4" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Function, FallbackValue='matchAll'}" SelectionChanged="cbx_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible" >
+                <ComboBoxItem Tag="exec"        Content="exec" />
+                <ComboBoxItem Tag="matchAll"    Content="matchAll" IsSelected="True" />
+            </ComboBox>
+
+            <Label Grid.Row="5" Grid.Column="0" Content="Mode:" Target="{Binding ElementName=RegExpExecutionMode}" Visibility="{Binding Visibility, ElementName=RegExpExecutionMode}" d:Visibility="Visible" />
+            <ComboBox x:Name="RegExpExecutionMode" Grid.Row="5" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding RegExpExecutionMode, FallbackValue='AutoTierUp'}" SelectionChanged="cbx_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible" >
+                <ComboBoxItem Tag="AutoTierUp"  Content="AutoTierUp" />
+                <ComboBoxItem Tag="Interpreted" Content="Interpreted" />
+                <ComboBoxItem Tag="Compiled"    Content="Compiled" />
+                <ComboBoxItem Tag="Linear"      Content="Linear" />
             </ComboBox>
 
         </Grid>
@@ -185,7 +204,7 @@
                 <TextBlock Grid.Row="0" Grid.Column="2" Text="– line terminator byte used when Crlf is disabled (10 — LF, 13 — CR)" />
 
                 <Label Grid.Row="1" Grid.Column="0" Target="{Binding ElementName=cbxByteRegexEngineMode}" Content="ByteRegexEngineMode:"/>
-                <ComboBox x:Name="cbxByteRegexEngineMode" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ByteRegexEngineMode, FallbackValue='None'}" SelectionChanged="cbxByteRegexEngineMode_SelectionChanged" >
+                <ComboBox x:Name="cbxByteRegexEngineMode" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ByteRegexEngineMode, FallbackValue='None'}" SelectionChanged="cbx_SelectionChanged" >
                     <ComboBoxItem Tag ="None"             Content="Default" IsSelected="True" />
                     <ComboBoxItem Tag ="Optimized"        Content="Optimized" />
                     <ComboBoxItem Tag ="General"          Content="General" />
@@ -297,6 +316,55 @@
                 <TextBox x:Name="MaxCompiledNodes" Grid.Row="2" Grid.Column="1" Text="{Binding MaxCompiledNodes, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
                 <TextBlock Grid.Row="2" Grid.Column="2" Text="" FontStyle="Italic" />
             </Grid>
+        </StackPanel>
+
+
+        <StackPanel x:Name="pnlRegine" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="Global" Text="Global" Note=""/>
+            <ui:CheckboxWithNote Prop="HasIndices" Text="HasIndices" Note=""/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note=""/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note=""/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note=""/>
+            <ui:CheckboxWithNote Prop="UnicodeClasses" Text="Unicode" Note=""/>
+            <ui:CheckboxWithNote Prop="UnicodeSets" Text="UnicodeSets" Note=""/>
+            <ui:CheckboxWithNote Prop="Sticky" Text="Sticky" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition MinWidth="55"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                    <RowDefinition/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Row="0" Grid.Column="0" Target="{Binding ElementName=Regine_timeout}" Content="MatchTimeout:"/>
+                <TextBox x:Name="Regine_timeout" Grid.Row="0" Grid.Column="1" Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+                <TextBlock Grid.Row="0" Grid.Column="2" Text="ms" FontStyle="Italic" />
+
+                <Label Grid.Row="1" Grid.Column="0" Target="{Binding ElementName=TierUpThreshold}" Content="TierUpThreshold:"/>
+                <TextBox x:Name="TierUpThreshold" Grid.Row="1" Grid.Column="1" Text="{Binding TierUpThreshold, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+
+                <Label Grid.Row="2" Grid.Column="0" Target="{Binding ElementName=BacktrackBudget}" Content="BacktrackBudget:"/>
+                <TextBox x:Name="BacktrackBudget" Grid.Row="2" Grid.Column="1" Text="{Binding BacktrackBudget, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+
+                <Label Grid.Row="3" Grid.Column="0" Target="{Binding ElementName=MaxIlExpandedNodes}" Content="MaxIlExpandedNodes:"/>
+                <TextBox x:Name="MaxIlExpandedNodes" Grid.Row="3" Grid.Column="1" Text="{Binding MaxIlExpandedNodes, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+
+                <Label Grid.Row="4" Grid.Column="0" Target="{Binding ElementName=MaxPatternLength}" Content="MaxPatternLength:"/>
+                <TextBox x:Name="MaxPatternLength" Grid.Row="4" Grid.Column="1" Text="{Binding MaxPatternLength, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+
+            </Grid>
+
+            <ui:CheckboxWithNote Prop="UseCache" Text="UseCache" Note=""/>
+            <ui:CheckboxWithNote Prop="DisableIlCompilation" Text="DisableIlCompilation" Note=""/>
+
         </StackPanel>
 
     </StackPanel>

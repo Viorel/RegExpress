@@ -12,6 +12,7 @@ enum ClassEnum
     CorvusEcma262,
     FuzzyRegex,
     DotNet11,
+    Regine,
 }
 
 enum ByteRegexEngineModeEnum
@@ -45,6 +46,22 @@ enum CorvusUnicodeVersionEnum
     V17,
     V18,
     Latest,
+}
+
+enum FunctionEnum
+{
+    None,
+    exec,
+    matchAll,
+}
+
+enum RegExpExecutionModeEnum
+{
+    None,
+    AutoTierUp,
+    Interpreted,
+    Compiled,
+    Linear,
 }
 
 sealed class Options
@@ -116,8 +133,22 @@ sealed class Options
 
     //
 
-    public CorvusUnicodeVersionEnum CorvusUnicodeVersion {  get; set; } = CorvusUnicodeVersionEnum.Default;
+    public CorvusUnicodeVersionEnum CorvusUnicodeVersion { get; set; } = CorvusUnicodeVersionEnum.Default;
     public bool Eager { get; set; }
+
+    //
+
+    public FunctionEnum Function { get; set; } = FunctionEnum.matchAll;
+    public RegExpExecutionModeEnum RegExpExecutionMode { get; set; } = RegExpExecutionModeEnum.AutoTierUp;
+
+    public string? TierUpThreshold { get; set; }
+    public string? BacktrackBudget { get; set; }
+    public bool UseCache { get; set; }
+    public bool DisableIlCompilation { get; set; }
+    public string? MaxIlExpandedNodes { get; set; }
+    public string? MaxPatternLength { get; set; }
+
+    //
 
     public Options Clone( ) => (Options)MemberwiseClone( );
 }

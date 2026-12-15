@@ -36,12 +36,14 @@
       <BuildDependency Project="RegexEngines/DotNET/FuzzyRegexWorker/FuzzyRegexWorker.csproj" />
       <BuildDependency Project="RegexEngines/DotNET/GregsExWorker/GregsExWorker.csproj" />
       <BuildDependency Project="RegexEngines/DotNET/LokadUtf8RegexWorker/LokadUtf8RegexWorker.csproj" />
+      <BuildDependency Project="RegexEngines/DotNET/RegineWorker/RegineWorker.csproj" />
       <BuildDependency Project="RegexEngines/DotNET/RESharpWorker/RESharpWorker.csproj" />
       <BuildDependency Project="RegexEngines/DotNET/ScoutWorker/ScoutWorker.csproj" />
     </Project>
     <Project Path="RegexEngines/DotNET/FuzzyRegexWorker/FuzzyRegexWorker.csproj" Id="3eaeaa13-977b-4d12-8317-ded94cb09fa1" />
     <Project Path="RegexEngines/DotNET/GregsExWorker/GregsExWorker.csproj" Id="b14803d2-9525-4a77-bb2c-abcd434d8f21" />
     <Project Path="RegexEngines/DotNET/LokadUtf8RegexWorker/LokadUtf8RegexWorker.csproj" Id="d102e3c3-2f20-4876-8aec-e2df4f5f9762" />
+    <Project Path="RegexEngines/DotNET/RegineWorker/RegineWorker.csproj" Id="8fe3f6de-89a4-4e18-b86e-cc3cac7c601c" />
     <Project Path="RegexEngines/DotNET/RESharpWorker/RESharpWorker.csproj" />
     <Project Path="RegexEngines/DotNET/ScoutWorker/ScoutWorker.csproj" Id="3075510d-c247-4dd0-9b35-575e1bb4dc33" />
   </Folder>
@@ -121,7 +123,7 @@
   </Folder>
   <Folder Name="/RegexEngines/Std/">
     <Project Path="RegexEngines/Std/SrellLinearWorker/SrellLinearWorker.vcxproj" Id="72a54535-e998-41fb-88b2-9b928b5fb620" />
-    <Project Path="RegexEngines/Std/SrellWorker/SrellWorker.vcxproj" Id="0a1b89a3-5695-3f21-7743-75cc5d4529ce" />
+    <Project Path="RegexEngines/Std/SrellWorker/SrellWorker.vcxproj" />
     <Project Path="RegexEngines/Std/StdPlugin/StdPlugin.csproj">
       <BuildDependency Project="RegexEngines/Std/SrellLinearWorker/SrellLinearWorker.vcxproj" />
       <BuildDependency Project="RegexEngines/Std/SrellWorker/SrellWorker.vcxproj" />
@@ -182,6 +184,7 @@
     <BuildDependency Project="RegexEngines/DotNET/FuzzyRegexWorker/FuzzyRegexWorker.csproj" />
     <BuildDependency Project="RegexEngines/DotNET/GregsExWorker/GregsExWorker.csproj" />
     <BuildDependency Project="RegexEngines/DotNET/LokadUtf8RegexWorker/LokadUtf8RegexWorker.csproj" />
+    <BuildDependency Project="RegexEngines/DotNET/RegineWorker/RegineWorker.csproj" />
     <BuildDependency Project="RegexEngines/DotNET/RESharpWorker/RESharpWorker.csproj" />
     <BuildDependency Project="RegexEngines/DotNET/ScoutWorker/ScoutWorker.csproj" />
     <BuildDependency Project="RegexEngines/Fortran/FortranPlugin/FortranPlugin.csproj" />

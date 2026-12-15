@@ -54,6 +54,7 @@ namespace DotNETPlugin
                 bool is_gregsEx = @class == ClassEnum.GregsEx;
                 bool is_corvus = @class == ClassEnum.CorvusEcma262;
                 bool is_fuzzy_regex = @class == ClassEnum.FuzzyRegex;
+                bool is_regine = @class == ClassEnum.Regine;
 
                 pnlRegex.Display( is_dotnet | is_dotnet11 | is_dotnet_framework | is_locad );
                 pnlReSharp.Display( is_resharp );
@@ -67,6 +68,10 @@ namespace DotNETPlugin
                 pnlGregsExEcmaScript.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.EcmaScript );
                 pnlGregsExXsd.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.Xsd );
                 pnlGregsExXPath.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.XPath );
+
+                pnlRegine.Display( is_regine );
+                Function.Display( is_regine );
+                RegExpExecutionMode.Display( is_regine );
 
                 NonBacktracking.Display( is_dotnet | is_dotnet11 | is_locad );
                 NonBacktrackingDisabled.Display( is_dotnet_framework );
@@ -88,19 +93,7 @@ namespace DotNETPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbxClass_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            UpdateUI( );
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxGregsExProfile_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            UpdateUI( );
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxGregsExUnicodeVersion_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
@@ -114,16 +107,6 @@ namespace DotNETPlugin
         private void tb_TextChanged( object sender, TextChangedEventArgs e )
         {
             Notify( preferImmediateReaction: false );
-        }
-
-        private void cbxByteRegexEngineMode_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxCorvusUnicodeVersion_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
         }
 
         internal void SetOptions( Options options )

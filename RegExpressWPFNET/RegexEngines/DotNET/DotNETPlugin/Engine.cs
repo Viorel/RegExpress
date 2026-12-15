@@ -55,6 +55,7 @@ class Engine : RegexEngine
         ClassEnum.CorvusEcma262 => "CorvusEcma262",
         ClassEnum.FuzzyRegex => "FuzzyRegex",
         ClassEnum.DotNet11 => ".NET 11",
+        ClassEnum.Regine => "Regine",
         _ => "unknown"
     }}";
 
@@ -90,6 +91,7 @@ class Engine : RegexEngine
     {
         return
             [
+
                 // (".NET Framework" not included)
 
                 new FeatureMatrixVariant( "Regex .NET 11", new Engine{ Options = new Options { Class = ClassEnum.DotNet11 } } ),
@@ -112,6 +114,10 @@ class Engine : RegexEngine
                 //new FeatureMatrixVariant( "Fuzzy (V0, no fc)", new Engine{ Options = new Options { Class = ClassEnum.FuzzyRegex, UseDotnetUnicode = true, FullCase = false, Version0 = true, Version1 = false } } ),
                 //new FeatureMatrixVariant( "Fuzzy (V0, fc)", new Engine{ Options = new Options { Class = ClassEnum.FuzzyRegex, UseDotnetUnicode = true, FullCase = true, Version0 = true,Version1 = false } } ),
                 new FeatureMatrixVariant( "FuzzyRegex (V1)", new Engine{ Options = new Options { Class = ClassEnum.FuzzyRegex, UseDotnetUnicode = true, FullCase = true, Version0 = false, Version1 = true } } ),
+
+                //new FeatureMatrixVariant( "Regine",        new Engine{ Options = new Options { Class = ClassEnum.Regine, Global = true, HasIndices = true, UnicodeClasses = false, UnicodeSets = false } } ),
+                //new FeatureMatrixVariant( "Regine (“u”)",  new Engine{ Options = new Options { Class = ClassEnum.Regine, Global = true, HasIndices = true, UnicodeClasses = true, UnicodeSets = false } } ),
+                new FeatureMatrixVariant( "Regine (“v”)",  new Engine{ Options = new Options { Class = ClassEnum.Regine, Global = true, HasIndices = true, UnicodeClasses = false, UnicodeSets = true } } ),
             ];
     }
 
@@ -152,11 +158,12 @@ class Engine : RegexEngine
             ClassEnum.CorvusEcma262 => new SubengineCorvusEcma262( Options ),
             ClassEnum.FuzzyRegex => new SubengineFuzzyRegex( Options ),
             ClassEnum.DotNet11 => new SubengineDotNet11( Options ),
+            ClassEnum.Regine => new SubengineRegine( Options ),
             _ => throw new InvalidOperationException( )
         };
     }
 
-    #endregion
+#endregion
 
     private void OptionsControl_Changed( object? sender, RegexEngineOptionsChangedArgs args )
     {
