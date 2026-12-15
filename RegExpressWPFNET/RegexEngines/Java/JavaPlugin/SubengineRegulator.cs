@@ -73,7 +73,7 @@ sealed partial class SubengineRegulator( Options options ) : RegexSubengine
 
         bool is_re2 = options.Kind == KindEnum.RE2;
         bool is_rust = options.Kind == KindEnum.Rust;
-        bool is_java = options.Kind == KindEnum.Rust;
+        bool is_java = options.Kind == KindEnum.Java;
         bool is_trinoJoni = options.Kind == KindEnum.TrinoJoni;
         bool is_trinoLike = options.Kind == KindEnum.TrinoLike;
 
