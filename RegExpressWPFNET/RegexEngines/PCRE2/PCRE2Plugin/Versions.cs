@@ -2,5 +2,5 @@
 
 static class Versions
 {
-    public static string PCRE2 { get; } = "10.49";
+    public static string PCRE2 { get; } = "10.50";
 }

@@ -1,6 +1,8 @@
 TYPICAL UPDATE PROCEDURE
 ------------------------
 
+- See also: "NON-AUTOTOOLS-BUILD.md" from PCRE2 sources.
+
 - Get the PCRE2 sources from GitHub (from Releases page, https://github.com/PCRE2Project/pcre2/releases) 
   to a separate folder.
 

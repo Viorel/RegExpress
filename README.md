@@ -30,7 +30,7 @@ The following engines are included:
   * [_SRELL_](https://www.akenotsuki.com/misc/srell/en/) _u8regex_ 2026.11,
   * [_SRELL linear_](https://www.akenotsuki.com/misc/srell/en/#linear) _u8regex_ 2026.09.
 * [**Boost.Regex**](https://www.boost.org/library/1.93.0/regex/) from Boost C++ Libraries 1.93.0.
-* [**PCRE2**](https://github.com/PCRE2Project/pcre2) Open Source Regex Library 10.49 (in C).
+* [**PCRE2**](https://github.com/PCRE2Project/pcre2) Open Source Regex Library 10.50 (in C).
 * [**RE2**](https://github.com/google/re2) Library 2025-11-05 from Google (in C++).
 * [**Oniguruma**](https://github.com/kkos/oniguruma) Regular Expression Library 6.9.10 (in C++).
 * [**SubReg**](https://github.com/mattbucknall/subreg) 2024-08-11 (in C).
