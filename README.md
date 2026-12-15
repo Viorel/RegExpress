@@ -167,7 +167,7 @@ Currently the regular expressions are saved and loaded automatically.
 
 ## Comparison chart
 
-The comparison chart (“Feature Matrix”) is an Excel file showing the key differences between engines:
+The comparison chart (“Feature Matrix”) is an Excel file showing the key differences between engines[^3]:
 
 * [RegexFeatureMatrix.xlsx](RegexFeatureMatrix.xlsx)
 
@@ -184,6 +184,7 @@ There is a notable advancement from several perspectives:
 
 [^1]: The **Bun** engine requires a modern 64-bit processor.
 [^2]: The **CTRE** engines are available in selected environments only and cannot run without Visual Studio.
+[^3]: The development of some included engines was almost certainly based on abnormal intelligence.
 
 <br/>
 <br/>

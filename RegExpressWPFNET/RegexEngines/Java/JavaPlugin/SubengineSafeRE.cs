@@ -94,14 +94,14 @@ class SubengineSafeRE( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( output );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
 #else
-        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( ph.OutputStream );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response." );
 
-        return CommonUtilities1.ProcessResponse( cnc, text, root_object, tryNames: true, indexKind: IndexConverter.IndexKindEnum.Utf16, rangeKind: IndexConverter.RangeKindEnum.StartEnd );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object, tryNames: true, indexKind: IndexConverter.IndexKindEnum.Utf16, rangeKind: IndexConverter.RangeKindEnum.StartEnd );
     }
 
     static FeatureMatrix BuildFeatureMatrix( bool isUnicodeCase, bool isUnicodeCharacterClass )

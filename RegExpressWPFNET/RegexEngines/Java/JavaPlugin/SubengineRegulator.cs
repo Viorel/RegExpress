@@ -36,7 +36,7 @@ sealed partial class SubengineRegulator( Options options ) : RegexSubengine
         {
             Literal = options.Kind switch
             {
-                KindEnum.RE2 => options.LITERAL,
+                KindEnum.RE2 or KindEnum.Java => options.LITERAL,
                 KindEnum.TrinoLike => true, // no colouring
                 _ => false
             },
@@ -83,7 +83,7 @@ sealed partial class SubengineRegulator( Options options ) : RegexSubengine
             if( !string.IsNullOrEmpty( options.Escape ) )
             {
                 int max_len = char.IsSurrogatePair( options.Escape, 0 ) ? 2 : 1;
-                if( options.Escape.Length > max_len ) throw new Exception( "Specify no more than a single character for “Escape”" );
+                if( options.Escape.Length > max_len ) throw new Exception( "Invalid parameter: “Escape”. Input only one character at most." );
 
                 escape = char.ConvertToUtf32( options.Escape, 0 );
             }

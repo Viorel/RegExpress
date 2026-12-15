@@ -1,10 +1,8 @@
 import java.nio.charset.StandardCharsets;
 import java.security.InvalidParameterException;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.Map;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 
@@ -62,55 +60,37 @@ class JavaWorker
             matcher.useAnchoringBounds( use_anchoring_bounds );
             matcher.useTransparentBounds( use_transparent_bounds );
 
-            Set<String> possible_names = new TreeSet<String>();
-            {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile( "\\(\\s*\\?<\\s*([a-z][a-z0-9\\s]*)>", java.util.regex.Pattern.CASE_INSENSITIVE).matcher( input_pattern);
-        
-                while( m.find()) 
-                {
-                    String possible_name = m.group(1);
-                    possible_name = possible_name.replaceAll( "\\s+", "");
-                    possible_names.add( possible_name);
-                }
-            }
-
             ArrayList<Object> matches = new ArrayList<>();
 
             while( matcher.find())
             {
-                ArrayList<Number> unnamed_groups = new ArrayList<>();
+                ArrayList<Number> groups = new ArrayList<>();
 
                 for( int i = 0; i <= matcher.groupCount(); ++i)
                 {
-                    unnamed_groups.add( matcher.start( i));
-                    unnamed_groups.add( matcher.end( i));
+                    groups.add( matcher.start( i));
+                    groups.add( matcher.end( i));
                 }
 
-                ArrayList<Object> named_groups = new ArrayList<>();
-                for( String name : possible_names)
+                matches.add( groups);
+            }
+
+            ArrayList<Object> names = new ArrayList<>();
+
+            for( Map.Entry<String,Integer> kvp : pattern.namedGroups().entrySet())
+            {
+                Integer group_index = kvp.getValue();
+
+                while( names.size() <= group_index)
                 {
-                    try
-                    {
-                        HashMap<String, Object> named_group = new HashMap<>();
-                        named_group.put( "r", Arrays.asList( matcher.start( name), matcher.end( name)));
-                        named_group.put( "n", name);
-
-                        named_groups.add( named_group);
-                    }
-                    catch( IllegalArgumentException exc)
-                    {
-                        // group name not found; ignore
-                    }
+                    names.add( null);
                 }
 
-                HashMap<String, Object> match = new HashMap<>();
-                match.put( "g", unnamed_groups);
-                match.put( "ng", named_groups);
-                
-                matches.add( match);
+                names.set( group_index, kvp.getKey());
             }
 
             HashMap<String, Object> result = new HashMap<>();
+            result.put( "names", names);
             result.put( "matches", matches);
 
             String json = JSONObject.toJSONString( result);

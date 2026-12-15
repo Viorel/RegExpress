@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:JavaPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="1634.661" d:DesignWidth="739.461" 
+             d:DesignHeight="1333.642" d:DesignWidth="739.461" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -44,7 +44,7 @@
                 <ui:ComboBoxItemWithVersion Tag ="regulator"    Text="regulator"        Version="{x:Static local:Versions.Regulator}"/>
             </ComboBox>
 
-            <Label x:Name="lblKind" Grid.Row="1" Grid.Column="0" Content="Kind:" Target="{Binding ElementName=cbxKind}" />
+            <Label x:Name="lblKind" Grid.Row="1" Grid.Column="0" Content="Language:" Target="{Binding ElementName=cbxKind}" />
             <ComboBox x:Name="cbxKind" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Kind, FallbackValue='Java'}" SelectionChanged="cbx_SelectionChanged">
                 <ComboBoxItem Tag ="RE2"            Content="RE2" />
                 <ComboBoxItem Tag ="Rust"           Content="Rust" />

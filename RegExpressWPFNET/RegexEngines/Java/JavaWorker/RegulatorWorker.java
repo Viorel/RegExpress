@@ -5,17 +5,6 @@ import java.util.Map;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 
-import io.airlift.regulator.ByteFrequencies;
-import io.airlift.regulator.JavaRegexp;
-import io.airlift.regulator.Re2;
-import io.airlift.regulator.RegexpMatcher;
-import io.airlift.regulator.RustRegexp;
-import io.airlift.regulator.TrinoLikePattern;
-import io.airlift.regulator.TrinoRegexp;
-import io.airlift.regulator.TrinoRegexpMatcher;
-import io.airlift.slice.Slice;
-
-
 class RegulatorWorker
 {
 
@@ -23,10 +12,10 @@ class RegulatorWorker
     {
         try
         {
-            Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
-            Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
+            io.airlift.slice.Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
+            io.airlift.slice.Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
 
-            Re2.Options compile_options = Re2.Options.defaults();
+            io.airlift.regulator.Re2.Options compile_options = io.airlift.regulator.Re2.Options.defaults();
 
             compile_options.setAnyByteEscape( GetBoolean( input_options, "AnyByteEscape"));
             compile_options.setCaseSensitive( GetBoolean( input_options, "CaseSensitive"));
@@ -50,13 +39,13 @@ class RegulatorWorker
                 switch( byteFrequencies) 
                 {
                 case "uniform":
-                    compile_options.setByteFrequencies( ByteFrequencies.uniform());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
                 case "englishText":
-                    compile_options.setByteFrequencies( ByteFrequencies.englishText());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.englishText());
                     break;
                 case "json":
-                    compile_options.setByteFrequencies( ByteFrequencies.json());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
                     break;
@@ -68,22 +57,22 @@ class RegulatorWorker
                 if( val != null) compile_options.setMaxMemory( val);
             }
 
-            Re2 regexp = Re2.compile( pattern_slice, compile_options);
-            RegexpMatcher matcher = regexp.matcher( text_slice);
+            io.airlift.regulator.Re2 regexp = io.airlift.regulator.Re2.compile( pattern_slice, compile_options);
+            io.airlift.regulator.RegexpMatcher matcher = regexp.matcher( text_slice);
 
             ArrayList<Object> matches = new ArrayList<>();
 
             while( matcher.find())
             {
-                ArrayList<Number> unnamed_groups = new ArrayList<>();
+                ArrayList<Number> groups = new ArrayList<>();
 
                 for( int i = 0; i <= matcher.groupCount(); ++i)
                 {
-                    unnamed_groups.add( matcher.start( i));
-                    unnamed_groups.add( matcher.end( i));
+                    groups.add( matcher.start( i));
+                    groups.add( matcher.end( i));
                 }
 
-                matches.add( unnamed_groups);
+                matches.add( groups);
             }
 
             ArrayList<Object> names = new ArrayList<>();
@@ -127,10 +116,10 @@ class RegulatorWorker
     {
         try
         {
-            Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
-            Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
+            io.airlift.slice.Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
+            io.airlift.slice.Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
 
-            RustRegexp.Options compile_options = RustRegexp.Options.defaults();
+            io.airlift.regulator.RustRegexp.Options compile_options = io.airlift.regulator.RustRegexp.Options.defaults();
 
             compile_options.setCaseInsensitive( GetBoolean( input_options, "CaseInsensitive"));
             compile_options.setMultiline(GetBoolean( input_options, "Multiline"));
@@ -149,13 +138,13 @@ class RegulatorWorker
                 switch( byteFrequencies) 
                 {
                 case "uniform":
-                    compile_options.setByteFrequencies( ByteFrequencies.uniform());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
                 case "englishText":
-                    compile_options.setByteFrequencies( ByteFrequencies.englishText());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.englishText());
                     break;
                 case "json":
-                    compile_options.setByteFrequencies( ByteFrequencies.json());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
                     break;
@@ -171,8 +160,8 @@ class RegulatorWorker
                 if( val != null) compile_options.setNestLimit( val);
             }
 
-            RustRegexp regexp = RustRegexp.compile( pattern_slice, compile_options);
-            RegexpMatcher matcher = regexp.matcher( text_slice);
+            io.airlift.regulator.RustRegexp regexp = io.airlift.regulator.RustRegexp.compile( pattern_slice, compile_options);
+            io.airlift.regulator.RegexpMatcher matcher = regexp.matcher( text_slice);
 
             ArrayList<Object> matches = new ArrayList<>();
 
@@ -230,10 +219,10 @@ class RegulatorWorker
     {
         try
         {
-            Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
-            Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
+            io.airlift.slice.Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
+            io.airlift.slice.Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
 
-            JavaRegexp.Options compile_options = JavaRegexp.Options.defaults();
+            io.airlift.regulator.JavaRegexp.Options compile_options = io.airlift.regulator.JavaRegexp.Options.defaults();
 
             compile_options.setCaseInsensitive( GetBoolean( input_options, "CaseInsensitive"));
             compile_options.setComments(GetBoolean( input_options, "Comments"));
@@ -251,13 +240,13 @@ class RegulatorWorker
                 switch( byteFrequencies) 
                 {
                 case "uniform":
-                    compile_options.setByteFrequencies( ByteFrequencies.uniform());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
                 case "englishText":
-                    compile_options.setByteFrequencies( ByteFrequencies.englishText());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.englishText());
                     break;
                 case "json":
-                    compile_options.setByteFrequencies( ByteFrequencies.json());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
                     break;
@@ -269,8 +258,8 @@ class RegulatorWorker
                 if( val != null) compile_options.setMaxMemory( val);
             }
 
-            JavaRegexp regexp = JavaRegexp.compile( pattern_slice, compile_options);
-            RegexpMatcher matcher = regexp.matcher( text_slice);
+            io.airlift.regulator.JavaRegexp regexp = io.airlift.regulator.JavaRegexp.compile( pattern_slice, compile_options);
+            io.airlift.regulator.RegexpMatcher matcher = regexp.matcher( text_slice);
 
             ArrayList<Object> matches = new ArrayList<>();
 
@@ -328,10 +317,10 @@ class RegulatorWorker
     {
         try
         {
-            Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
-            Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
+            io.airlift.slice.Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
+            io.airlift.slice.Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
 
-            TrinoRegexp.Options compile_options = TrinoRegexp.Options.defaults();
+            io.airlift.regulator.TrinoRegexp.Options compile_options = io.airlift.regulator.TrinoRegexp.Options.defaults();
 
             String byteFrequencies = input_options == null ? null : (String)input_options.get( "ByteFrequencies");
 
@@ -340,13 +329,13 @@ class RegulatorWorker
                 switch( byteFrequencies) 
                 {
                 case "uniform":
-                    compile_options.setByteFrequencies( ByteFrequencies.uniform());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
                 case "englishText":
-                    compile_options.setByteFrequencies( ByteFrequencies.englishText());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.englishText());
                     break;
                 case "json":
-                    compile_options.setByteFrequencies( ByteFrequencies.json());
+                    compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
                     break;
@@ -358,8 +347,8 @@ class RegulatorWorker
                 if( val != null) compile_options.setMaxMemory( val);
             }
 
-            TrinoRegexp regexp = TrinoRegexp.compile( pattern_slice, compile_options);
-            TrinoRegexpMatcher matcher = regexp.matcher( text_slice);
+            io.airlift.regulator.TrinoRegexp regexp = io.airlift.regulator.TrinoRegexp.compile( pattern_slice, compile_options);
+            io.airlift.regulator.TrinoRegexpMatcher matcher = regexp.matcher( text_slice);
 
             ArrayList<Object> matches = new ArrayList<>();
 
@@ -417,17 +406,17 @@ class RegulatorWorker
     {
         try
         {
-            Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
-            Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
+            io.airlift.slice.Slice pattern_slice = io.airlift.slice.Slices.utf8Slice( pattern);
+            io.airlift.slice.Slice text_slice = io.airlift.slice.Slices.utf8Slice( text);
 
-            TrinoLikePattern.Options compile_options = TrinoLikePattern.Options.defaults();
+            io.airlift.regulator.TrinoLikePattern.Options compile_options = io.airlift.regulator.TrinoLikePattern.Options.defaults();
 
             {
                 Integer escape = GetInteger( input_options, "Escape");
                 if( escape != null) compile_options.setEscape( escape);
             }
 
-            TrinoLikePattern regexp = TrinoLikePattern.compile( pattern_slice, compile_options);
+            io.airlift.regulator.TrinoLikePattern regexp = io.airlift.regulator.TrinoLikePattern.compile( pattern_slice, compile_options);
             boolean matches = regexp.matches( text_slice);
 
             HashMap<String, Object> result = new HashMap<>();

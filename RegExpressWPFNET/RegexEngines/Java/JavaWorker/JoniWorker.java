@@ -4,7 +4,6 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
 import org.json.simple.JSONObject;
@@ -76,42 +75,17 @@ class JoniWorker
 
                 // unnamed group, including main one
 
-                ArrayList<Number> unnamed_groups = new ArrayList<>();
+                ArrayList<Number> groups = new ArrayList<>();
 
                 for( int i = 0; i < region.getNumRegs(); ++i)
                 {
-                    unnamed_groups.add( region.getBeg( i));
-                    unnamed_groups.add( region.getEnd( i));
+                    groups.add( region.getBeg( i));
+                    groups.add( region.getEnd( i));
                 }
 
-                // named group
+                matches.add( groups);
 
-                ArrayList<Object> named_groups = new ArrayList<>();
-
-                for (Iterator<org.joni.NameEntry> entry = regex.namedBackrefIterator(); entry.hasNext();) 
-                {
-                    org.joni.NameEntry e = entry.next();
-
-                    int[] br = e.getBackRefs();
-
-                    for(int j = 0; j < br.length; ++j)
-                    {
-                        int number = br[j]; // can have many refs per name
-                        String name = new String( e.name, e.nameP, e.nameEnd - e.nameP, StandardCharsets.UTF_8);
-
-                        HashMap<String, Object> named_group = new HashMap<>();
-                        named_group.put( "r", Arrays.asList( region.getBeg( number), region.getEnd( number)));
-                        named_group.put( "n", name);
-
-                        named_groups.add( named_group);
-                    }
-                }
-
-                HashMap<String, Object> match = new HashMap<>();
-                match.put( "g", unnamed_groups);
-                match.put( "ng", named_groups);
-
-                matches.add( match);
+                //
 
                 if( ! find_all) break;
 
@@ -143,7 +117,30 @@ class JoniWorker
                 }
             }
 
+            ArrayList<Object> names = new ArrayList<>();
+
+            for( Iterator<org.joni.NameEntry> entry = regex.namedBackrefIterator(); entry.hasNext();) 
+            {
+                org.joni.NameEntry e = entry.next();
+
+                String name = new String( e.name, e.nameP, e.nameEnd - e.nameP, StandardCharsets.UTF_8);
+                int[] br = e.getBackRefs();
+
+                for(int j = 0; j < br.length; ++j)
+                {
+                    int group_index = br[j]; // can have many refs per name
+
+                    while( names.size() <= group_index)
+                    {
+                        names.add( null);
+                    }
+
+                    names.set( group_index, name);
+                }
+            }
+
             HashMap<String, Object> result = new HashMap<>();
+            result.put( "names", names);
             result.put( "matches", matches);
 
             String json = JSONObject.toJSONString( result);
