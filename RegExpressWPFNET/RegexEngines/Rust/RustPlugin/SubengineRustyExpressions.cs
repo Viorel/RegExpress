@@ -418,8 +418,8 @@ partial class SubengineRustyExpressions( Options options ) : RegexSubengine
             NoncapturingGroup = grp1 || is_emacs,
             PositiveLookahead = grp1 || is_emacs,
             NegativeLookahead = grp1 || is_emacs,
-            PositiveLookbehind = FeatureMatrix.LookModeEnum.None, // defective; grp1 || is_emacs ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.None,
-            NegativeLookbehind = FeatureMatrix.LookModeEnum.None, // defective; grp1 || is_emacs ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.None,
+            PositiveLookbehind = grp1 || is_emacs ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.None,
+            NegativeLookbehind = grp1 || is_emacs ? FeatureMatrix.LookModeEnum.AnyLength : FeatureMatrix.LookModeEnum.None,
             NestedLookaround = true,
             AtomicGroup = grp1 || is_emacs,
             BranchReset = is_grep, //?
@@ -427,7 +427,7 @@ partial class SubengineRustyExpressions( Options options ) : RegexSubengine
             NonatomicPositiveLookbehind = false,
             AbsentOperator = grp0,
             AllowSpacesInGroups = false,
-            CapturingLookaroundGroups = false,
+            CapturingLookaroundGroups = grp1 || is_emacs,
 
             Backref_Num = FeatureMatrix.BackrefEnum.Any,
             Backref_kApos = is_oniguruma || is_ruby || is_perl_ng,
