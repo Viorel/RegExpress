@@ -63,8 +63,8 @@
         //},
 
         .stdx = .{
-            .url = "git+https://github.com/c4milo/stdx#v0.9.0",
-            .hash = "stdx-0.9.0-BD60tkYjaAB4n7HRuEw4rrflonIzjY4OVbuh_A7-NN4t",
+            .url = "git+https://github.com/c4milo/stdx#v0.11.0",
+            .hash = "stdx-0.11.0-BD60th1-aABHhGbTDegDiguOsyGUkYX24ri0AhSAhPgY",
         },
     
     },

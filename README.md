@@ -104,7 +104,7 @@ The following engines are included:
   * [_zregex_](https://github.com/jcollie/zregex) 2026.10.05,
   * [_regex.zig_](https://github.com/muhammad-fiaz/regex.zig) 0.0.2,
   * [_spectra_](https://github.com/pedronaugusto/spectra) 2026-11-12,
-  * [_stdx.regex_](https://github.com/c4milo/stdx) 0.9.0.
+  * [_stdx.regex_](https://github.com/c4milo/stdx) 0.11.0.
 * **Go** 1.27.4:
   * [_regexp_](https://pkg.go.dev/regexp) 1.27.4,
   * [_regexp2_](https://pkg.go.dev/github.com/dlclark/regexp2/v2) 2.13.2,

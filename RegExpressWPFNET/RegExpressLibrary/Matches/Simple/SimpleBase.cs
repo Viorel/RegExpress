@@ -16,5 +16,5 @@ public abstract class SimpleBase
         this.TextGetter = textGetter;
     }
 
-    public string Value => Coordinates.CharIndex < 0 ? String.Empty : TextGetter.GetText( Coordinates.CharIndex, Coordinates.CharLength );
+    public string Value => Coordinates.CharIndex < 0 ? string.Empty : TextGetter.GetText( Coordinates.CharIndex, Coordinates.CharLength );
 }

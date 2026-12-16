@@ -361,7 +361,7 @@ namespace RegExpressLibrary.SyntaxColouring
                     }
                 }
 
-                var chars = String.Concat(
+                var chars = string.Concat(
                         fm.Esc_a ? "a" : "",
                         fm.Esc_b ? "b" : "",
                         fm.Esc_e ? "e" : "",
@@ -494,7 +494,7 @@ namespace RegExpressLibrary.SyntaxColouring
                         pb_inside_sets.Add( @"\\N\{ [^}]* \}?" ); // symbolic name
                     }
 
-                    var chars = String.Concat(
+                    var chars = string.Concat(
                                 fm.InsideSets_Esc_a ? "a" : "",
                                 fm.InsideSets_Esc_b ? "b" : "",
                                 fm.InsideSets_Esc_e ? "e" : "",
@@ -506,7 +506,7 @@ namespace RegExpressLibrary.SyntaxColouring
                             );
                     if( chars.Length > 0 )
                     {
-                        pb_inside_sets.Add( String.Format( @"\\[{0}]", chars ) );
+                        pb_inside_sets.Add( string.Format( @"\\[{0}]", chars ) );
                     }
                 }
                 pb_inside_sets.EndGroup( );
@@ -652,7 +652,7 @@ namespace RegExpressLibrary.SyntaxColouring
                 if( fm.InsideSets_Operators )
                 {
                     // language=regex
-                    pb.Add( String.Format( @"
+                    pb.Add( string.Format( @"
 (?<lbracket>\[ \^?)  
 \]?
 (?>
@@ -670,7 +670,7 @@ namespace RegExpressLibrary.SyntaxColouring
                 else
                 {
                     // language=regex
-                    pb.Add( String.Format( @"(?<lbracket>\[ \^?) \]? ( {0} {1} {2} {3} | [^\]])* (?<rbracket>\])?",
+                    pb.Add( string.Format( @"(?<lbracket>\[ \^?) \]? ( {0} {1} {2} {3} | [^\]])* (?<rbracket>\])?",
                         comm,
                         qs1,
                         qs2,
@@ -685,7 +685,7 @@ namespace RegExpressLibrary.SyntaxColouring
                 if( fm.InsideSets_OperatorsExtended )
                 {
                     // language=regex
-                    pb.Add( String.Format( @"
+                    pb.Add( string.Format( @"
 (?<lpar>\(\?)(?<lbracket>\[ \^?)  
 \]?
 (?>
@@ -702,7 +702,7 @@ namespace RegExpressLibrary.SyntaxColouring
                 else
                 {
                     // language=regex
-                    pb.Add( String.Format( @"(?<lpar>\(\?)(?<lbracket>\[ \^?) \]? ({0} | [^\]])* ((?<rbracket>\])(?<rpar>\))?)?", pb_inside_sets.ToPattern( ) ) ); // [...]
+                    pb.Add( string.Format( @"(?<lpar>\(\?)(?<lbracket>\[ \^?) \]? ({0} | [^\]])* ((?<rbracket>\])(?<rpar>\))?)?", pb_inside_sets.ToPattern( ) ) ); // [...]
                 }
             }
 

@@ -88,7 +88,7 @@ partial class SubengineWebView2( Options options ) : RegexSubengine
         if( root_object == null ) throw new Exception( "JavaScript failed." );
         if( !string.IsNullOrWhiteSpace( root_object.Error ) ) throw new Exception( root_object.Error );
 
-        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd );
+        return CommonUtilities.ProcessResponse( cnc, text, root_object.Matches, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd, orderNamedGroups: true );
     }
 
     public static string? GetVersion( ICancellable cnc )

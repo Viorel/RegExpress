@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using System.Text.Json.Serialization;
 
@@ -22,7 +23,7 @@ internal class OutputMatch
 
 internal static class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, OutputMatch[]? outputMatches, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, OutputMatch[]? outputMatches, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind, bool orderNamedGroups = false )
     {
         if( outputMatches == null || outputMatches.Length == 0 ) return RegexMatches.Empty;
 
@@ -78,7 +79,13 @@ internal static class CommonUtilities
 
                 if( native_match.NamedGroups != null )
                 {
-                    foreach( var kvp in native_match.NamedGroups )
+                    IEnumerable<KeyValuePair<string, int[]>> pairs =
+                        orderNamedGroups ?
+                        native_match.NamedGroups.OrderBy( p => p.Value == null || p.Value.Length < 2 || p.Value[0] < 0 || p.Value[1] < 0 ? int.MaxValue : p.Value[0] ) :
+                        native_match.NamedGroups;
+                    ;
+
+                    foreach( KeyValuePair<string, int[]> kvp in pairs )
                     {
                         string name = kvp.Key;
                         int[]? g = kvp.Value;

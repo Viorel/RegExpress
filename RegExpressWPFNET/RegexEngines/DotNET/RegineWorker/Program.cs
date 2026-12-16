@@ -191,7 +191,7 @@ sealed class Program
 
         if( match.GroupIndices != null )
         {
-            foreach( KeyValuePair<String, Regine.RegExpIndexPair> kvp in match.GroupIndices )
+            foreach( KeyValuePair<string, Regine.RegExpIndexPair> kvp in match.GroupIndices )
             {
                 named_groups.Add( new OutputNamedGroup
                 {
