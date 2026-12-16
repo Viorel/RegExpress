@@ -70,7 +70,7 @@ pub fn main1(init: std.process.Init) !void {
 
     const matches = try re.findAllSubmatchIndex(allocator, text, -1);
 
-    const output: OUTPUT = .{ .names = re.subexp_names, .matches = matches };
+    const output: OUTPUT = .{ .names = if (re.subexpNames().len > 0) re.subexpNames()[1..] else re.subexpNames(), .matches = matches };
 
     const json_options: std.json.Stringify.Options = .{ .whitespace = if (options.is_debug) .indent_2 else .minified };
 

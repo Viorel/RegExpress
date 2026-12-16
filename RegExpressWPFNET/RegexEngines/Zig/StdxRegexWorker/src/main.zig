@@ -21,7 +21,7 @@ const INPUT_TYPE = struct {
 };
 
 const OUTPUT = struct {
-    names: ?[][]const u8,
+    names: ?[]?[]const u8,
     matches: ?[][]i32,
 };
 
@@ -117,15 +117,23 @@ pub fn main1(init: std.process.Init) !void {
 
     //
 
-    var names: std.ArrayList([]const u8) = .empty;
+    var names: std.ArrayList(?[]const u8) = .empty;
 
     for (program.names) |name| {
         // if not cloned, names are overwritten
         // TODO: clarify
         var name_clone: std.ArrayList(u8) = .empty;
         try name_clone.appendSlice(allocator, name.name());
+        const group_index = name.group;
 
-        try names.append(allocator, name_clone.items);
+        //std.debug.print("NAME {s} {any}\n", .{ name_clone.items, group_index });
+
+        // Note. 'names.resize' does not initialize elements to null
+        if (group_index > names.items.len) {
+            try names.appendNTimes(allocator, null, group_index - names.items.len);
+        }
+
+        names.items[group_index - 1] = name_clone.items;
     }
 
     //

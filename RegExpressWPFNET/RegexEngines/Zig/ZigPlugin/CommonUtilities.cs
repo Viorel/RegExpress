@@ -47,7 +47,7 @@ static class CommonUtilities
                 int group_index = i / 2;
 
                 string? name = rootObject.names != null && group_index <= rootObject.names.Length ? rootObject.names[group_index - 1] : null;
-                name ??= group_index.ToString( CultureInfo.InvariantCulture );
+                if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
 
                 int native0 = m[i];
                 int native1 = m[i + 1];
