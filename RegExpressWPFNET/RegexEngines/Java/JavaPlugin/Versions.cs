@@ -8,5 +8,5 @@ static class Versions
     public static string SafeRE { get; } = "1.2.0";
     public static string Reggie { get; } = "0.5.0";
     public static string Joni { get; } = "2.2.12";
-    public static string Regulator { get; } = "2.2";
+    public static string Regulator { get; } = "2.3";
 }
