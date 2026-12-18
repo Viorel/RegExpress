@@ -72,6 +72,7 @@ namespace GoPlugin
                 bool is_onigmo = Options.Package == PackageEnum.onigmo;
                 bool is_tre = Options.Package == PackageEnum.tre;
                 bool is_goEcmaRegexp = Options.Package == PackageEnum.goEcmaRegexp;
+                bool is_re7 = Options.Package == PackageEnum.re7;
 
                 pnlRegexp2Flags.Display( is_regexp2 );
                 pnlRexaFlags.Display( is_rexa );
@@ -79,6 +80,10 @@ namespace GoPlugin
                 pnlOnigmo.Display( is_onigmo );
                 pnlTre.Display( is_tre );
                 pnlGoEcmaRegexp.Display( is_goEcmaRegexp );
+
+                cbxSyntax.Display( is_re7 );
+                pnlRe7_Regexp.Display( is_re7 && Options.Syntax == SyntaxEnum.regexp );
+                pnlRe7_Ecma.Display( is_re7 && Options.Syntax == SyntaxEnum.ecma );
 
                 cbxPosix.Display( is_regexp );
                 cbxLongest.Display( is_regexp || is_rexa || is_coregex );
@@ -90,7 +95,7 @@ namespace GoPlugin
             }
         }
 
-        private void cbxPackage_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             Notify( preferImmediateReaction: true );
 
