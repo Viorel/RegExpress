@@ -10,6 +10,14 @@ enum PackageEnum
     onigmo,
     tre,
     goEcmaRegexp,
+    re7,
+}
+
+enum SyntaxEnum
+{
+    None,
+    regexp,
+    ecma,
 }
 
 class Options
@@ -63,6 +71,7 @@ class Options
     public bool v { get; set; }
     public bool y { get; set; }
 
+    public SyntaxEnum Syntax { get; set; } = SyntaxEnum.regexp;
 
     public bool FindAll { get; set; } = true;
 

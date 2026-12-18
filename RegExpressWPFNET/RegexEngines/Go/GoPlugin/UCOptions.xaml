@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:GoPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="919.996" d:DesignWidth="705.436" 
+             d:DesignHeight="1107.5" d:DesignWidth="705.436" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -30,10 +30,11 @@
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition/>
+                <RowDefinition/>
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}"/>
-            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="cbxPackage_SelectionChanged">
+            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="cbx_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag ="regexp"       Text="regexp"           Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
                 <ui:ComboBoxItemWithVersion Tag ="regexp2"      Text="regexp2"          Version="{x:Static local:Versions.Regexp2}"/>
                 <ui:ComboBoxItemWithVersion Tag ="rexa"         Text="rexa"             Version="{x:Static local:Versions.Rexa}"/>
@@ -41,7 +42,16 @@
                 <ui:ComboBoxItemWithVersion Tag ="onigmo"       Text="onigmo"           Version="{x:Static local:Versions.OnigmoGoRegexp}"/>
                 <ui:ComboBoxItemWithVersion Tag ="tre"          Text="tre"              Version="{x:Static local:Versions.Tre}"/>
                 <ui:ComboBoxItemWithVersion Tag ="goEcmaRegexp" Text="go-ecma-regexp"   Version="{x:Static local:Versions.GoEcmaRegexp}"/>
+                <ui:ComboBoxItemWithVersion Tag ="re7"          Text="re7"              Version="{x:Static local:Versions.Re7}"/>
             </ComboBox>
+
+            <Label Grid.Column="0" Grid.Row="1" Content="Syntax:" Target="{Binding ElementName=cbxSyntax}" Visibility="{Binding Visibility, ElementName=cbxSyntax}" />
+            <ComboBox x:Name="cbxSyntax" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Syntax, FallbackValue='regexp'}" SelectionChanged="cbx_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible">
+                <ComboBoxItem Tag="regexp"     Content="RegExp" />
+                <ComboBoxItem Tag="ecma"       Content="ECMAScript" />
+            </ComboBox>
+
         </Grid>
 
         <!-- regexp2 -->
@@ -187,6 +197,24 @@
             <ui:CheckboxWithNote Prop="Unicode" Text="u" Note="enables Unicode code-point matching"/>
             <ui:CheckboxWithNote Prop="v" Text="v" Note="enables Unicode Sets syntax and Unicode code-point matching"/>
             <ui:CheckboxWithNote Prop="y" Text="y" Note="makes search sticky at the explicit start or `lastIndex`"/>
+        </StackPanel>
+        
+        <!-- re7 -->
+        <StackPanel x:Name="pnlRe7_Regexp" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="posix" Text="posix" Note="(not supported yet)"/>
+            <ui:CheckboxWithNote Prop="longest" Text="longest" Note="prefer the longest of the leftmost matches"/>
+            <ui:CheckboxWithNote Prop="literal" Note="interpret pattern as literal, not regexp"/>
+        </StackPanel>
+        <StackPanel x:Name="pnlRe7_Ecma" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="d" Text="HasIndices" Note="The d flag"/>
+            <ui:CheckboxWithNote Prop="g" Text="Global" Note="The g flag"/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="The i flag"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="The m flag"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="The s flag"/>
+            <ui:CheckboxWithNote Prop="Unicode" Text="Unicode" Note="The u flag. Without it a match in a string can split a 4-byte character"/>
+            <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The v flag, which reads a class as a set that has operations and strings"/>
+            <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The y flag"/>
+            <ui:CheckboxWithNote Prop="literal" Text="Literal" Note="interpret pattern as literal, not regexp"/>
         </StackPanel>
 
         <ui:CheckboxWithNote x:Name="cbxPosix" Prop="posix" Text="posix" Note="restrict pattern to POSIX egrep syntax"/>

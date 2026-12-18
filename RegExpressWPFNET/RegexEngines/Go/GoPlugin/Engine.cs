@@ -106,6 +106,10 @@ class Engine : RegexEngine
                 //new FeatureMatrixVariant( "go-ecma-regexp", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = false  }} ),
                 //new FeatureMatrixVariant( "go-ecma-regexp (“u”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = true, v = false  }} ),
                 new FeatureMatrixVariant( "go-ecma-regexp (“v”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = true  }} ),
+
+                new FeatureMatrixVariant( "re7 (RegExp)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.regexp, } } ),
+                //new FeatureMatrixVariant( "re7 (ECMA “u”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = true, v = false } } ),
+                new FeatureMatrixVariant( "re7 (ECMA “v”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = false, v = true } } ),
             ];
     }
 
@@ -144,6 +148,7 @@ class Engine : RegexEngine
             PackageEnum.onigmo => new SubengineOnigmoGoRegexp( Options ),
             PackageEnum.tre => new SubengineTre( Options ),
             PackageEnum.goEcmaRegexp => new SubengineGoEcmaRegexp( Options ),
+            PackageEnum.re7 => new SubengineRe7( Options ),
             _ => throw new NotImplementedException( )
         };
     }
