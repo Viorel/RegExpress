@@ -21,8 +21,6 @@ class SafeREWorker
             JSONParser parser = new JSONParser();
             JSONObject input_json = (JSONObject)parser.parse(input); // TODO: use reader
 
-            String command = (String)input_json.get("command");
-
             String input_pattern = (String)input_json.get( "pattern");
             String input_text = (String)input_json.get( "text");
             JSONObject input_options = (JSONObject)input_json.get("options");

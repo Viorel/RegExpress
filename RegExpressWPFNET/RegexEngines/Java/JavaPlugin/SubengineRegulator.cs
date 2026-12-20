@@ -67,7 +67,7 @@ sealed partial class SubengineRegulator( Options options ) : RegexSubengine
         ph.Arguments =
         [
             "-cp",
-            $"{workerDir};{Path.Combine( workerDir, $"regulator-{Versions.Regulator}.jar" )};{Path.Combine( workerDir, "json-simple-1.1.1.jar" )};{Path.Combine( workerDir, "slice-2.14.jar" )}",
+            $"{workerDir};{Path.Combine( workerDir, $"regulator-{Versions.Regulator}.jar" )};{Path.Combine( workerDir, "json-simple-1.1.1.jar" )};{Path.Combine( workerDir, "slice-2.15.jar" )}",
             "RegulatorWorker"
         ];
 

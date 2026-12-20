@@ -29,6 +29,8 @@ or:
 
 - The new version of Joni (.jar) can be got from https://central.sonatype.com/artifact/org.jruby.joni/joni.
 
+- The new version of Regulator (.jar) can be got from https://central.sonatype.com/artifact/io.airlift/regulator.
+
 To recompile the "*.java" workers
 --------------------------------------------------------
 
