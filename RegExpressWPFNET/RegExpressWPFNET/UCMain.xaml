@@ -259,7 +259,7 @@
                             </Grid>
                             <Separator />
                             <StackPanel Margin="3 4 0 20">
-                                <CheckBox x:Name="cbShowFirstOnly" Content="Show first match only" Checked="CbOption_CheckedChanged" Unchecked="CbOption_CheckedChanged" HorizontalAlignment="Left"/>
+                                <CheckBox x:Name="cbShowFirstOnly" Content="Show first match only" Checked="CbOption_CheckedChanged" Unchecked="CbOption_CheckedChanged" HorizontalAlignment="Left" Visibility="Collapsed" d:Visibility="Visible"/>
                                 <CheckBox x:Name="cbShowSucceededGroupsOnly" Content="Show succeeded groups only" Checked="CbOption_CheckedChanged" Unchecked="CbOption_CheckedChanged" HorizontalAlignment="Left"/>
                                 <CheckBox x:Name="cbShowSucceededGroupsOnlyDisabledUnchecked" Content="Show succeeded groups only" IsEnabled="False" HorizontalAlignment="Left" />
                                 <CheckBox x:Name="cbShowCaptures" Checked="CbOption_CheckedChanged" Unchecked="CbOption_CheckedChanged" HorizontalAlignment="Left">
@@ -293,7 +293,7 @@
                                             <TranslateTransform/>
                                         </TransformGroup>
                                     </StackPanel.LayoutTransform>
-                                    <Label Content="Newline:" VerticalAlignment="Center" Target="{Binding ElementName=cbxEol}"/>
+                                    <Label Content="Newline:" VerticalAlignment="Center" Target="{Binding ElementName=cbxEol}" Padding="1 4 4 4"/>
                                     <ComboBox x:Name="cbxEol" VerticalAlignment="Center" Margin="3 0 0 0" SelectionChanged="CbxEol_SelectionChanged" >
                                         <ComboBox.Resources>
                                             <Style x:Key="Note" TargetType="TextBlock">

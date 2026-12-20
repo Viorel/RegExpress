@@ -609,25 +609,6 @@ namespace RegExpressWPFNET
             Changed?.Invoke( this, EventArgs.Empty );
         }
 
-
-        private void LnkShowAll_Click( object sender, RoutedEventArgs e )
-        {
-            if( !IsFullyLoaded ) return;
-            if( IsInChange ) return;
-
-            cbShowFirstOnly.IsChecked = false;
-        }
-
-
-        private void LnkShowFirst_Click( object sender, RoutedEventArgs e )
-        {
-            if( !IsFullyLoaded ) return;
-            if( IsInChange ) return;
-
-            cbShowFirstOnly.IsChecked = true;
-        }
-
-
         private void CbxEol_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             if( !IsFullyLoaded ) return;
@@ -843,7 +824,7 @@ namespace RegExpressWPFNET
                     if( cnc.IsCancellationRequested ) return;
                     text = ucText.GetTextData( eol ).Text;
                     if( cnc.IsCancellationRequested ) return;
-                    first_only = cbShowFirstOnly.IsChecked == true;
+                    first_only = cbShowFirstOnly.Visibility == Visibility.Visible && cbShowFirstOnly.IsChecked == true;
                     engine = CurrentRegexEngine;
                 } );
 
