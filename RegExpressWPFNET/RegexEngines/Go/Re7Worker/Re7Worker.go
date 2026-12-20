@@ -8,7 +8,7 @@ import (
 	"os"
 
 	re7 "github.com/tom96da/re7"
-	"github.com/tom96da/re7/es"
+	es "github.com/tom96da/re7/es"
 )
 
 type inputStruct struct {
