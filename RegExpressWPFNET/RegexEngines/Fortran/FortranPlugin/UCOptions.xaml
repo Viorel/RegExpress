@@ -33,10 +33,11 @@
 
             <Label Grid.Row="0" Grid.Column="0" Content="Module:" Target="{Binding ElementName=cbxModule}" />
             <ComboBox Grid.Row="0" Grid.Column="1" x:Name="cbxModule" SelectedValuePath="Tag" SelectedValue="{Binding Module, FallbackValue='Forgex'}" SelectionChanged="cbxModule_SelectionChanged" >
-                <ui:ComboBoxItemWithVersion Tag="Forgex"        Text="Forgex"           Version="{x:Static local:Versions.Forgex}" IsSelected="True" />
-                <ui:ComboBoxItemWithVersion Tag="RegexPerazz"   Text="Regex (Perazz)"   Version="{x:Static local:Versions.RegexPerazz}" />
-                <ui:ComboBoxItemWithVersion Tag="RegexJeyemhex" Text="Regex (Jeyemhex)" Version="{x:Static local:Versions.RegexJeyemhex}"/>
-                <ui:ComboBoxItemWithVersion Tag="Fregex"        Text="Fregex"           Version="{x:Static local:Versions.Fregex}"/>
+                <ui:ComboBoxItemWithVersion Tag="Forgex"        Text="Forgex"               Version="{x:Static local:Versions.Forgex}" IsSelected="True" />
+                <ui:ComboBoxItemWithVersion Tag="RegexPerazz"   Text="Regex (Perazz)"       Version="{x:Static local:Versions.RegexPerazz}" />
+                <ui:ComboBoxItemWithVersion Tag="RegexJeyemhex" Text="Regex (Jeyemhex)"     Version="{x:Static local:Versions.RegexJeyemhex}"/>
+                <ui:ComboBoxItemWithVersion Tag="Fregex"        Text="Fregex"               Version="{x:Static local:Versions.Fregex}"/>
+                <ui:ComboBoxItemWithVersion Tag="CorvusEcma262" Text="corvus-regex-ecma262" Version="{x:Static local:Versions.CorvusEcma262}"/>
             </ComboBox>
         </Grid>
 
@@ -59,6 +60,17 @@
                 <TextBox x:Name="step_limit" Grid.Column="1" Grid.Row="0" Text="{Binding step_limit, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
                 <TextBlock Grid.Column="2" Grid.Row="0" Text="– Limit the work done by one search" />
             </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlCorvusEcma262" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="d" Text="has_indices" Note="`d`: accepted for completeness. The positions of the groups are always kept, so it changes nothing"/>
+            <ui:CheckboxWithNote Prop="MatchAll" Text="global" Note="`g` flag. Not used for matches."/>
+            <ui:CheckboxWithNote Prop="ignorecase" Text="ignore_case" Note="`i`: case is ignored, by the Canonicalize of the mode in force"/>
+            <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="`m`: `^` and `$` hold at line terminators."/>
+            <ui:CheckboxWithNote Prop="dotall" Text="dot_all" Note="`s`: the dot matches line terminators"/>
+            <ui:CheckboxWithNote Prop="u" Text="unicode" Note="`u`: the grammar of the u flag, and matching by code point"/>
+            <ui:CheckboxWithNote Prop="v" Text="unicode_sets" Note="`v`: the grammar of the v flag (set notation and properties of strings), and matching by code point"/>
+            <ui:CheckboxWithNote Prop="y" Text="sticky" Note="`y`: a match only at the position the search starts from"/>
         </StackPanel>
 
         <ui:CheckboxWithNote x:Name="cbxMatchAll" Prop="MatchAll" Text="Find all" Note="find all occurrences" />

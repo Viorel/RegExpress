@@ -94,7 +94,7 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;
 
-        if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
+        if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern, options.unicode || options.unicode_sets ) );
 
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
@@ -172,7 +172,7 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         return new RegexMatches( matches.Count, matches );
     }
 
-    private static string? AdjustErrorMessage( string error, string text )
+    private static string? AdjustErrorMessage( string error, string pattern, bool isUorV )
     {
         // try to show character offset based on offset, which appears in error message
 
@@ -182,8 +182,16 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         {
             try
             {
-                SurrogatePairsHelper sph = new( text );
-                int char_offset = sph.ToCharIndex( native_offset );
+                int char_offset;
+                if( isUorV )
+                {
+                    SurrogatePairsHelper sph = new( pattern );
+                    char_offset = sph.ToCharIndex( native_offset );
+                }
+                else
+                {
+                    char_offset = native_offset;
+                }
 
                 if( char_offset != native_offset )
                 {
@@ -400,7 +408,7 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
             Quantifier_Braces = FeatureMatrix.PunctuationEnum.Normal,
             Quantifier_Braces_FreeForm = FeatureMatrix.PunctuationEnum.None,
             Quantifier_Braces_Spaces = FeatureMatrix.SpaceUsageEnum.None,
-            Quantifier_Braces_BadIsError = true,
+            Quantifier_Braces_BadIsError = unicode || unicodeSets,
             Quantifier_LowAbbrev = false,
             Quantifier_Lazy = true,
             Quantifier_Possessive = false,
@@ -441,6 +449,6 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         };
     }
 
-    [GeneratedRegex( @"^ecmaregex: .+ at offset (\d+) in " )]
+    [GeneratedRegex( @"^ecmaregex: .+? at offset (\d+) in " )]
     private static partial Regex RegexExtractNativeOffset( );
 }

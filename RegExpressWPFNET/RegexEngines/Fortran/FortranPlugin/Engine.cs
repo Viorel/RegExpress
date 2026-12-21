@@ -54,6 +54,7 @@ class Engine : RegexEngine
         ModuleEnum.RegexPerazz => "Perazz",
         ModuleEnum.RegexJeyemhex => "Jeyemhex",
         ModuleEnum.Fregex => "Fregex",
+        ModuleEnum.CorvusEcma262 => "Corvus",
         _ => "Unknown"
     }})";
 
@@ -101,6 +102,9 @@ class Engine : RegexEngine
                 new FeatureMatrixVariant("Regex (Perazz)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexPerazz, MatchAll = true } }),
                 new FeatureMatrixVariant("Regex (Jeyemhex)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexJeyemhex, MatchAll = true } }),
                 new FeatureMatrixVariant("Fregex", new Engine( ) { Options = new Options { Module = ModuleEnum.Fregex } }),
+                //new FeatureMatrixVariant("Corvus", new Engine( ) { Options = new Options { Module = ModuleEnum.CorvusEcma262, d=true, MatchAll=true, u=false, v=false } }),
+                //new FeatureMatrixVariant("Corvus (“u”)", new Engine( ) { Options = new Options { Module = ModuleEnum.CorvusEcma262, d=true, MatchAll=true, u=true, v=false} }),
+                new FeatureMatrixVariant("Corvus (“v”)", new Engine( ) { Options = new Options { Module = ModuleEnum.CorvusEcma262, d=true, MatchAll=true, u=false, v=true } }),
             ];
     }
 
@@ -120,6 +124,8 @@ class Engine : RegexEngine
 
     public override void SetStickyMode( bool yes )
     {
+        Options.y = yes;
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( Options );
     }
 
     public override RegexSubengine GetSubengine( )
@@ -130,6 +136,7 @@ class Engine : RegexEngine
             ModuleEnum.RegexPerazz => new SubengineRegexPerazz( Options ),
             ModuleEnum.RegexJeyemhex => new SubengineRegexJeyemhex( Options ),
             ModuleEnum.Fregex => new SubengineFregex( Options ),
+            ModuleEnum.CorvusEcma262 => new SubengineCorvusEcma262( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

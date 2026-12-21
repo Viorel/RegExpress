@@ -72,8 +72,10 @@ namespace FortranPlugin
                 bool is_jeyemhex = Options.Module == ModuleEnum.RegexJeyemhex;
                 bool is_perazz = Options.Module == ModuleEnum.RegexPerazz;
                 bool is_fregex = Options.Module == ModuleEnum.Fregex;
+                bool is_corvus_ecma262 = Options.Module == ModuleEnum.CorvusEcma262;
 
                 pnlFregex.Display( is_fregex );
+                pnlCorvusEcma262.Display( is_corvus_ecma262 );
 
                 cbxMatchAll.Display( is_forgex || is_jeyemhex || is_perazz );
             }

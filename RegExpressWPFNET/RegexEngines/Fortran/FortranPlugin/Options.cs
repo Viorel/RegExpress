@@ -7,6 +7,7 @@ enum ModuleEnum
     RegexPerazz,
     RegexJeyemhex,
     Fregex,
+    CorvusEcma262,
 }
 
 class Options
@@ -18,7 +19,12 @@ class Options
     public bool dotall { get; set; }
     public string? step_limit { get; set; } = null;
 
-    public bool MatchAll { get; set; } = false;
+    public bool d { get; set; } = true;
+    public bool u { get; set; }
+    public bool v { get; set; } = true;
+    public bool y { get; set; }
+
+    public bool MatchAll { get; set; } = true;
 
     public Options Clone( )
     {

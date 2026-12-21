@@ -233,6 +233,7 @@ call :cpy "%BasePath%\ForgexWorker\x64\Release\FortranForgexWorker.exe" "%Engine
 call :cpy "%BasePath%\RegexJeyemhexWorker\x64\Release\FortranRegexJeyemhexWorker.exe" "%EnginesTargetPath%\Fortran\*.bin"
 call :cpy "%BasePath%\RegexPerazzWorker\x64\Release\FortranRegexPerazzWorker.exe" "%EnginesTargetPath%\Fortran\*.bin"
 call :cpy "%BasePath%\FregexWorker\x64\Release\FregexWorker.exe" "%EnginesTargetPath%\Fortran\*.bin"
+call :cpy "%BasePath%\CorvusEcma262Worker\x64\Release\CorvusEcma262Worker.exe" "%EnginesTargetPath%\Fortran\*.bin"
 
 
 rem -- TRE --

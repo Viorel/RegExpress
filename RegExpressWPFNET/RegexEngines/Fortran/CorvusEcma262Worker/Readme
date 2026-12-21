@@ -1,0 +1,16 @@
+HOW
+-----------------------
+
+Project created in Visual Studio 2026 that includes Intel Fortran.
+
+"Win32" and "x86" configurations removed.
+
+"Fortran -> Libraries -> Runtime Library" changed to "Multithreaded" (Release) and "Debug Multithreaded (libs:static...)" (Debug).
+
+Files in "corvus-regex-ecma262-fortran" were got from "https://github.com/corvus-dotnet/corvus-regex-ecma262-fortran" (from Tag).
+Sources were added to project.
+
+Files in "corvus-regex-ecma262" were got from "https://github.com/corvus-dotnet/corvus-regex-ecma262-rs" (from Release).
+Library was added to Project Properties. Also added "ntdll.lib".
+
+Added "/fpscomp:logicals" to Additional compiler options to avoid a compiler warning.

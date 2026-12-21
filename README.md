@@ -81,7 +81,8 @@ The following engines are included:
 * [**Perl**](https://perldoc.perl.org/perlreref) 5.40.2 (Strawberry Perl).
 * **Fortran** (Intel® Fortran Compiler 2026.2.0):
   * [_Forgex_](https://github.com/ShinobuAmasaki/forgex) 4.6,
-  * [_Fregex_](https://github.com/jacobwilliams/fregex) 0.3.0. 
+  * [_Fregex_](https://github.com/jacobwilliams/fregex) 0.3.0, 
+  * [_corvus-regex-ecma262_](https://github.com/corvus-dotnet/corvus-regex-ecma262-fortran) 0.2.5. 
 * [**TRE**](https://github.com/laurikari/tre) 0.9.0 (in C).
 * **tiny\-regex\-c** (in C):
   * [_kokke_](https://github.com/kokke/tiny-regex-c) 2021-02-15 (original),
