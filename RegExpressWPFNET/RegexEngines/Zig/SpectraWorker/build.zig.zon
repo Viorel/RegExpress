@@ -61,8 +61,8 @@
         //},
 
         .spectra = .{
-            .url = "https://github.com/pedronaugusto/spectra/archive/refs/tags/v0.1.0.tar.gz",
-            .hash = "spectra-0.1.0-t6DGCNsXDgDj_8UEJemp4dzATUSzGdJ2JRiZ2J9hMxr8",
+            .url = "https://github.com/pedronaugusto/spectra/archive/refs/tags/v0.1.1.tar.gz",
+            .hash = "spectra-0.1.1-t6DGCOoZDgBZlGgamwAt5IcDvO8Wsda76VfZkrUJ0cL6",
         },
     },
     // Specifies the set of files and directories that are included in this package.
