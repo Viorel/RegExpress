@@ -871,6 +871,9 @@ export declare class RE2JS {
 	 * @param {string} regex
 	 * @param {number} [flags=0]
 	 * @returns {RE2JS}
+	 * @throws {RE2JSSyntaxException} if the regular expression is malformed, nests groups more
+	 * than 250 deep, or is too deep or too large by the parser's measure
+	 * @throws {RE2JSCompileException} if the compiled program would exceed the instruction budget
 	 */
 	static compile(regex: string, flags?: number): RE2JS;
 	/**

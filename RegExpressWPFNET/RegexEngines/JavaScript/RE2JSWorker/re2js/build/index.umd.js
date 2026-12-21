@@ -2,10 +2,10 @@
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
 *
-* @version v2.11.0
+* @version v2.12.0
 * @author Oleksii Vasyliev
 * @homepage https://github.com/le0pard/re2js#readme
-* @repository [object Object]
+* @repository git+https://github.com/le0pard/re2js.git
 * @license MIT
 */
 (function(global, factory) {
@@ -2816,7 +2816,7 @@
 				const inst = new Inst(orig.op);
 				inst.out = orig.out;
 				inst.arg = orig.arg;
-				inst.runes = orig.runes ? new Int32Array(orig.runes) : /* @__PURE__ */ new Int32Array(0);
+				inst.runes = orig.runes ? orig.runes : /* @__PURE__ */ new Int32Array(0);
 				inst.next = null;
 				this.inst[i] = inst;
 			}
@@ -2853,20 +2853,20 @@
 		return p;
 	};
 	const makeOnePass = (p) => {
-		if (p.inst.length >= 1e3) return null;
 		const instQueue = new QueueOnePass(p.inst.length);
 		const visitQueue = new QueueOnePass(p.inst.length);
 		const onePassRunes = new Array(p.inst.length);
 		const m = new Array(p.inst.length).fill(false);
-		const check = (pc) => {
-			let ok = true;
+		let tableBytes = 0;
+		const reserve = (runes) => {
+			tableBytes += 4 * (runes + (runes >> 1) + 1);
+			return tableBytes <= OnePass.MAX_TABLE_BYTES;
+		};
+		const checkInst = (pc) => {
 			const inst = p.inst[pc];
-			if (visitQueue.contains(pc)) return true;
-			visitQueue.insert(pc);
 			switch (inst.op) {
 				case Inst.ALT:
 				case Inst.ALT_MATCH: {
-					ok = check(inst.out) && check(inst.arg);
 					let matchOut = m[inst.out];
 					let matchArg = m[inst.arg];
 					if (matchOut && matchArg) return false;
@@ -2884,6 +2884,7 @@
 					}
 					const leftRunes = onePassRunes[inst.out] || [];
 					const rightRunes = onePassRunes[inst.arg] || [];
+					if (!reserve(leftRunes.length + rightRunes.length)) return false;
 					const mergeRes = mergeRuneSets(leftRunes, rightRunes, inst.out, inst.arg);
 					if (!mergeRes) return false;
 					onePassRunes[pc] = new Int32Array(mergeRes.merged);
@@ -2893,8 +2894,8 @@
 				case Inst.CAPTURE:
 				case Inst.EMPTY_WIDTH:
 				case Inst.NOP:
-					ok = check(inst.out);
 					m[pc] = m[inst.out];
+					if (!reserve(onePassRunes[inst.out] ? onePassRunes[inst.out].length : 0)) return false;
 					onePassRunes[pc] = onePassRunes[inst.out] ? new Int32Array(onePassRunes[inst.out]) : /* @__PURE__ */ new Int32Array(0);
 					inst.next = new Uint32Array(Math.floor(onePassRunes[pc].length / 2) + 1).fill(inst.out);
 					break;
@@ -2907,6 +2908,7 @@
 					if (inst.next && inst.next.length > 0) break;
 					instQueue.insert(inst.out);
 					if (!inst.runes || inst.runes.length === 0) {
+						if (!reserve(0)) return false;
 						onePassRunes[pc] = /* @__PURE__ */ new Int32Array(0);
 						inst.next = new Uint32Array([inst.out]);
 						break;
@@ -2917,7 +2919,11 @@
 						runes.push(r0, r0);
 						for (let r1 = Unicode.simpleFold(r0); r1 !== r0; r1 = Unicode.simpleFold(r1)) runes.push(r1, r1);
 						runes.sort((a, b) => a - b);
-					} else for (let j = 0; j < inst.runes.length; j++) runes.push(inst.runes[j]);
+						if (!reserve(runes.length)) return false;
+					} else {
+						if (!reserve(inst.runes.length)) return false;
+						for (let j = 0; j < inst.runes.length; j++) runes.push(inst.runes[j]);
+					}
 					onePassRunes[pc] = new Int32Array(runes);
 					inst.next = new Uint32Array(Math.floor(runes.length / 2) + 1).fill(inst.out);
 					inst.op = Inst.RUNE;
@@ -2934,6 +2940,7 @@
 						for (let r1 = Unicode.simpleFold(r0); r1 !== r0; r1 = Unicode.simpleFold(r1)) runes.push(r1, r1);
 						runes.sort((a, b) => a - b);
 					} else runes.push(inst.runes[0], inst.runes[0]);
+					if (!reserve(runes.length)) return false;
 					onePassRunes[pc] = new Int32Array(runes);
 					inst.next = new Uint32Array(Math.floor(runes.length / 2) + 1).fill(inst.out);
 					inst.op = Inst.RUNE;
@@ -2943,6 +2950,7 @@
 					m[pc] = false;
 					if (inst.next && inst.next.length > 0) break;
 					instQueue.insert(inst.out);
+					if (!reserve(2)) return false;
 					onePassRunes[pc] = new Int32Array([0, Unicode.MAX_RUNE]);
 					inst.next = new Uint32Array([inst.out]);
 					break;
@@ -2950,6 +2958,7 @@
 					m[pc] = false;
 					if (inst.next && inst.next.length > 0) break;
 					instQueue.insert(inst.out);
+					if (!reserve(4)) return false;
 					onePassRunes[pc] = new Int32Array([
 						0,
 						9,
@@ -2958,7 +2967,44 @@
 					]);
 					inst.next = new Uint32Array(Math.floor(onePassRunes[pc].length / 2) + 1).fill(inst.out);
 			}
-			return ok;
+			return true;
+		};
+		const check = (start) => {
+			const stack = [start];
+			const entered = [0];
+			while (stack.length > 0) {
+				const top = stack.length - 1;
+				const pc = stack[top];
+				const inst = p.inst[pc];
+				if (entered[top] === 0) {
+					if (visitQueue.contains(pc)) {
+						stack.pop();
+						entered.pop();
+						continue;
+					}
+					visitQueue.insert(pc);
+				}
+				let branches = 0;
+				switch (inst.op) {
+					case Inst.ALT:
+					case Inst.ALT_MATCH:
+						branches = 2;
+						break;
+					case Inst.CAPTURE:
+					case Inst.EMPTY_WIDTH:
+					case Inst.NOP: branches = 1;
+				}
+				if (entered[top] < branches) {
+					stack.push(entered[top] === 0 ? inst.out : inst.arg);
+					entered[top]++;
+					entered.push(0);
+					continue;
+				}
+				stack.pop();
+				entered.pop();
+				if (!checkInst(pc)) return false;
+			}
+			return true;
 		};
 		instQueue.clear();
 		instQueue.insert(p.start);
@@ -2988,13 +3034,16 @@
 				case Inst.RUNE_ANY_NOT_NL:
 					p.inst[ix].next = null;
 					p.inst[ix].op = instOriginal.op;
-					p.inst[ix].runes = instOriginal.runes ? new Int32Array(instOriginal.runes) : /* @__PURE__ */ new Int32Array(0);
+					p.inst[ix].runes = instOriginal.runes ? instOriginal.runes : /* @__PURE__ */ new Int32Array(0);
 			}
 		}
 	};
 	var OnePass = class OnePass {
+		static MAX_INST = 1e3;
+		static MAX_TABLE_BYTES = 8 << 20;
 		static compile(prog) {
 			if (prog.start === 0) return null;
+			if (prog.inst.length >= OnePass.MAX_INST) return null;
 			if (prog.numLb > 0) return null;
 			const startInst = prog.inst[prog.start];
 			if (startInst.op !== Inst.EMPTY_WIDTH || (startInst.arg & Utils.EMPTY_BEGIN_TEXT) === 0) return null;
@@ -3320,46 +3369,86 @@
 		}
 		maxCap() {
 			let m = 0;
-			if (this.op === Regexp.Op.CAPTURE) m = this.cap;
-			if (this.subs !== null) for (let sub of this.subs) {
-				const n = sub.maxCap();
-				if (m < n) m = n;
+			const stack = [this];
+			while (stack.length > 0) {
+				const re = stack.pop();
+				if (re.op === Regexp.Op.CAPTURE && m < re.cap) m = re.cap;
+				if (re.subs !== null) for (let i = 0; i < re.subs.length; i++) stack.push(re.subs[i]);
 			}
 			return m;
 		}
 		equals(that) {
-			if (!(that !== null && that instanceof Regexp)) return false;
-			if (this.op !== that.op) return false;
-			switch (this.op) {
+			const xs = [this];
+			const ys = [that];
+			const next = [-1];
+			while (xs.length > 0) {
+				const top = xs.length - 1;
+				const x = xs[top];
+				const y = ys[top];
+				if (next[top] < 0) {
+					if (!Regexp.sameNode(x, y)) return false;
+					next[top] = 0;
+				}
+				const i = next[top];
+				if (i < Regexp.comparedSubs(x)) {
+					next[top] = i + 1;
+					xs.push(x.subs[i]);
+					ys.push(y.subs[i]);
+					next.push(-1);
+					continue;
+				}
+				xs.pop();
+				ys.pop();
+				next.pop();
+			}
+			return true;
+		}
+		static comparedSubs(re) {
+			switch (re.op) {
+				case Regexp.Op.ALTERNATE:
+				case Regexp.Op.CONCAT: return re.subs.length;
+				case Regexp.Op.STAR:
+				case Regexp.Op.PLUS:
+				case Regexp.Op.QUEST:
+				case Regexp.Op.REPEAT:
+				case Regexp.Op.CAPTURE:
+				case Regexp.Op.PLB:
+				case Regexp.Op.NLB: return 1;
+			}
+			return 0;
+		}
+		static sameNode(x, y) {
+			if (!(y !== null && y instanceof Regexp)) return false;
+			if (x.op !== y.op) return false;
+			switch (x.op) {
 				case Regexp.Op.END_TEXT:
-					if ((this.flags & RE2Flags.WAS_DOLLAR) !== (that.flags & RE2Flags.WAS_DOLLAR)) return false;
+					if ((x.flags & RE2Flags.WAS_DOLLAR) !== (y.flags & RE2Flags.WAS_DOLLAR)) return false;
 					break;
 				case Regexp.Op.LITERAL:
 				case Regexp.Op.CHAR_CLASS:
-					if ((this.flags & RE2Flags.FOLD_CASE) !== (that.flags & RE2Flags.FOLD_CASE)) return false;
-					if (this.runes === null && that.runes === null) break;
-					if (this.runes === null || that.runes === null) return false;
-					if (this.runes.length !== that.runes.length) return false;
-					for (let i = 0; i < this.runes.length; i++) if (this.runes[i] !== that.runes[i]) return false;
+					if ((x.flags & RE2Flags.FOLD_CASE) !== (y.flags & RE2Flags.FOLD_CASE)) return false;
+					if (x.runes === null && y.runes === null) break;
+					if (x.runes === null || y.runes === null) return false;
+					if (x.runes.length !== y.runes.length) return false;
+					for (let i = 0; i < x.runes.length; i++) if (x.runes[i] !== y.runes[i]) return false;
 					break;
 				case Regexp.Op.ALTERNATE:
 				case Regexp.Op.CONCAT:
-					if (this.subs.length !== that.subs.length) return false;
-					for (let i = 0; i < this.subs.length; ++i) if (!this.subs[i].equals(that.subs[i])) return false;
+					if (x.subs.length !== y.subs.length) return false;
 					break;
 				case Regexp.Op.STAR:
 				case Regexp.Op.PLUS:
 				case Regexp.Op.QUEST:
-					if ((this.flags & RE2Flags.NON_GREEDY) !== (that.flags & RE2Flags.NON_GREEDY) || !this.subs[0].equals(that.subs[0])) return false;
+					if ((x.flags & RE2Flags.NON_GREEDY) !== (y.flags & RE2Flags.NON_GREEDY)) return false;
 					break;
 				case Regexp.Op.REPEAT:
-					if ((this.flags & RE2Flags.NON_GREEDY) !== (that.flags & RE2Flags.NON_GREEDY) || this.min !== that.min || this.max !== that.max || !this.subs[0].equals(that.subs[0])) return false;
+					if ((x.flags & RE2Flags.NON_GREEDY) !== (y.flags & RE2Flags.NON_GREEDY) || x.min !== y.min || x.max !== y.max) return false;
 					break;
 				case Regexp.Op.CAPTURE:
-					if (this.cap !== that.cap || (this.name === null ? that.name !== null : this.name !== that.name) || !this.subs[0].equals(that.subs[0])) return false;
+					if (x.cap !== y.cap || (x.name === null ? y.name !== null : x.name !== y.name)) return false;
 					break;
 				case Regexp.Op.PLB:
-				case Regexp.Op.NLB: if (this.lb !== that.lb || !this.subs[0].equals(that.subs[0])) return false;
+				case Regexp.Op.NLB: if (x.lb !== y.lb) return false;
 			}
 			return true;
 		}
@@ -3813,426 +3902,6 @@
 			return out;
 		}
 	};
-	// src/Compiler.js
-	const ANY_RUNE_NOT_NL = new Int32Array([
-		0,
-		Codepoint.CODES["\n"] - 1,
-		Codepoint.CODES["\n"] + 1,
-		Unicode.MAX_RUNE
-	]);
-	const ANY_RUNE = new Int32Array([0, Unicode.MAX_RUNE]);
-	/**
-	* A fragment of a compiled regular expression program.
-	*
-	* @see http://swtch.com/~rsc/regexp/regexp1.html
-	* @class
-	*/
-	var Frag = class {
-		constructor(i = 0, out = new PatchList(), nullable = false) {
-			this.i = i;
-			this.out = out;
-			this.nullable = nullable;
-		}
-	};
-	/**
-	* Compiler from {@code Regexp} (RE2 abstract syntax) to {@code RE2} (compiled regular expression).
-	*
-	* The only entry point is {@link #compileRegexp}.
-	*/
-	var Compiler = class Compiler {
-		static compileRegexp(re) {
-			const c = new Compiler();
-			const f = c.compile(re);
-			c.prog.patch(f.out, c.newInst(Inst.MATCH).i);
-			c.prog.start = f.i;
-			c.prog.markLookbehindInsts();
-			return c.prog;
-		}
-		static compileSet(regexps) {
-			const c = new Compiler();
-			if (regexps.length === 0) {
-				c.prog.start = c.newInst(Inst.FAIL).i;
-				c.prog.markLookbehindInsts();
-				return c.prog;
-			}
-			let starts = [];
-			for (let i = 0; i < regexps.length; i++) {
-				c.lbOffset = c.prog.numLb;
-				const f = c.compile(regexps[i]);
-				const m = c.newInst(Inst.MATCH);
-				c.prog.getInst(m.i).arg = i;
-				c.prog.patch(f.out, m.i);
-				starts.push(f.i);
-			}
-			let start = starts[0];
-			for (let i = 1; i < starts.length; i++) {
-				const f = c.newInst(Inst.ALT);
-				const inst = c.prog.getInst(f.i);
-				inst.out = start;
-				inst.arg = starts[i];
-				start = f.i;
-			}
-			c.prog.start = start;
-			c.prog.markLookbehindInsts();
-			return c.prog;
-		}
-		constructor() {
-			this.prog = new Prog();
-			this.newInst(Inst.FAIL);
-			this.lbOffset = 0;
-			this.runeCache = /* @__PURE__ */ new Map();
-			this.walker = {
-				leaf: (re) => this.leaf(re),
-				enter: (re) => this.enter(re),
-				child: (re, state, result) => this.child(re, state, result),
-				leave: (re, state) => this.leave(re, state)
-			};
-		}
-		newInst(op) {
-			this.prog.addInst(op);
-			return new Frag(this.prog.numInst() - 1, new PatchList(), true);
-		}
-		nop() {
-			const f = this.newInst(Inst.NOP);
-			f.out = new PatchList(f.i << 1, f.i << 1);
-			return f;
-		}
-		fail() {
-			return new Frag();
-		}
-		cap(arg) {
-			const f = this.newInst(Inst.CAPTURE);
-			f.out = new PatchList(f.i << 1, f.i << 1);
-			this.prog.getInst(f.i).arg = arg;
-			if (this.prog.numCap < arg + 1) this.prog.numCap = arg + 1;
-			return f;
-		}
-		cat(f1, f2) {
-			if (f1.i === 0 || f2.i === 0) {
-				this.prog.patch(f1.out, 0);
-				this.prog.patch(f2.out, 0);
-				return this.fail();
-			}
-			this.prog.patch(f1.out, f2.i);
-			return new Frag(f1.i, f2.out, f1.nullable && f2.nullable);
-		}
-		alt(f1, f2) {
-			if (f1.i === 0) return f2;
-			if (f2.i === 0) return f1;
-			const f = this.newInst(Inst.ALT);
-			const i = this.prog.getInst(f.i);
-			i.out = f1.i;
-			i.arg = f2.i;
-			f.out = this.prog.append(f1.out, f2.out);
-			f.nullable = f1.nullable || f2.nullable;
-			return f;
-		}
-		loop(f1, nongreedy) {
-			const f = this.newInst(Inst.ALT);
-			const i = this.prog.getInst(f.i);
-			if (nongreedy) {
-				i.arg = f1.i;
-				f.out = new PatchList(f.i << 1, f.i << 1);
-			} else {
-				i.out = f1.i;
-				f.out = new PatchList(f.i << 1 | 1, f.i << 1 | 1);
-			}
-			this.prog.patch(f1.out, f.i);
-			return f;
-		}
-		quest(f1, nongreedy) {
-			if (f1.i === 0) return this.nop();
-			const f = this.newInst(Inst.ALT);
-			const i = this.prog.getInst(f.i);
-			if (nongreedy) {
-				i.arg = f1.i;
-				f.out = new PatchList(f.i << 1, f.i << 1);
-			} else {
-				i.out = f1.i;
-				f.out = new PatchList(f.i << 1 | 1, f.i << 1 | 1);
-			}
-			f.out = this.prog.append(f.out, f1.out);
-			return f;
-		}
-		star(f1, nongreedy) {
-			if (f1.i === 0) return this.nop();
-			if (f1.nullable) return this.quest(this.plus(f1, nongreedy), nongreedy);
-			return this.loop(f1, nongreedy);
-		}
-		plus(f1, nongreedy) {
-			if (f1.i === 0) return this.fail();
-			return new Frag(f1.i, this.loop(f1, nongreedy).out, f1.nullable);
-		}
-		empty(op) {
-			const f = this.newInst(Inst.EMPTY_WIDTH);
-			this.prog.getInst(f.i).arg = op;
-			f.out = new PatchList(f.i << 1, f.i << 1);
-			return f;
-		}
-		rune(runes, flags) {
-			const f = this.newInst(Inst.RUNE);
-			f.nullable = false;
-			const i = this.prog.getInst(f.i);
-			i.runes = runes;
-			flags &= RE2Flags.FOLD_CASE;
-			if (runes.length !== 1 || Unicode.simpleFold(runes[0]) === runes[0]) flags &= ~RE2Flags.FOLD_CASE;
-			i.arg = flags;
-			f.out = new PatchList(f.i << 1, f.i << 1);
-			if ((flags & RE2Flags.FOLD_CASE) === 0 && runes.length === 1 || runes.length === 2 && runes[0] === runes[1]) i.op = Inst.RUNE1;
-			else if (runes.length === 2 && runes[0] === 0 && runes[1] === Unicode.MAX_RUNE) i.op = Inst.RUNE_ANY;
-			else if (runes.length === 4 && runes[0] === 0 && runes[1] === Codepoint.CODES["\n"] - 1 && runes[2] === Codepoint.CODES["\n"] + 1 && runes[3] === Unicode.MAX_RUNE) i.op = Inst.RUNE_ANY_NOT_NL;
-			return f;
-		}
-		lookBehind(a, parsedLb) {
-			const lb = Math.sign(parsedLb) * (Math.abs(parsedLb) + this.lbOffset);
-			const id = this.newInst(Inst.LB_WRITE);
-			this.prog.getInst(id.i).arg = lb;
-			const any = this.rune(ANY_RUNE, 0);
-			const dotStar = this.star(any, true);
-			const lbAutomaton = this.cat(dotStar, a);
-			this.prog.patch(lbAutomaton.out, id.i);
-			const checkId = this.newInst(Inst.LB_CHECK);
-			this.prog.getInst(checkId.i).arg = lb;
-			this.prog.lbStarts.push(lbAutomaton.i);
-			if (Math.abs(lb) > this.prog.numLb) this.prog.numLb = Math.abs(lb);
-			checkId.out = new PatchList(checkId.i << 1, checkId.i << 1);
-			return checkId;
-		}
-		compile(re) {
-			return RegexpWalker.walk(re, this.walker);
-		}
-		leaf(re) {
-			switch (re.op) {
-				case Regexp.Op.NO_MATCH: return this.fail();
-				case Regexp.Op.EMPTY_MATCH: return this.nop();
-				case Regexp.Op.LITERAL: {
-					if (re.runes.length === 0) return this.nop();
-					let f = null;
-					for (let r of re.runes) {
-						let singleRune = this.runeCache.get(r);
-						if (singleRune === void 0) {
-							singleRune = new Int32Array([r]);
-							this.runeCache.set(r, singleRune);
-						}
-						const f1 = this.rune(singleRune, re.flags);
-						f = f === null ? f1 : this.cat(f, f1);
-					}
-					return f;
-				}
-				case Regexp.Op.CHAR_CLASS: return this.rune(re.runes, re.flags);
-				case Regexp.Op.ANY_CHAR_NOT_NL: return this.rune(ANY_RUNE_NOT_NL, 0);
-				case Regexp.Op.ANY_CHAR: return this.rune(ANY_RUNE, 0);
-				case Regexp.Op.BEGIN_LINE: return this.empty(Utils.EMPTY_BEGIN_LINE);
-				case Regexp.Op.END_LINE: return this.empty(Utils.EMPTY_END_LINE);
-				case Regexp.Op.BEGIN_TEXT: return this.empty(Utils.EMPTY_BEGIN_TEXT);
-				case Regexp.Op.END_TEXT: return this.empty(Utils.EMPTY_END_TEXT);
-				case Regexp.Op.WORD_BOUNDARY: return this.empty(Utils.EMPTY_WORD_BOUNDARY);
-				case Regexp.Op.NO_WORD_BOUNDARY: return this.empty(Utils.EMPTY_NO_WORD_BOUNDARY);
-				case Regexp.Op.CONCAT:
-				case Regexp.Op.ALTERNATE: return this.nop();
-				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
-			}
-		}
-		enter(re) {
-			switch (re.op) {
-				case Regexp.Op.PLB:
-				case Regexp.Op.NLB:
-				case Regexp.Op.STAR:
-				case Regexp.Op.PLUS:
-				case Regexp.Op.QUEST: return { sub: null };
-				case Regexp.Op.CAPTURE: return {
-					bra: this.cap(re.cap << 1),
-					sub: null
-				};
-				case Regexp.Op.CONCAT:
-				case Regexp.Op.ALTERNATE: return { f: null };
-				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
-			}
-		}
-		child(re, state, f1) {
-			if (re.op === Regexp.Op.CONCAT) state.f = state.f === null ? f1 : this.cat(state.f, f1);
-			else if (re.op === Regexp.Op.ALTERNATE) state.f = state.f === null ? f1 : this.alt(state.f, f1);
-			else state.sub = f1;
-		}
-		leave(re, state) {
-			switch (re.op) {
-				case Regexp.Op.PLB:
-				case Regexp.Op.NLB: return this.lookBehind(state.sub, re.lb);
-				case Regexp.Op.CAPTURE: {
-					const ket = this.cap(re.cap << 1 | 1);
-					return this.cat(this.cat(state.bra, state.sub), ket);
-				}
-				case Regexp.Op.STAR: return this.star(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
-				case Regexp.Op.PLUS: return this.plus(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
-				case Regexp.Op.QUEST: return this.quest(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
-				case Regexp.Op.CONCAT:
-				case Regexp.Op.ALTERNATE: return state.f;
-				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
-			}
-		}
-	};
-	// src/Simplify.js
-	var Simplify = class Simplify {
-		static simplify(re) {
-			if (re === null) return null;
-			return RegexpWalker.walk(re, Simplify.WALKER);
-		}
-		static WALKER = {
-			leaf: (re) => Simplify.leaf(re),
-			enter: (re) => Simplify.enter(re),
-			child: (re, state, result, i) => Simplify.child(re, state, result, i),
-			leave: (re, state) => Simplify.leave(re, state)
-		};
-		static leaf(re) {
-			if (re.op === Regexp.Op.CHAR_CLASS) {
-				if (re.runes === null) return re;
-				if (re.runes.length === 0) return new Regexp(Regexp.Op.NO_MATCH);
-				if (re.runes.length === 2 && re.runes[0] === 0 && re.runes[1] === Unicode.MAX_RUNE) return new Regexp(Regexp.Op.ANY_CHAR);
-				if (re.runes.length === 4 && re.runes[0] === 0 && re.runes[1] === Codepoint.CODES["\n"] - 1 && re.runes[2] === Codepoint.CODES["\n"] + 1 && re.runes[3] === Unicode.MAX_RUNE) return new Regexp(Regexp.Op.ANY_CHAR_NOT_NL);
-			}
-			return re;
-		}
-		static enter(re) {
-			switch (re.op) {
-				case Regexp.Op.PLB:
-				case Regexp.Op.NLB:
-				case Regexp.Op.CAPTURE:
-				case Regexp.Op.STAR:
-				case Regexp.Op.PLUS:
-				case Regexp.Op.QUEST: return { sub: null };
-				case Regexp.Op.CONCAT:
-				case Regexp.Op.ALTERNATE: return {
-					subs: [],
-					changed: false
-				};
-				case Regexp.Op.REPEAT:
-					if (re.min === 0 && re.max === 0) return { result: new Regexp(Regexp.Op.EMPTY_MATCH) };
-					return { sub: null };
-				default: return { result: re };
-			}
-		}
-		static child(re, state, nsub, i) {
-			if (state.subs === void 0) {
-				state.sub = nsub;
-				return;
-			}
-			if (nsub !== re.subs[i]) state.changed = true;
-			if (re.op === Regexp.Op.CONCAT) {
-				if (nsub.op === Regexp.Op.NO_MATCH) {
-					state.result = new Regexp(Regexp.Op.NO_MATCH);
-					return;
-				}
-				if (nsub.op === Regexp.Op.EMPTY_MATCH) {
-					state.changed = true;
-					return;
-				}
-				if (nsub.op === Regexp.Op.CONCAT) {
-					state.changed = true;
-					for (let j = 0; j < nsub.subs.length; j++) state.subs.push(nsub.subs[j]);
-					return;
-				}
-			} else {
-				if (nsub.op === Regexp.Op.NO_MATCH) {
-					state.changed = true;
-					return;
-				}
-				if (nsub.op === Regexp.Op.ALTERNATE) {
-					state.changed = true;
-					for (let j = 0; j < nsub.subs.length; j++) state.subs.push(nsub.subs[j]);
-					return;
-				}
-			}
-			state.subs.push(nsub);
-		}
-		static leave(re, state) {
-			switch (re.op) {
-				case Regexp.Op.PLB:
-				case Regexp.Op.NLB:
-				case Regexp.Op.CAPTURE: {
-					const sub = state.sub;
-					if (sub !== re.subs[0]) {
-						const nre = Regexp.fromRegexp(re);
-						nre.runes = /* @__PURE__ */ new Int32Array(0);
-						nre.subs = [sub];
-						return nre;
-					}
-					return re;
-				}
-				case Regexp.Op.CONCAT:
-				case Regexp.Op.ALTERNATE:
-					if (state.changed) {
-						const newSubs = state.subs;
-						if (newSubs.length === 0) return new Regexp(re.op === Regexp.Op.CONCAT ? Regexp.Op.EMPTY_MATCH : Regexp.Op.NO_MATCH);
-						if (newSubs.length === 1) return newSubs[0];
-						const nre = Regexp.fromRegexp(re);
-						nre.runes = /* @__PURE__ */ new Int32Array(0);
-						nre.subs = newSubs;
-						return nre;
-					}
-					return re;
-				case Regexp.Op.STAR:
-				case Regexp.Op.PLUS:
-				case Regexp.Op.QUEST: return Simplify.simplify1(re.op, re.flags, state.sub, re);
-				case Regexp.Op.REPEAT: return Simplify.simplifyRepeat(re, state.sub);
-				default: return re;
-			}
-		}
-		static simplifyRepeat(re, sub) {
-			if (re.max === -1) {
-				if (re.min === 0) return Simplify.simplify1(Regexp.Op.STAR, re.flags, sub, null);
-				if (re.min === 1) return Simplify.simplify1(Regexp.Op.PLUS, re.flags, sub, null);
-				const subs = [];
-				for (let i = 0; i < re.min - 1; i++) subs.push(sub);
-				subs.push(Simplify.simplify1(Regexp.Op.PLUS, re.flags, sub, null));
-				return Simplify.concat(subs);
-			}
-			if (re.min === 1 && re.max === 1) return sub;
-			let prefixSubs = null;
-			if (re.min > 0) {
-				prefixSubs = [];
-				for (let i = 0; i < re.min; i++) prefixSubs.push(sub);
-			}
-			if (re.max > re.min) {
-				let suffix = Simplify.simplify1(Regexp.Op.QUEST, re.flags, sub, null);
-				for (let i = re.min + 1; i < re.max; i++) suffix = Simplify.simplify1(Regexp.Op.QUEST, re.flags, Simplify.concat([sub, suffix]), null);
-				if (prefixSubs === null) return suffix;
-				prefixSubs.push(suffix);
-			}
-			if (prefixSubs !== null) return Simplify.concat(prefixSubs);
-			return new Regexp(Regexp.Op.NO_MATCH);
-		}
-		static concat(subs) {
-			const newSubs = [];
-			for (let i = 0; i < subs.length; i++) {
-				const sub = subs[i];
-				if (sub.op === Regexp.Op.NO_MATCH) return new Regexp(Regexp.Op.NO_MATCH);
-				if (sub.op === Regexp.Op.EMPTY_MATCH) continue;
-				if (sub.op === Regexp.Op.CONCAT) {
-					for (let j = 0; j < sub.subs.length; j++) newSubs.push(sub.subs[j]);
-					continue;
-				}
-				newSubs.push(sub);
-			}
-			if (newSubs.length === 0) return new Regexp(Regexp.Op.EMPTY_MATCH);
-			if (newSubs.length === 1) return newSubs[0];
-			const nre = new Regexp(Regexp.Op.CONCAT);
-			nre.subs = newSubs;
-			return nre;
-		}
-		static simplify1(op, flags, sub, re) {
-			if (sub.op === Regexp.Op.EMPTY_MATCH) return sub;
-			if (sub.op === Regexp.Op.NO_MATCH) {
-				if (op === Regexp.Op.PLUS) return sub;
-				return new Regexp(Regexp.Op.EMPTY_MATCH);
-			}
-			if (op === sub.op && (flags & RE2Flags.NON_GREEDY) === (sub.flags & RE2Flags.NON_GREEDY)) return sub;
-			if (re !== null && re.op === op && (re.flags & RE2Flags.NON_GREEDY) === (flags & RE2Flags.NON_GREEDY) && sub === re.subs[0]) return re;
-			const nre = new Regexp(op);
-			nre.flags = flags;
-			nre.subs = [sub];
-			return nre;
-		}
-	};
 	// src/CharGroup.js
 	var CharGroup = class {
 		constructor(sign, cls) {
@@ -4618,6 +4287,7 @@
 		static ERR_LARGE = "expression too large";
 		static ERR_INVALID_CAPTURE_IN_LOOKBEHIND = "invalid capture in lookbehind";
 		static MAX_HEIGHT = 1e3;
+		static MAX_GROUP_DEPTH = 250;
 		static MAX_SIZE = 1398101;
 		static MAX_RUNES = 33554432;
 		static ANY_TABLE = new UnicodeRangeTable(new Uint32Array([
@@ -4838,9 +4508,11 @@
 		}
 		static hasCapture(re) {
 			if (re === null) return false;
-			if (re.op === Regexp.Op.CAPTURE) return true;
-			if (re.subs) {
-				for (let sub of re.subs) if (Parser.hasCapture(sub)) return true;
+			const stack = [re];
+			while (stack.length > 0) {
+				const cur = stack.pop();
+				if (cur.op === Regexp.Op.CAPTURE) return true;
+				for (let i = 0; i < cur.subs.length; i++) stack.push(cur.subs[i]);
 			}
 			return false;
 		}
@@ -4857,6 +4529,7 @@
 			this.height = null;
 			this.size = null;
 			this.nlb = 0;
+			this.groupDepth = 0;
 		}
 		newRegexp(op) {
 			let re = this.free;
@@ -4870,8 +4543,12 @@
 			}
 			return re;
 		}
+		forget(re) {
+			if (this.height !== null) this.height.delete(re);
+			if (this.size !== null) this.size.delete(re);
+		}
 		reuse(re) {
-			if (this.height !== null && this.height.has(re)) this.height.delete(re);
+			this.forget(re);
 			if (re.subs !== null && re.subs.length > 0) re.subs[0] = this.free;
 			this.free = re;
 		}
@@ -4880,7 +4557,15 @@
 			this.checkSize(re);
 			this.checkHeight(re);
 		}
+		forgetLimits(re) {
+			this.tracksSize(re);
+			this.tracksHeight();
+			this.forget(re);
+		}
 		checkSize(re) {
+			if (this.tracksSize(re) && this.calcSize(re) > Parser.MAX_SIZE) throw new RE2JSSyntaxException(Parser.ERR_LARGE);
+		}
+		tracksSize(re) {
 			if (this.size === null) {
 				if (this.repeats === 0) this.repeats = 1;
 				if (re.op === Regexp.Op.REPEAT) {
@@ -4890,16 +4575,32 @@
 					if (n > Math.floor(Parser.MAX_SIZE / this.repeats)) this.repeats = Parser.MAX_SIZE;
 					else this.repeats *= n;
 				}
-				if (this.numRegexp < Math.floor(Parser.MAX_SIZE / this.repeats)) return;
+				if (this.numRegexp < Math.floor(Parser.MAX_SIZE / this.repeats)) return false;
 				this.size = /* @__PURE__ */ new Map();
 				for (let reEx of this.stack) this.checkSize(reEx);
 			}
-			if (this.calcSize(re, true) > Parser.MAX_SIZE) throw new RE2JSSyntaxException(Parser.ERR_LARGE);
+			return true;
 		}
-		calcSize(re, force = false) {
-			if (!force && this.size !== null) {
-				if (this.size.has(re)) return this.size.get(re);
+		calcSize(re) {
+			if (this.size === null) this.size = /* @__PURE__ */ new Map();
+			else if (this.size.has(re)) return this.size.get(re);
+			const sizes = this.size;
+			const stack = [re];
+			while (stack.length > 0) {
+				const cur = stack[stack.length - 1];
+				const subs = cur.subs;
+				let pending = false;
+				for (let i = 0; i < subs.length; i++) if (!sizes.has(subs[i])) {
+					stack.push(subs[i]);
+					pending = true;
+				}
+				if (pending) continue;
+				stack.pop();
+				sizes.set(cur, Parser.sizeOf(cur, sizes));
 			}
+			return sizes.get(re);
+		}
+		static sizeOf(re, sizes) {
 			let size = 0;
 			switch (re.op) {
 				case Regexp.Op.LITERAL:
@@ -4907,23 +4608,25 @@
 					break;
 				case Regexp.Op.PLB:
 				case Regexp.Op.NLB:
+					size = 4 + sizes.get(re.subs[0]);
+					break;
 				case Regexp.Op.CAPTURE:
 				case Regexp.Op.STAR:
-					size = 2 + this.calcSize(re.subs[0]);
+					size = 2 + sizes.get(re.subs[0]);
 					break;
 				case Regexp.Op.PLUS:
 				case Regexp.Op.QUEST:
-					size = 1 + this.calcSize(re.subs[0]);
+					size = 1 + sizes.get(re.subs[0]);
 					break;
 				case Regexp.Op.CONCAT:
-					for (let sub of re.subs) size = size + this.calcSize(sub);
+					for (let i = 0; i < re.subs.length; i++) size = size + sizes.get(re.subs[i]);
 					break;
 				case Regexp.Op.ALTERNATE:
-					for (let sub of re.subs) size = size + this.calcSize(sub);
+					for (let i = 0; i < re.subs.length; i++) size = size + sizes.get(re.subs[i]);
 					if (re.subs.length > 1) size = size + re.subs.length - 1;
 					break;
 				case Regexp.Op.REPEAT: {
-					let sub = this.calcSize(re.subs[0]);
+					const sub = sizes.get(re.subs[0]);
 					if (re.max === -1) {
 						if (re.min === 0) size = 2 + sub;
 						else size = 1 + re.min * sub;
@@ -4933,31 +4636,41 @@
 					break;
 				}
 			}
-			size = Math.max(1, size);
-			if (this.size === null) this.size = /* @__PURE__ */ new Map();
-			this.size.set(re, size);
-			return size;
+			return Math.max(1, size);
 		}
 		checkHeight(re) {
-			if (this.numRegexp < Parser.MAX_HEIGHT) return;
+			if (this.tracksHeight() && this.calcHeight(re) > Parser.MAX_HEIGHT) throw new RE2JSSyntaxException(Parser.ERR_NESTING_DEPTH);
+		}
+		tracksHeight() {
+			if (this.numRegexp < Parser.MAX_HEIGHT) return false;
 			if (this.height === null) {
 				this.height = /* @__PURE__ */ new Map();
 				for (let reEx of this.stack) this.checkHeight(reEx);
 			}
-			if (this.calcHeight(re, true) > Parser.MAX_HEIGHT) throw new RE2JSSyntaxException(Parser.ERR_NESTING_DEPTH);
+			return true;
 		}
-		calcHeight(re, force = false) {
-			if (!force && this.height !== null) {
-				if (this.height.has(re)) return this.height.get(re);
-			}
-			let h = 1;
-			for (let sub of re.subs) {
-				const hsub = this.calcHeight(sub);
-				if (h < 1 + hsub) h = 1 + hsub;
-			}
+		calcHeight(re) {
 			if (this.height === null) this.height = /* @__PURE__ */ new Map();
-			this.height.set(re, h);
-			return h;
+			else if (this.height.has(re)) return this.height.get(re);
+			const heights = this.height;
+			const stack = [re];
+			while (stack.length > 0) {
+				const cur = stack[stack.length - 1];
+				const subs = cur.subs;
+				let h = 1;
+				let pending = false;
+				for (let i = 0; i < subs.length; i++) {
+					const hsub = heights.get(subs[i]);
+					if (hsub === void 0) {
+						stack.push(subs[i]);
+						pending = true;
+					} else if (h < 1 + hsub) h = 1 + hsub;
+				}
+				if (pending) continue;
+				stack.pop();
+				heights.set(cur, h);
+			}
+			return heights.get(re);
 		}
 		pop() {
 			return this.stack.pop();
@@ -4970,6 +4683,9 @@
 		}
 		push(re) {
 			this.numRunes += re.runes.length;
+			return this.repush(re);
+		}
+		repush(re) {
 			if (re.op === Regexp.Op.CHAR_CLASS && re.runes.length === 2 && re.runes[0] === re.runes[1]) {
 				if (this.maybeConcat(re.runes[0], this.flags & ~RE2Flags.FOLD_CASE)) return null;
 				re.op = Regexp.Op.LITERAL;
@@ -4993,9 +4709,11 @@
 			if (re1.op !== Regexp.Op.LITERAL || re2.op !== Regexp.Op.LITERAL || (re1.flags & RE2Flags.FOLD_CASE) !== (re2.flags & RE2Flags.FOLD_CASE)) return false;
 			if (!Array.isArray(re2.runes)) re2.runes = Array.from(re2.runes);
 			for (let i = 0; i < re1.runes.length; i++) re2.runes.push(re1.runes[i]);
+			this.forget(re2);
 			if (r >= 0) {
 				re1.runes = [r];
 				re1.flags = flags;
+				this.forget(re1);
 				return true;
 			}
 			this.pop();
@@ -5016,6 +4734,11 @@
 			const re = this.newRegexp(op);
 			re.flags = this.flags;
 			return this.push(re);
+		}
+		leftParen() {
+			if (this.groupDepth >= Parser.MAX_GROUP_DEPTH) throw new RE2JSSyntaxException(Parser.ERR_NESTING_DEPTH);
+			this.groupDepth++;
+			return this.op(Regexp.Op.LEFT_PAREN);
 		}
 		repeat(op, min, max, beforePos, t, lastRepeatPos) {
 			let flags = this.flags;
@@ -5040,27 +4763,36 @@
 			if (op === Regexp.Op.REPEAT && (min >= 2 || max >= 2) && !this.repeatIsValid(re, 1e3)) throw new RE2JSSyntaxException(Parser.ERR_INVALID_REPEAT_SIZE, t.from(beforePos));
 		}
 		repeatIsValid(re, n) {
-			if (re.op === Regexp.Op.REPEAT) {
-				let m = re.max;
-				if (m === 0) return true;
-				if (m < 0) m = re.min;
-				if (m > n) return false;
-				if (m > 0) n = Math.trunc(n / m);
+			const stack = [re];
+			const limits = [n];
+			while (stack.length > 0) {
+				const cur = stack.pop();
+				let limit = limits.pop();
+				if (cur.op === Regexp.Op.REPEAT) {
+					let m = cur.max;
+					if (m === 0) continue;
+					if (m < 0) m = cur.min;
+					if (m > limit) return false;
+					if (m > 0) limit = Math.trunc(limit / m);
+				}
+				for (let i = 0; i < cur.subs.length; i++) {
+					stack.push(cur.subs[i]);
+					limits.push(limit);
+				}
 			}
-			for (let sub of re.subs) if (!this.repeatIsValid(sub, n)) return false;
 			return true;
 		}
 		concat() {
 			this.maybeConcat(-1, 0);
 			const subs = this.popToPseudo();
 			if (subs.length === 0) return this.push(this.newRegexp(Regexp.Op.EMPTY_MATCH));
-			return this.push(this.collapse(subs, Regexp.Op.CONCAT));
+			return this.repush(this.collapse(subs, Regexp.Op.CONCAT));
 		}
 		alternate() {
 			const subs = this.popToPseudo();
 			if (subs.length > 0) this.cleanAlt(subs[subs.length - 1]);
 			if (subs.length === 0) return this.push(this.newRegexp(Regexp.Op.NO_MATCH));
-			return this.push(this.collapse(subs, Regexp.Op.ALTERNATE));
+			return this.repush(this.collapse(subs, Regexp.Op.ALTERNATE));
 		}
 		cleanAlt(re) {
 			if (re.op === Regexp.Op.CHAR_CLASS) {
@@ -5076,140 +4808,207 @@
 		}
 		collapse(subs, op) {
 			if (subs.length === 1) return subs[0];
+			const re = this.hoist(subs, op);
+			if (op === Regexp.Op.ALTERNATE) return this.alternation(re, this.factor(re.subs));
+			return re;
+		}
+		hoist(subs, op) {
+			const sized = op === Regexp.Op.CONCAT && this.size !== null;
+			const leveled = op === Regexp.Op.CONCAT && this.height !== null;
+			let size = 0;
+			let height = 0;
 			let len = 0;
 			for (let sub of subs) len += sub.op === op ? sub.subs.length : 1;
 			let newsubs = new Array(len).fill(null);
 			let i = 0;
 			for (let sub of subs) if (sub.op === op) {
+				if (sub.subs.length > 0) {
+					if (sized) size += this.calcSize(sub);
+					if (leveled) height = Math.max(height, this.calcHeight(sub) - 1);
+				}
 				for (let j = 0; j < sub.subs.length; j++) newsubs[i++] = sub.subs[j];
 				this.reuse(sub);
-			} else newsubs[i++] = sub;
-			let re = this.newRegexp(op);
+			} else {
+				if (sized) size += this.calcSize(sub);
+				if (leveled) height = Math.max(height, this.calcHeight(sub));
+				newsubs[i++] = sub;
+			}
+			const re = this.newRegexp(op);
 			re.subs = newsubs;
-			if (op === Regexp.Op.ALTERNATE) {
-				re.subs = this.factor(re.subs);
-				if (re.subs.length === 1) {
-					const old = re;
-					re = re.subs[0];
-					this.reuse(old);
-				}
+			if (sized) this.size.set(re, Math.max(1, size));
+			if (leveled) this.height.set(re, 1 + height);
+			return re;
+		}
+		alternation(re, subs) {
+			re.subs = subs;
+			if (re.subs.length === 1) {
+				const old = re;
+				re = re.subs[0];
+				this.reuse(old);
 			}
 			return re;
 		}
 		factor(array) {
 			if (array.length < 2) return array;
-			let s = 0;
-			let lensub = array.length;
-			let lenout = 0;
-			let str = null;
-			let strlen = 0;
-			let strflags = 0;
-			let start = 0;
-			for (let i = 0; i <= lensub; i++) {
+			const stack = [];
+			let frame = Parser.factorFrame(array, null);
+			for (;;) {
+				const suffixes = frame.round === 1 ? this.factorRound1(frame) : this.factorRound2(frame);
+				if (suffixes !== null) {
+					stack.push(frame);
+					if (stack.length >= Parser.MAX_HEIGHT) throw new RE2JSSyntaxException(Parser.ERR_NESTING_DEPTH);
+					const alt = this.hoist(suffixes, Regexp.Op.ALTERNATE);
+					frame = Parser.factorFrame(alt.subs, alt);
+					continue;
+				}
+				if (frame.round === 1) {
+					frame.round = 2;
+					frame.lensub = frame.lenout;
+					frame.lenout = 0;
+					frame.start = 0;
+					frame.i = 0;
+					continue;
+				}
+				let lensub = this.factorRound3(frame.array, frame.lenout);
+				lensub = Parser.factorRound4(frame.array, lensub);
+				const out = frame.array.slice(0, lensub);
+				if (stack.length === 0) return out;
+				const suffix = this.alternation(frame.alt, out);
+				frame = stack.pop();
+				const re = this.newRegexp(Regexp.Op.CONCAT);
+				re.subs = [frame.prefix, suffix];
+				frame.prefix = null;
+				frame.array[frame.lenout++] = re;
+			}
+		}
+		static factorFrame(array, alt) {
+			return {
+				array,
+				alt,
+				round: 1,
+				lensub: array.length,
+				lenout: 0,
+				i: 0,
+				start: 0,
+				str: null,
+				strlen: 0,
+				strflags: 0,
+				first: null,
+				prefix: null
+			};
+		}
+		factorRound1(f) {
+			const array = f.array;
+			for (; f.i <= f.lensub; f.i++) {
+				const i = f.i;
 				let istr = null;
 				let istrlen = 0;
 				let iflags = 0;
-				if (i < lensub) {
-					let re = array[s + i];
+				if (i < f.lensub) {
+					let re = array[i];
 					if (re.op === Regexp.Op.CONCAT && re.subs.length > 0) re = re.subs[0];
 					if (re.op === Regexp.Op.LITERAL) {
 						istr = re.runes;
 						istrlen = re.runes.length;
 						iflags = re.flags & RE2Flags.FOLD_CASE;
 					}
-					if (iflags === strflags) {
+					if (iflags === f.strflags) {
 						let same = 0;
-						while (same < strlen && same < istrlen && str[same] === istr[same]) same++;
+						while (same < f.strlen && same < istrlen && f.str[same] === istr[same]) same++;
 						if (same > 0) {
-							strlen = same;
+							f.strlen = same;
 							continue;
 						}
 					}
 				}
-				if (i === start) {} else if (i === start + 1) array[lenout++] = array[s + start];
+				let suffixes = null;
+				if (i === f.start) {} else if (i === f.start + 1) array[f.lenout++] = array[f.start];
 				else {
 					const prefix = this.newRegexp(Regexp.Op.LITERAL);
-					prefix.flags = strflags;
-					prefix.runes = str.slice(0, strlen);
-					for (let j = start; j < i; j++) {
-						array[s + j] = this.removeLeadingString(array[s + j], strlen);
-						this.checkLimits(array[s + j]);
+					prefix.flags = f.strflags;
+					prefix.runes = f.str.slice(0, f.strlen);
+					for (let j = f.start; j < i; j++) {
+						array[j] = this.removeLeadingString(array[j], f.strlen);
+						this.forgetLimits(array[j]);
 					}
-					const suffix = this.collapse(array.slice(s + start, s + i), Regexp.Op.ALTERNATE);
-					const re = this.newRegexp(Regexp.Op.CONCAT);
-					re.subs = [prefix, suffix];
-					array[lenout++] = re;
+					f.prefix = prefix;
+					suffixes = array.slice(f.start, i);
 				}
-				start = i;
-				str = istr;
-				strlen = istrlen;
-				strflags = iflags;
+				f.start = i;
+				f.str = istr;
+				f.strlen = istrlen;
+				f.strflags = iflags;
+				if (suffixes !== null) {
+					f.i++;
+					return suffixes;
+				}
 			}
-			lensub = lenout;
-			s = 0;
-			start = 0;
-			lenout = 0;
-			let first = null;
-			for (let i = 0; i <= lensub; i++) {
+			return null;
+		}
+		factorRound2(f) {
+			const array = f.array;
+			for (; f.i <= f.lensub; f.i++) {
+				const i = f.i;
 				let ifirst = null;
-				if (i < lensub) {
-					ifirst = Parser.leadingRegexp(array[s + i]);
-					if (first !== null && first.equals(ifirst) && (Parser.isCharClass(first) || first.op === Regexp.Op.REPEAT && first.min === first.max && Parser.isCharClass(first.subs[0]))) continue;
+				if (i < f.lensub) {
+					ifirst = Parser.leadingRegexp(array[i]);
+					if (f.first !== null && f.first.equals(ifirst) && (Parser.isCharClass(f.first) || f.first.op === Regexp.Op.REPEAT && f.first.min === f.first.max && Parser.isCharClass(f.first.subs[0]))) continue;
 				}
-				if (i === start) {} else if (i === start + 1) array[lenout++] = array[s + start];
+				let suffixes = null;
+				if (i === f.start) {} else if (i === f.start + 1) array[f.lenout++] = array[f.start];
 				else {
-					const prefix = first;
-					for (let j = start; j < i; j++) {
-						const reuse = j !== start;
-						array[s + j] = this.removeLeadingRegexp(array[s + j], reuse);
-						this.checkLimits(array[s + j]);
+					for (let j = f.start; j < i; j++) {
+						const reuse = j !== f.start;
+						array[j] = this.removeLeadingRegexp(array[j], reuse);
+						this.forgetLimits(array[j]);
 					}
-					const suffix = this.collapse(array.slice(s + start, s + i), Regexp.Op.ALTERNATE);
-					const re = this.newRegexp(Regexp.Op.CONCAT);
-					re.subs = [prefix, suffix];
-					array[lenout++] = re;
+					f.prefix = f.first;
+					suffixes = array.slice(f.start, i);
 				}
-				start = i;
-				first = ifirst;
+				f.start = i;
+				f.first = ifirst;
+				if (suffixes !== null) {
+					f.i++;
+					return suffixes;
+				}
 			}
-			lensub = lenout;
-			s = 0;
-			start = 0;
-			lenout = 0;
+			return null;
+		}
+		factorRound3(array, lensub) {
+			let start = 0;
+			let lenout = 0;
 			for (let i = 0; i <= lensub; i++) {
-				if (i < lensub && Parser.isCharClass(array[s + i])) continue;
-				if (i === start) {} else if (i === start + 1) array[lenout++] = array[s + start];
+				if (i < lensub && Parser.isCharClass(array[i])) continue;
+				if (i === start) {} else if (i === start + 1) array[lenout++] = array[start];
 				else {
 					let max = start;
 					for (let j = start + 1; j < i; j++) {
-						const subMax = array[s + max];
-						const subJ = array[s + j];
+						const subMax = array[max];
+						const subJ = array[j];
 						if (subMax.op < subJ.op || subMax.op === subJ.op && (subMax.runes !== null ? subMax.runes.length : 0) < (subJ.runes !== null ? subJ.runes.length : 0)) max = j;
 					}
-					const tmp = array[s + start];
-					array[s + start] = array[s + max];
-					array[s + max] = tmp;
+					const tmp = array[start];
+					array[start] = array[max];
+					array[max] = tmp;
 					for (let j = start + 1; j < i; j++) {
-						Parser.mergeCharClass(array[s + start], array[s + j]);
-						this.reuse(array[s + j]);
+						Parser.mergeCharClass(array[start], array[j]);
+						this.reuse(array[j]);
 					}
-					this.cleanAlt(array[s + start]);
-					array[lenout++] = array[s + start];
+					this.cleanAlt(array[start]);
+					array[lenout++] = array[start];
 				}
-				if (i < lensub) array[lenout++] = array[s + i];
+				if (i < lensub) array[lenout++] = array[i];
 				start = i + 1;
 			}
-			lensub = lenout;
-			s = 0;
-			start = 0;
-			lenout = 0;
+			return lenout;
+		}
+		static factorRound4(array, lensub) {
+			let lenout = 0;
 			for (let i = 0; i < lensub; ++i) {
-				if (i + 1 < lensub && array[s + i].op === Regexp.Op.EMPTY_MATCH && array[s + i + 1].op === Regexp.Op.EMPTY_MATCH) continue;
-				array[lenout++] = array[s + i];
+				if (i + 1 < lensub && array[i].op === Regexp.Op.EMPTY_MATCH && array[i + 1].op === Regexp.Op.EMPTY_MATCH) continue;
+				array[lenout++] = array[i];
 			}
-			lensub = lenout;
-			s = 0;
-			return array.slice(s, lensub);
+			return lenout;
 		}
 		removeLeadingString(re, n) {
 			if (re.op === Regexp.Op.CONCAT && re.subs.length > 0) {
@@ -5235,7 +5034,9 @@
 				return re;
 			}
 			if (re.op === Regexp.Op.LITERAL) {
-				re.runes = re.runes.slice(n, re.runes.length);
+				if (!(re.runes instanceof Int32Array)) re.runes = new Int32Array(re.runes);
+				re.runes = re.runes.subarray(n);
+				this.forget(re);
 				if (re.runes.length === 0) re.op = Regexp.Op.EMPTY_MATCH;
 			}
 			return re;
@@ -5287,7 +5088,7 @@
 							this.parsePerlFlags(t);
 							break;
 						}
-						this.op(Regexp.Op.LEFT_PAREN).cap = ++this.numCap;
+						this.leftParen().cap = ++this.numCap;
 						t.skip(1);
 						break;
 					case Codepoint.CODES["|"]:
@@ -5426,7 +5227,7 @@
 				t.skipString(name);
 				t.skip(begin + 1);
 				if (!Parser.isValidCaptureName(name)) throw new RE2JSSyntaxException(Parser.ERR_INVALID_NAMED_CAPTURE, s.substring(0, end + 1));
-				const re = this.op(Regexp.Op.LEFT_PAREN);
+				const re = this.leftParen();
 				re.cap = ++this.numCap;
 				if (this.namedGroups[name]) throw new RE2JSSyntaxException(Parser.ERR_DUPLICATE_NAMED_CAPTURE, name);
 				this.namedGroups[name] = this.numCap;
@@ -5468,7 +5269,7 @@
 							if (!sawFlag) break loop;
 							flags = ~flags;
 						}
-						if (c === Codepoint.CODES[":"]) this.op(Regexp.Op.LEFT_PAREN);
+						if (c === Codepoint.CODES[":"]) this.leftParen();
 						this.flags = flags;
 						return;
 					default: break loop;
@@ -5477,16 +5278,14 @@
 			throw new RE2JSSyntaxException(Parser.ERR_INVALID_PERL_OP, t.from(startPos));
 		}
 		parsePosLookBehind() {
-			const re = this.newRegexp(Regexp.Op.LEFT_PAREN);
-			re.flags = this.flags;
+			const re = this.leftParen();
 			re.lb = ++this.nlb;
-			return this.push(re);
+			return re;
 		}
 		parseNegLookBehind() {
-			const re = this.newRegexp(Regexp.Op.LEFT_PAREN);
-			re.flags = this.flags;
+			const re = this.leftParen();
 			re.lb = -++this.nlb;
-			return this.push(re);
+			return re;
 		}
 		parseVerticalBar() {
 			this.concat();
@@ -5528,20 +5327,23 @@
 			const re1 = this.pop();
 			const re2 = this.pop();
 			if (re2.op !== Regexp.Op.LEFT_PAREN) throw new RE2JSSyntaxException(Parser.ERR_UNEXPECTED_PAREN, this.wholeRegexp);
+			this.groupDepth--;
 			this.flags = re2.flags;
 			if (re2.lb !== 0) {
 				if (Parser.hasCapture(re1)) throw new RE2JSSyntaxException(Parser.ERR_INVALID_CAPTURE_IN_LOOKBEHIND, this.wholeRegexp);
 				if (re2.lb > 0) re2.op = Regexp.Op.PLB;
 				else re2.op = Regexp.Op.NLB;
 				re2.subs = [re1];
-				this.push(re2);
+				this.forget(re2);
+				this.repush(re2);
 				return;
 			}
-			if (re2.cap === 0) this.push(re1);
+			if (re2.cap === 0) this.repush(re1);
 			else {
 				re2.op = Regexp.Op.CAPTURE;
 				re2.subs = [re1];
-				this.push(re2);
+				this.forget(re2);
+				this.repush(re2);
 			}
 		}
 		parsePerlClassEscape(t, cc) {
@@ -5654,6 +5456,429 @@
 			if (sign < 0) cc.negateClass();
 			re.runes = cc.toArray();
 			this.push(re);
+		}
+	};
+	// src/Compiler.js
+	const ANY_RUNE_NOT_NL = new Int32Array([
+		0,
+		Codepoint.CODES["\n"] - 1,
+		Codepoint.CODES["\n"] + 1,
+		Unicode.MAX_RUNE
+	]);
+	const ANY_RUNE = new Int32Array([0, Unicode.MAX_RUNE]);
+	/**
+	* A fragment of a compiled regular expression program.
+	*
+	* @see http://swtch.com/~rsc/regexp/regexp1.html
+	* @class
+	*/
+	var Frag = class {
+		constructor(i = 0, out = new PatchList(), nullable = false) {
+			this.i = i;
+			this.out = out;
+			this.nullable = nullable;
+		}
+	};
+	/**
+	* Compiler from {@code Regexp} (RE2 abstract syntax) to {@code RE2} (compiled regular expression).
+	*
+	* The only entry point is {@link #compileRegexp}.
+	*/
+	var Compiler = class Compiler {
+		static FIXED_INSTS = 2;
+		static compileRegexp(re) {
+			const c = new Compiler();
+			const f = c.compile(re);
+			c.prog.patch(f.out, c.newInst(Inst.MATCH).i);
+			c.prog.start = f.i;
+			c.prog.markLookbehindInsts();
+			return c.prog;
+		}
+		static compileSet(regexps) {
+			const c = new Compiler();
+			if (regexps.length === 0) {
+				c.prog.start = c.newInst(Inst.FAIL).i;
+				c.prog.markLookbehindInsts();
+				return c.prog;
+			}
+			let starts = [];
+			for (let i = 0; i < regexps.length; i++) {
+				c.lbOffset = c.prog.numLb;
+				const f = c.compile(regexps[i]);
+				const m = c.newInst(Inst.MATCH);
+				c.prog.getInst(m.i).arg = i;
+				c.prog.patch(f.out, m.i);
+				starts.push(f.i);
+			}
+			let start = starts[0];
+			for (let i = 1; i < starts.length; i++) {
+				const f = c.newInst(Inst.ALT);
+				const inst = c.prog.getInst(f.i);
+				inst.out = start;
+				inst.arg = starts[i];
+				start = f.i;
+			}
+			c.prog.start = start;
+			c.prog.markLookbehindInsts();
+			return c.prog;
+		}
+		constructor() {
+			this.prog = new Prog();
+			this.maxInst = Parser.MAX_SIZE + Compiler.FIXED_INSTS;
+			this.newInst(Inst.FAIL);
+			this.lbOffset = 0;
+			this.runeCache = /* @__PURE__ */ new Map();
+			this.walker = {
+				leaf: (re) => this.leaf(re),
+				enter: (re) => this.enter(re),
+				child: (re, state, result) => this.child(re, state, result),
+				leave: (re, state) => this.leave(re, state)
+			};
+		}
+		newInst(op) {
+			if (this.prog.numInst() >= this.maxInst) throw new RE2JSCompileException(`${Parser.ERR_LARGE}: the program needs more than ${this.maxInst - Compiler.FIXED_INSTS} instructions`);
+			this.prog.addInst(op);
+			return new Frag(this.prog.numInst() - 1, new PatchList(), true);
+		}
+		nop() {
+			const f = this.newInst(Inst.NOP);
+			f.out = new PatchList(f.i << 1, f.i << 1);
+			return f;
+		}
+		fail() {
+			return new Frag();
+		}
+		cap(arg) {
+			const f = this.newInst(Inst.CAPTURE);
+			f.out = new PatchList(f.i << 1, f.i << 1);
+			this.prog.getInst(f.i).arg = arg;
+			if (this.prog.numCap < arg + 1) this.prog.numCap = arg + 1;
+			return f;
+		}
+		cat(f1, f2) {
+			if (f1.i === 0 || f2.i === 0) {
+				this.prog.patch(f1.out, 0);
+				this.prog.patch(f2.out, 0);
+				return this.fail();
+			}
+			this.prog.patch(f1.out, f2.i);
+			return new Frag(f1.i, f2.out, f1.nullable && f2.nullable);
+		}
+		alt(f1, f2) {
+			if (f1.i === 0) return f2;
+			if (f2.i === 0) return f1;
+			const f = this.newInst(Inst.ALT);
+			const i = this.prog.getInst(f.i);
+			i.out = f1.i;
+			i.arg = f2.i;
+			f.out = this.prog.append(f1.out, f2.out);
+			f.nullable = f1.nullable || f2.nullable;
+			return f;
+		}
+		loop(f1, nongreedy) {
+			const f = this.newInst(Inst.ALT);
+			const i = this.prog.getInst(f.i);
+			if (nongreedy) {
+				i.arg = f1.i;
+				f.out = new PatchList(f.i << 1, f.i << 1);
+			} else {
+				i.out = f1.i;
+				f.out = new PatchList(f.i << 1 | 1, f.i << 1 | 1);
+			}
+			this.prog.patch(f1.out, f.i);
+			return f;
+		}
+		quest(f1, nongreedy) {
+			if (f1.i === 0) return this.nop();
+			const f = this.newInst(Inst.ALT);
+			const i = this.prog.getInst(f.i);
+			if (nongreedy) {
+				i.arg = f1.i;
+				f.out = new PatchList(f.i << 1, f.i << 1);
+			} else {
+				i.out = f1.i;
+				f.out = new PatchList(f.i << 1 | 1, f.i << 1 | 1);
+			}
+			f.out = this.prog.append(f.out, f1.out);
+			return f;
+		}
+		star(f1, nongreedy) {
+			if (f1.i === 0) return this.nop();
+			if (f1.nullable) return this.quest(this.plus(f1, nongreedy), nongreedy);
+			return this.loop(f1, nongreedy);
+		}
+		plus(f1, nongreedy) {
+			if (f1.i === 0) return this.fail();
+			return new Frag(f1.i, this.loop(f1, nongreedy).out, f1.nullable);
+		}
+		empty(op) {
+			const f = this.newInst(Inst.EMPTY_WIDTH);
+			this.prog.getInst(f.i).arg = op;
+			f.out = new PatchList(f.i << 1, f.i << 1);
+			return f;
+		}
+		rune(runes, flags) {
+			const f = this.newInst(Inst.RUNE);
+			f.nullable = false;
+			const i = this.prog.getInst(f.i);
+			i.runes = runes;
+			flags &= RE2Flags.FOLD_CASE;
+			if (runes.length !== 1 || Unicode.simpleFold(runes[0]) === runes[0]) flags &= ~RE2Flags.FOLD_CASE;
+			i.arg = flags;
+			f.out = new PatchList(f.i << 1, f.i << 1);
+			if ((flags & RE2Flags.FOLD_CASE) === 0 && runes.length === 1 || runes.length === 2 && runes[0] === runes[1]) i.op = Inst.RUNE1;
+			else if (runes.length === 2 && runes[0] === 0 && runes[1] === Unicode.MAX_RUNE) i.op = Inst.RUNE_ANY;
+			else if (runes.length === 4 && runes[0] === 0 && runes[1] === Codepoint.CODES["\n"] - 1 && runes[2] === Codepoint.CODES["\n"] + 1 && runes[3] === Unicode.MAX_RUNE) i.op = Inst.RUNE_ANY_NOT_NL;
+			return f;
+		}
+		lookBehind(a, parsedLb) {
+			const lb = Math.sign(parsedLb) * (Math.abs(parsedLb) + this.lbOffset);
+			const id = this.newInst(Inst.LB_WRITE);
+			this.prog.getInst(id.i).arg = lb;
+			const any = this.rune(ANY_RUNE, 0);
+			const dotStar = this.star(any, true);
+			const lbAutomaton = this.cat(dotStar, a);
+			this.prog.patch(lbAutomaton.out, id.i);
+			const checkId = this.newInst(Inst.LB_CHECK);
+			this.prog.getInst(checkId.i).arg = lb;
+			this.prog.lbStarts.push(lbAutomaton.i);
+			if (Math.abs(lb) > this.prog.numLb) this.prog.numLb = Math.abs(lb);
+			checkId.out = new PatchList(checkId.i << 1, checkId.i << 1);
+			return checkId;
+		}
+		compile(re) {
+			return RegexpWalker.walk(re, this.walker);
+		}
+		leaf(re) {
+			switch (re.op) {
+				case Regexp.Op.NO_MATCH: return this.fail();
+				case Regexp.Op.EMPTY_MATCH: return this.nop();
+				case Regexp.Op.LITERAL: {
+					if (re.runes.length === 0) return this.nop();
+					let f = null;
+					for (let r of re.runes) {
+						let singleRune = this.runeCache.get(r);
+						if (singleRune === void 0) {
+							singleRune = new Int32Array([r]);
+							this.runeCache.set(r, singleRune);
+						}
+						const f1 = this.rune(singleRune, re.flags);
+						f = f === null ? f1 : this.cat(f, f1);
+					}
+					return f;
+				}
+				case Regexp.Op.CHAR_CLASS: return this.rune(re.runes, re.flags);
+				case Regexp.Op.ANY_CHAR_NOT_NL: return this.rune(ANY_RUNE_NOT_NL, 0);
+				case Regexp.Op.ANY_CHAR: return this.rune(ANY_RUNE, 0);
+				case Regexp.Op.BEGIN_LINE: return this.empty(Utils.EMPTY_BEGIN_LINE);
+				case Regexp.Op.END_LINE: return this.empty(Utils.EMPTY_END_LINE);
+				case Regexp.Op.BEGIN_TEXT: return this.empty(Utils.EMPTY_BEGIN_TEXT);
+				case Regexp.Op.END_TEXT: return this.empty(Utils.EMPTY_END_TEXT);
+				case Regexp.Op.WORD_BOUNDARY: return this.empty(Utils.EMPTY_WORD_BOUNDARY);
+				case Regexp.Op.NO_WORD_BOUNDARY: return this.empty(Utils.EMPTY_NO_WORD_BOUNDARY);
+				case Regexp.Op.CONCAT:
+				case Regexp.Op.ALTERNATE: return this.nop();
+				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
+			}
+		}
+		enter(re) {
+			switch (re.op) {
+				case Regexp.Op.PLB:
+				case Regexp.Op.NLB:
+				case Regexp.Op.STAR:
+				case Regexp.Op.PLUS:
+				case Regexp.Op.QUEST: return { sub: null };
+				case Regexp.Op.CAPTURE: return {
+					bra: this.cap(re.cap << 1),
+					sub: null
+				};
+				case Regexp.Op.CONCAT:
+				case Regexp.Op.ALTERNATE: return { f: null };
+				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
+			}
+		}
+		child(re, state, f1) {
+			if (re.op === Regexp.Op.CONCAT) state.f = state.f === null ? f1 : this.cat(state.f, f1);
+			else if (re.op === Regexp.Op.ALTERNATE) state.f = state.f === null ? f1 : this.alt(state.f, f1);
+			else state.sub = f1;
+		}
+		leave(re, state) {
+			switch (re.op) {
+				case Regexp.Op.PLB:
+				case Regexp.Op.NLB: return this.lookBehind(state.sub, re.lb);
+				case Regexp.Op.CAPTURE: {
+					const ket = this.cap(re.cap << 1 | 1);
+					return this.cat(this.cat(state.bra, state.sub), ket);
+				}
+				case Regexp.Op.STAR: return this.star(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
+				case Regexp.Op.PLUS: return this.plus(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
+				case Regexp.Op.QUEST: return this.quest(state.sub, (re.flags & RE2Flags.NON_GREEDY) !== 0);
+				case Regexp.Op.CONCAT:
+				case Regexp.Op.ALTERNATE: return state.f;
+				default: throw new RE2JSCompileException("regexp: unhandled case in compile");
+			}
+		}
+	};
+	// src/Simplify.js
+	var Simplify = class Simplify {
+		static simplify(re) {
+			if (re === null) return null;
+			return RegexpWalker.walk(re, Simplify.WALKER);
+		}
+		static WALKER = {
+			leaf: (re) => Simplify.leaf(re),
+			enter: (re) => Simplify.enter(re),
+			child: (re, state, result, i) => Simplify.child(re, state, result, i),
+			leave: (re, state) => Simplify.leave(re, state)
+		};
+		static leaf(re) {
+			if (re.op === Regexp.Op.CHAR_CLASS) {
+				if (re.runes === null) return re;
+				if (re.runes.length === 0) return new Regexp(Regexp.Op.NO_MATCH);
+				if (re.runes.length === 2 && re.runes[0] === 0 && re.runes[1] === Unicode.MAX_RUNE) return new Regexp(Regexp.Op.ANY_CHAR);
+				if (re.runes.length === 4 && re.runes[0] === 0 && re.runes[1] === Codepoint.CODES["\n"] - 1 && re.runes[2] === Codepoint.CODES["\n"] + 1 && re.runes[3] === Unicode.MAX_RUNE) return new Regexp(Regexp.Op.ANY_CHAR_NOT_NL);
+			}
+			return re;
+		}
+		static enter(re) {
+			switch (re.op) {
+				case Regexp.Op.PLB:
+				case Regexp.Op.NLB:
+				case Regexp.Op.CAPTURE:
+				case Regexp.Op.STAR:
+				case Regexp.Op.PLUS:
+				case Regexp.Op.QUEST: return { sub: null };
+				case Regexp.Op.CONCAT:
+				case Regexp.Op.ALTERNATE: return {
+					subs: [],
+					changed: false
+				};
+				case Regexp.Op.REPEAT:
+					if (re.min === 0 && re.max === 0) return { result: new Regexp(Regexp.Op.EMPTY_MATCH) };
+					return { sub: null };
+				default: return { result: re };
+			}
+		}
+		static child(re, state, nsub, i) {
+			if (state.subs === void 0) {
+				state.sub = nsub;
+				return;
+			}
+			if (nsub !== re.subs[i]) state.changed = true;
+			if (re.op === Regexp.Op.CONCAT) {
+				if (nsub.op === Regexp.Op.NO_MATCH) {
+					state.result = new Regexp(Regexp.Op.NO_MATCH);
+					return;
+				}
+				if (nsub.op === Regexp.Op.EMPTY_MATCH) {
+					state.changed = true;
+					return;
+				}
+				if (nsub.op === Regexp.Op.CONCAT) {
+					state.changed = true;
+					for (let j = 0; j < nsub.subs.length; j++) state.subs.push(nsub.subs[j]);
+					return;
+				}
+			} else {
+				if (nsub.op === Regexp.Op.NO_MATCH) {
+					state.changed = true;
+					return;
+				}
+				if (nsub.op === Regexp.Op.ALTERNATE) {
+					state.changed = true;
+					for (let j = 0; j < nsub.subs.length; j++) state.subs.push(nsub.subs[j]);
+					return;
+				}
+			}
+			state.subs.push(nsub);
+		}
+		static leave(re, state) {
+			switch (re.op) {
+				case Regexp.Op.PLB:
+				case Regexp.Op.NLB:
+				case Regexp.Op.CAPTURE: {
+					const sub = state.sub;
+					if (sub !== re.subs[0]) {
+						const nre = Regexp.fromRegexp(re);
+						nre.runes = /* @__PURE__ */ new Int32Array(0);
+						nre.subs = [sub];
+						return nre;
+					}
+					return re;
+				}
+				case Regexp.Op.CONCAT:
+				case Regexp.Op.ALTERNATE:
+					if (state.changed) {
+						const newSubs = state.subs;
+						if (newSubs.length === 0) return new Regexp(re.op === Regexp.Op.CONCAT ? Regexp.Op.EMPTY_MATCH : Regexp.Op.NO_MATCH);
+						if (newSubs.length === 1) return newSubs[0];
+						const nre = Regexp.fromRegexp(re);
+						nre.runes = /* @__PURE__ */ new Int32Array(0);
+						nre.subs = newSubs;
+						return nre;
+					}
+					return re;
+				case Regexp.Op.STAR:
+				case Regexp.Op.PLUS:
+				case Regexp.Op.QUEST: return Simplify.simplify1(re.op, re.flags, state.sub, re);
+				case Regexp.Op.REPEAT: return Simplify.simplifyRepeat(re, state.sub);
+				default: return re;
+			}
+		}
+		static simplifyRepeat(re, sub) {
+			if (re.max === -1) {
+				if (re.min === 0) return Simplify.simplify1(Regexp.Op.STAR, re.flags, sub, null);
+				if (re.min === 1) return Simplify.simplify1(Regexp.Op.PLUS, re.flags, sub, null);
+				const subs = [];
+				for (let i = 0; i < re.min - 1; i++) subs.push(sub);
+				subs.push(Simplify.simplify1(Regexp.Op.PLUS, re.flags, sub, null));
+				return Simplify.concat(subs);
+			}
+			if (re.min === 1 && re.max === 1) return sub;
+			let prefixSubs = null;
+			if (re.min > 0) {
+				prefixSubs = [];
+				for (let i = 0; i < re.min; i++) prefixSubs.push(sub);
+			}
+			if (re.max > re.min) {
+				let suffix = Simplify.simplify1(Regexp.Op.QUEST, re.flags, sub, null);
+				for (let i = re.min + 1; i < re.max; i++) suffix = Simplify.simplify1(Regexp.Op.QUEST, re.flags, Simplify.concat([sub, suffix]), null);
+				if (prefixSubs === null) return suffix;
+				prefixSubs.push(suffix);
+			}
+			if (prefixSubs !== null) return Simplify.concat(prefixSubs);
+			return new Regexp(Regexp.Op.NO_MATCH);
+		}
+		static concat(subs) {
+			const newSubs = [];
+			for (let i = 0; i < subs.length; i++) {
+				const sub = subs[i];
+				if (sub.op === Regexp.Op.NO_MATCH) return new Regexp(Regexp.Op.NO_MATCH);
+				if (sub.op === Regexp.Op.EMPTY_MATCH) continue;
+				if (sub.op === Regexp.Op.CONCAT) {
+					for (let j = 0; j < sub.subs.length; j++) newSubs.push(sub.subs[j]);
+					continue;
+				}
+				newSubs.push(sub);
+			}
+			if (newSubs.length === 0) return new Regexp(Regexp.Op.EMPTY_MATCH);
+			if (newSubs.length === 1) return newSubs[0];
+			const nre = new Regexp(Regexp.Op.CONCAT);
+			nre.subs = newSubs;
+			return nre;
+		}
+		static simplify1(op, flags, sub, re) {
+			if (sub.op === Regexp.Op.EMPTY_MATCH) return sub;
+			if (sub.op === Regexp.Op.NO_MATCH) {
+				if (op === Regexp.Op.PLUS) return sub;
+				return new Regexp(Regexp.Op.EMPTY_MATCH);
+			}
+			if (op === sub.op && (flags & RE2Flags.NON_GREEDY) === (sub.flags & RE2Flags.NON_GREEDY)) return sub;
+			if (re !== null && re.op === op && (re.flags & RE2Flags.NON_GREEDY) === (flags & RE2Flags.NON_GREEDY) && sub === re.subs[0]) return re;
+			const nre = new Regexp(op);
+			nre.flags = flags;
+			nre.subs = [sub];
+			return nre;
 		}
 	};
 	// src/RE2.js
@@ -6220,9 +6445,7 @@
 		*/
 		compile() {
 			if (this.prog) return;
-			const prog = Compiler.compileSet(this.regexps);
-			if (prog.numInst() > Parser.MAX_SIZE) throw new RE2JSCompileException(`${Parser.ERR_LARGE}: the set compiles to ${prog.numInst()} instructions, more than ${Parser.MAX_SIZE}`);
-			this.prog = prog;
+			this.prog = Compiler.compileSet(this.regexps);
 			this.dfa = new DFA(this.prog, this.maxMem);
 			this.dummyRe2 = {
 				prog: this.prog,
@@ -6658,6 +6881,9 @@
 		* @param {string} regex
 		* @param {number} [flags=0]
 		* @returns {RE2JS}
+		* @throws {RE2JSSyntaxException} if the regular expression is malformed, nests groups more
+		* than 250 deep, or is too deep or too large by the parser's measure
+		* @throws {RE2JSCompileException} if the compiled program would exceed the instruction budget
 		*/
 		static compile(regex, flags = 0) {
 			Utils.checkPattern(regex);
