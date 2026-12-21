@@ -112,42 +112,26 @@ class Engine : RegexEngine
 
     public override IReadOnlyList<FeatureMatrixVariant> GetFeatureMatrices( )
     {
-        Engine engine_regex = new( ) { Options = new Options { crate = CrateEnum.regex, UseBuilder = true, unicode = true, octal = true } };
-        Engine engine_lite = new( ) { Options = new Options { crate = CrateEnum.regex_lite, UseBuilder = true } };
-        Engine engine_fancy = new( ) { Options = new Options { crate = CrateEnum.fancy_regex, UseBuilder = true, unicode = true, oniguruma_mode = false, optimize = true } };
-        Engine engine_regress_uv = new( ) { Options = new Options { crate = CrateEnum.regress, unicode = true, unicode_sets = true } }; // currently 'ignore_whitespace' not supported
-        Engine engine_resharp = new( ) { Options = new Options { crate = CrateEnum.resharp, implicit_captures = true, UnicodeMode = UnicodeModeEnum.Full } };
-        Engine engine_anre = new( ) { Options = new Options { crate = CrateEnum.anre } };
-        //Engine engine_real = new( ) { Options = new Options { crate = CrateEnum.real_regex, UseRegexBuilder = true, unicode = false } };
-        Engine engine_real_u = new( ) { Options = new Options { crate = CrateEnum.real_regex, UseBuilder = true, unicode = true } };
-        Engine engine_java_regex_uU = new( ) { Options = new Options { crate = CrateEnum.java_regex, unicode = true, unicode_sets = true, d = false, l = false } };
-        Engine engine_regexr = new( ) { Options = new Options { crate = CrateEnum.regexr, UseBuilder = true } };
-        Engine engine_rexile = new( ) { Options = new Options { crate = CrateEnum.rexile } };
-        Engine engine_iregexp_rs = new( ) { Options = new Options { crate = CrateEnum.iregexp_rs, MatchMode = MatchModeEnum.Full } };
-        Engine engine_ferroni = new( ) { Options = new Options { crate = CrateEnum.ferroni, OnigSyntaxType = OnigSyntaxTypeEnum.OnigSyntaxOniguruma, CAPTURE_GROUP = true } };
-        Engine engine_rusty_expressions = new( ) { Options = new Options { crate = CrateEnum.rusty_expressions, OnigSyntaxType = OnigSyntaxTypeEnum.OnigSyntaxOniguruma, CAPTURE_GROUP = true } };
-        Engine engine_derivre = new( ) { Options = new Options { crate = CrateEnum.derivre } };
-        Engine engine_corvus = new( ) { Options = new Options { crate = CrateEnum.corvus_ecma262, has_indices = true, global = true, unicode = false, unicode_sets = true } };
-
         return
-            [
-                new FeatureMatrixVariant("regex (“u”)", engine_regex),
-                new FeatureMatrixVariant("regex-lite", engine_lite),
-                new FeatureMatrixVariant("fancy-regex (“u”)", engine_fancy),
-                new FeatureMatrixVariant("regress (“uv”)", engine_regress_uv),
-                new FeatureMatrixVariant("resharp (“Full”)", engine_resharp),
-                new FeatureMatrixVariant("anre", engine_anre),
-                //new FeatureMatrixVariant("real-regex", engine_real),
-                new FeatureMatrixVariant("real-regex (“u”)", engine_real_u),
-                new FeatureMatrixVariant("java_regex (“uU”)", engine_java_regex_uU),
-                new FeatureMatrixVariant("regexr", engine_regexr),
-                new FeatureMatrixVariant("rexile", engine_rexile),
-                new FeatureMatrixVariant("iregexp-rs", engine_iregexp_rs),
-                new FeatureMatrixVariant("ferroni", engine_ferroni),
-                new FeatureMatrixVariant("rusty_expressions", engine_rusty_expressions),
-                new FeatureMatrixVariant("derivre", engine_derivre),
-                new FeatureMatrixVariant("corvus_ecma262 (“v”)", engine_corvus),
-            ];
+        [
+            new FeatureMatrixVariant("regex (“u”)", new Engine( ) { Options = new Options { crate = CrateEnum.regex, UseBuilder = true, unicode = true, octal = true } }),
+            new FeatureMatrixVariant("regex-lite", new Engine( ) { Options = new Options { crate = CrateEnum.regex_lite, UseBuilder = true } }),
+            //new FeatureMatrixVariant("fancy-regex (onig. “u”)", new Engine( ) { Options = new Options { crate = CrateEnum.fancy_regex, UseBuilder = true, unicode = true, oniguruma_mode = true, optimize = true } }),
+            new FeatureMatrixVariant("fancy-regex (“u”)", new Engine( ) { Options = new Options { crate = CrateEnum.fancy_regex, UseBuilder = true, unicode = true, oniguruma_mode = false, optimize = true } }),
+            new FeatureMatrixVariant("regress (“uv”)", new Engine( ) { Options = new Options { crate = CrateEnum.regress, unicode = true, unicode_sets = true } }), // currently 'ignore_whitespace' not supported
+            new FeatureMatrixVariant("resharp (“Full”)", new Engine( ) { Options = new Options { crate = CrateEnum.resharp, implicit_captures = true, UnicodeMode = UnicodeModeEnum.Full } }),
+            new FeatureMatrixVariant("anre", new Engine( ) { Options = new Options { crate = CrateEnum.anre } }),
+            //new FeatureMatrixVariant("real-regex", new Engine( ) { Options = new Options { crate = CrateEnum.real_regex, UseRegexBuilder = true, unicode = false } }),
+            new FeatureMatrixVariant("real-regex (“u”)", new Engine( ) { Options = new Options { crate = CrateEnum.real_regex, UseBuilder = true, unicode = true } }),
+            new FeatureMatrixVariant("java_regex (“uU”)", new Engine( ) { Options = new Options { crate = CrateEnum.java_regex, unicode = true, unicode_sets = true, d = false, l = false } }),
+            new FeatureMatrixVariant("regexr", new Engine( ) { Options = new Options { crate = CrateEnum.regexr, UseBuilder = true } }),
+            new FeatureMatrixVariant("rexile", new Engine( ) { Options = new Options { crate = CrateEnum.rexile } }),
+            new FeatureMatrixVariant("iregexp-rs", new Engine( ) { Options = new Options { crate = CrateEnum.iregexp_rs, MatchMode = MatchModeEnum.Full } }),
+            new FeatureMatrixVariant("ferroni", new Engine( ) { Options = new Options { crate = CrateEnum.ferroni, OnigSyntaxType = OnigSyntaxTypeEnum.OnigSyntaxOniguruma, CAPTURE_GROUP = true } }),
+            new FeatureMatrixVariant("rusty_expressions", new Engine( ) { Options = new Options { crate = CrateEnum.rusty_expressions, OnigSyntaxType = OnigSyntaxTypeEnum.OnigSyntaxOniguruma, CAPTURE_GROUP = true } }),
+            new FeatureMatrixVariant("derivre", new Engine( ) { Options = new Options { crate = CrateEnum.derivre } }),
+            new FeatureMatrixVariant("corvus_ecma262 (“v”)", new Engine( ) { Options = new Options { crate = CrateEnum.corvus_ecma262, has_indices = true, global = true, unicode = false, unicode_sets = true } }),
+        ];
     }
 
     public override void SetIgnoreCase( bool yes )
