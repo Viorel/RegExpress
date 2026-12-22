@@ -24,7 +24,7 @@ The following engines are included:
   * [_GregsEx_](https://www.nuget.org/packages/GregsEx) 0.7.2,
   * [_Corvus.Regex.Ecma262_](https://www.nuget.org/packages/Corvus.Regex.Ecma262) 1.0.15,
   * [_FuzzyRegex_](https://www.nuget.org/packages/FuzzyRegex) 1.2.0,
-  * [_Regine_](https://www.nuget.org/packages/Regine) 0.1.1.
+  * [_Regine_](https://www.nuget.org/packages/Regine) 0.2.0.
 * [**basic_regex**](https://docs.microsoft.com/en-us/cpp/standard-library/regex) class in C++:
   * MSVC _wregex_, 
   * GCC _wregex_,
