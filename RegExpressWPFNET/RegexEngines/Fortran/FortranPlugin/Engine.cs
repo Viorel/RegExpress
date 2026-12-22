@@ -99,8 +99,8 @@ class Engine : RegexEngine
         return
             [
                 new FeatureMatrixVariant("Forgex", new Engine( ) { Options = new Options { Module = ModuleEnum.Forgex, MatchAll = true } } ),
-                new FeatureMatrixVariant("Regex (Perazz)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexPerazz, MatchAll = true } }),
-                new FeatureMatrixVariant("Regex (Jeyemhex)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexJeyemhex, MatchAll = true } }),
+                //new FeatureMatrixVariant("Regex (Perazz)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexPerazz, MatchAll = true } }),
+                //new FeatureMatrixVariant("Regex (Jeyemhex)", new Engine( ) { Options = new Options { Module = ModuleEnum.RegexJeyemhex, MatchAll = true } }),
                 new FeatureMatrixVariant("Fregex", new Engine( ) { Options = new Options { Module = ModuleEnum.Fregex } }),
                 //new FeatureMatrixVariant("Corvus", new Engine( ) { Options = new Options { Module = ModuleEnum.CorvusEcma262, d=true, MatchAll=true, u=false, v=false } }),
                 //new FeatureMatrixVariant("Corvus (“u”)", new Engine( ) { Options = new Options { Module = ModuleEnum.CorvusEcma262, d=true, MatchAll=true, u=true, v=false} }),

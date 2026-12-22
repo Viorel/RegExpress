@@ -132,9 +132,11 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
                     SimpleMatch match = matches.Last( );
                     int group_index = match.Groups.Count( );
 
-                    string? name = null;
-                    if( names.TryGetValue( group_index, out string? name0 ) ) name = name0;
-                    name ??= group_index.ToString( CultureInfo.InvariantCulture );
+                    // Abandoned, because names do not always correspond to groups
+                    //string? name = null;
+                    //if( names.TryGetValue( group_index, out string? name0 ) ) name = name0;
+                    //name ??= group_index.ToString( CultureInfo.InvariantCulture );
+                    string name = group_index.ToString( CultureInfo.InvariantCulture );
 
                     if( !success )
                     {
