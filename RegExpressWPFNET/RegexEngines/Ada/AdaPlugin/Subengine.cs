@@ -69,6 +69,7 @@ partial class Subengine( Options options ) : RegexSubengine
                 options.FindAll,
             }
         };
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
 
         using ProcessHelper ph = new( GetWorkerExePath( ) );
 
@@ -76,7 +77,7 @@ partial class Subengine( Options options ) : RegexSubengine
 
         ph.StreamWriter = sw =>
         {
-            sw.WriteLine( JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions ) );
+            sw.WriteLine( json );
         };
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;

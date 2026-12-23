@@ -83,9 +83,10 @@ partial class SubengineRegex( Options options ) : RegexSubengine
             timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout )
         };
 
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
         };
 

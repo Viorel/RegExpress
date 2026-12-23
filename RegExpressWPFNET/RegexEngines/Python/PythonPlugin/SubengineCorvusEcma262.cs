@@ -4,6 +4,7 @@ using RegExpressLibrary.Matches.IndexConverters;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -63,13 +64,16 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         if( options.v ) flags += "v";
         if( options.y ) flags += "y";
 
+        object? unicode_version = int.TryParse( options.unicode_version, CultureInfo.InvariantCulture, out int unicode_version_int ) ? unicode_version_int : options.unicode_version;
+        double? timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout );
+
         var obj = new
         {
             pattern = pattern,
             text = text,
             flags = flags,
-            unicode_version = options.unicode_version,
-            timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout )
+            unicode_version = unicode_version,
+            timeout = timeout,
         };
         string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
 

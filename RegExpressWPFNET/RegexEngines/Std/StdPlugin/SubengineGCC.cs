@@ -45,34 +45,30 @@ partial class SubengineGCC( Options options ) : RegexSubengine
 
         ph.AllEncoding = EncodingEnum.UTF8;
 
+        string flags = "";
+        if( options.icase ) flags += "icase ";
+        if( options.nosubs ) flags += "nosubs ";
+        if( options.optimize ) flags += "optimize ";
+        if( options.collate ) flags += "collate ";
+        if( options.multiline ) flags += "multiline ";
+        if( options.polynomial ) flags += "polynomial ";
+
+        if( options.match_not_bol ) flags += "match_not_bol ";
+        if( options.match_not_eol ) flags += "match_not_eol ";
+        if( options.match_not_bow ) flags += "match_not_bow ";
+        if( options.match_not_eow ) flags += "match_not_eow ";
+        if( options.match_any ) flags += "match_any ";
+        if( options.match_not_null ) flags += "match_not_null ";
+        if( options.match_continuous ) flags += "match_continuous ";
+        if( options.match_prev_avail ) flags += "match_prev_avail ";
+
         ph.StreamWriter = sw =>
         {
             sw.WriteLine( "\"m\"" ); // (command)
             sw.WriteLine( JsonSerializer.Serialize( pattern ) );
             sw.WriteLine( JsonSerializer.Serialize( text ) );
-
-            string grammar = Enum.GetName( options.Grammar )!;
-            sw.WriteLine( JsonSerializer.Serialize( grammar ) );
-
+            sw.WriteLine( JsonSerializer.Serialize( Enum.GetName( options.Grammar ) ) );
             sw.WriteLine( JsonSerializer.Serialize( options.Locale ?? "" ) );
-
-            string flags = "";
-            if( options.icase ) flags += "icase ";
-            if( options.nosubs ) flags += "nosubs ";
-            if( options.optimize ) flags += "optimize ";
-            if( options.collate ) flags += "collate ";
-            if( options.multiline ) flags += "multiline ";
-            if( options.polynomial ) flags += "polynomial ";
-
-            if( options.match_not_bol ) flags += "match_not_bol ";
-            if( options.match_not_eol ) flags += "match_not_eol ";
-            if( options.match_not_bow ) flags += "match_not_bow ";
-            if( options.match_not_eow ) flags += "match_not_eow ";
-            if( options.match_any ) flags += "match_any ";
-            if( options.match_not_null ) flags += "match_not_null ";
-            if( options.match_continuous ) flags += "match_continuous ";
-            if( options.match_prev_avail ) flags += "match_prev_avail ";
-
             sw.WriteLine( JsonSerializer.Serialize( flags ) );
         };
 

@@ -136,9 +136,10 @@ sealed partial class SubengineRegulator( Options options ) : RegexSubengine
             }
         };
 
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            var json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
         };
 

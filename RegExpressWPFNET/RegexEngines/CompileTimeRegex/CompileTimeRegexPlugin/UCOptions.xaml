@@ -48,7 +48,7 @@
             <ui:CheckboxWithNote Prop="multiline"/>
             <ui:CheckboxWithNote Prop="singleline"/>
 
-            <Label Content="Compiler options" Style="{StaticResource SectionTitle}"/>
+            <!--<Label Content="Compiler options" Style="{StaticResource SectionTitle}"/>-->
 
             <Grid Style="{StaticResource DetailsTable}">
                 <Grid.ColumnDefinitions>

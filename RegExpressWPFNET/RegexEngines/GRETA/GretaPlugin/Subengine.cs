@@ -42,30 +42,30 @@ partial class Subengine( Options options ) : RegexSubengine
 
         ph.AllEncoding = EncodingEnum.UTF8;
 
+
+        string flags = "";
+
+        if( options.NOCASE ) flags += "i";
+        if( options.GLOBAL ) flags += "g";
+        if( options.MULTILINE ) flags += "m";
+        if( options.SINGLELINE ) flags += "s";
+        if( options.EXTENDED ) flags += "x";
+        if( options.RIGHTMOST ) flags += "R";
+        if( options.ALLBACKREFS ) flags += "A";
+        if( options.FIRSTBACKREFS ) flags += "1";
+        if( options.NORMALIZE ) flags += "N";
+
+        switch( options.Mode )
+        {
+        case ModeEnum.MODE_FAST: flags += "F"; break;
+        case ModeEnum.MODE_SAFE: flags += "S"; break;
+        case ModeEnum.MODE_MIXED: flags += "M"; break;
+        }
+
         ph.StreamWriter = sw =>
         {
             sw.WriteLine( JsonSerializer.Serialize( pattern ) );
             sw.WriteLine( JsonSerializer.Serialize( text ) );
-
-            string flags = "";
-
-            if( options.NOCASE ) flags += "i";
-            if( options.GLOBAL ) flags += "g";
-            if( options.MULTILINE ) flags += "m";
-            if( options.SINGLELINE ) flags += "s";
-            if( options.EXTENDED ) flags += "x";
-            if( options.RIGHTMOST ) flags += "R";
-            if( options.ALLBACKREFS ) flags += "A";
-            if( options.FIRSTBACKREFS ) flags += "1";
-            if( options.NORMALIZE ) flags += "N";
-
-            switch( options.Mode )
-            {
-            case ModeEnum.MODE_FAST: flags += "F"; break;
-            case ModeEnum.MODE_SAFE: flags += "S"; break;
-            case ModeEnum.MODE_MIXED: flags += "M"; break;
-            }
-
             sw.WriteLine( JsonSerializer.Serialize( flags ) );
         };
 

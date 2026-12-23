@@ -41,8 +41,8 @@
 
         <ui:CheckboxWithNote Prop="IgnoreCase" Note="case-insensitive search"/>
         <ui:CheckboxWithNote Prop="Multiline" Note="let “^” and “$” to match the beginning and end of lines"/>
-        <ui:CheckboxWithNote x:Name="cbxDotAll" Prop="DotAll" Note="let . match newlines" Visibility="Collapsed"/>
-        <ui:CheckboxWithNote x:Name="cbxDotAllDISABLED" Text="DotAll" Note="let . match newlines" IsEnabled="False" Visibility="Collapsed"/>
+        <ui:CheckboxWithNote x:Name="cbxDotAll" Prop="DotAll" Note="let “.” match newlines" Visibility="Collapsed"/>
+        <ui:CheckboxWithNote x:Name="cbxDotAllDISABLED" Text="DotAll" Note="let “.” match newlines" IsEnabled="False" Visibility="Collapsed"/>
         <ui:CheckboxWithNote Prop="Global" Note="match all occurrences"/>
 
     </StackPanel>

@@ -42,25 +42,27 @@ partial class Subengine( Options options ) : RegexSubengine
 
         ph.AllEncoding = EncodingEnum.ASCII;
 
+        var obj = new
+        {
+            pattern = pattern,
+            text = text,
+            options = new
+            {
+                options.CaseInsensitiveOption,
+                options.DotMatchesEverythingOption,
+                options.MultilineOption,
+                options.ExtendedPatternSyntaxOption,
+                options.InvertedGreedinessOption,
+                options.DontCaptureOption,
+                options.UseUnicodePropertiesOption,
+            }
+        };
+
+        string json = JsonSerializer.Serialize( obj );
+
         ph.StreamWriter = sw =>
         {
-            var obj = new
-            {
-                pattern = pattern,
-                text = text,
-                options = new
-                {
-                    options.CaseInsensitiveOption,
-                    options.DotMatchesEverythingOption,
-                    options.MultilineOption,
-                    options.ExtendedPatternSyntaxOption,
-                    options.InvertedGreedinessOption,
-                    options.DontCaptureOption,
-                    options.UseUnicodePropertiesOption,
-                }
-            };
-
-            sw.WriteLine( JsonSerializer.Serialize( obj ) );
+            sw.WriteLine( json );
         };
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;

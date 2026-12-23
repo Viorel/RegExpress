@@ -58,11 +58,11 @@ partial class Subengine( Options options ) : RegexSubengine
         ph.AllEncoding = EncodingEnum.UTF8;
         ph.Arguments = new[] { "-CS", GetWorkerPath( ) };
 
+        var json_obj = new { p = pattern, t = text, m = modifiers };
+        string json = JsonSerializer.Serialize( json_obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            var json_obj = new { p = pattern, t = text, m = modifiers };
-            string json = JsonSerializer.Serialize( json_obj, JsonUtilities.JsonOptions );
-
             sw.Write( json );
         };
 
