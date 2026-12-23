@@ -11,4 +11,5 @@ static class Versions
     public static string Tre { get; } = "0.1.3";
     public static string GoEcmaRegexp { get; } = "2.0.2";
     public static string Re7 { get; } = "0.0.9";
+    public static string CorvusEcma262 { get; } = "0.1.6";
 }

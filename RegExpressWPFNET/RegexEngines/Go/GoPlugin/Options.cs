@@ -11,6 +11,7 @@ enum PackageEnum
     tre,
     goEcmaRegexp,
     re7,
+    corvus_ecma262,
 }
 
 enum SyntaxEnum
@@ -18,6 +19,16 @@ enum SyntaxEnum
     None,
     regexp,
     ecma,
+}
+
+enum UnicodeVersionEnum
+{
+    None,
+    UnicodeDefault,
+    Unicode13,
+    Unicode17,
+    Unicode18,
+    UnicodeLatest,
 }
 
 class Options
@@ -72,6 +83,8 @@ class Options
     public bool y { get; set; }
 
     public SyntaxEnum Syntax { get; set; } = SyntaxEnum.regexp;
+
+    public UnicodeVersionEnum UnicodeVersion { get; set; } = UnicodeVersionEnum.UnicodeDefault;
 
     public bool FindAll { get; set; } = true;
 

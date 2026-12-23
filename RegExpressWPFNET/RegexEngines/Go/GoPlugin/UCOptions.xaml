@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:GoPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="1107.5" d:DesignWidth="705.436" 
+             d:DesignHeight="1273.057" d:DesignWidth="705.436" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -35,14 +35,15 @@
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}"/>
             <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="cbx_SelectionChanged">
-                <ui:ComboBoxItemWithVersion Tag ="regexp"       Text="regexp"           Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
-                <ui:ComboBoxItemWithVersion Tag ="regexp2"      Text="regexp2"          Version="{x:Static local:Versions.Regexp2}"/>
-                <ui:ComboBoxItemWithVersion Tag ="rexa"         Text="rexa"             Version="{x:Static local:Versions.Rexa}"/>
-                <ui:ComboBoxItemWithVersion Tag ="coregex"      Text="coregex"          Version="{x:Static local:Versions.Coregex}"/>
-                <ui:ComboBoxItemWithVersion Tag ="onigmo"       Text="onigmo"           Version="{x:Static local:Versions.OnigmoGoRegexp}"/>
-                <ui:ComboBoxItemWithVersion Tag ="tre"          Text="tre"              Version="{x:Static local:Versions.Tre}"/>
-                <ui:ComboBoxItemWithVersion Tag ="goEcmaRegexp" Text="go-ecma-regexp"   Version="{x:Static local:Versions.GoEcmaRegexp}"/>
-                <ui:ComboBoxItemWithVersion Tag ="re7"          Text="re7"              Version="{x:Static local:Versions.Re7}"/>
+                <ui:ComboBoxItemWithVersion Tag ="regexp"           Text="regexp"               Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
+                <ui:ComboBoxItemWithVersion Tag ="regexp2"          Text="regexp2"              Version="{x:Static local:Versions.Regexp2}"/>
+                <ui:ComboBoxItemWithVersion Tag ="rexa"             Text="rexa"                 Version="{x:Static local:Versions.Rexa}"/>
+                <ui:ComboBoxItemWithVersion Tag ="coregex"          Text="coregex"              Version="{x:Static local:Versions.Coregex}"/>
+                <ui:ComboBoxItemWithVersion Tag ="onigmo"           Text="onigmo"               Version="{x:Static local:Versions.OnigmoGoRegexp}"/>
+                <ui:ComboBoxItemWithVersion Tag ="tre"              Text="tre"                  Version="{x:Static local:Versions.Tre}"/>
+                <ui:ComboBoxItemWithVersion Tag ="goEcmaRegexp"     Text="go-ecma-regexp"       Version="{x:Static local:Versions.GoEcmaRegexp}"/>
+                <ui:ComboBoxItemWithVersion Tag ="re7"              Text="re7"                  Version="{x:Static local:Versions.Re7}"/>
+                <ui:ComboBoxItemWithVersion Tag ="corvus_ecma262"   Text="corvus-regex-ecma262" Version="{x:Static local:Versions.CorvusEcma262}"/>
             </ComboBox>
 
             <Label Grid.Column="0" Grid.Row="1" Content="Syntax:" Target="{Binding ElementName=cbxSyntax}" Visibility="{Binding Visibility, ElementName=cbxSyntax}" />
@@ -215,6 +216,44 @@
             <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The v flag, which reads a class as a set that has operations and strings"/>
             <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The y flag"/>
             <ui:CheckboxWithNote Prop="literal" Text="Literal" Note="interpret pattern as literal, not regexp"/>
+        </StackPanel>
+        
+        <!-- corvus ecma -->
+        <StackPanel x:Name="pnlCorvusEcma" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="d" Text="HasIndices" Note="The “d” flag. Generate indices for matches; (not required)"/>
+            <ui:CheckboxWithNote Prop="g" Text="Global" Note="The “g” flag. Global search; (not required)"/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="The “i” flag. Ignore case; case folding with u or v"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="The “m” flag. ^ and $ at line terminators"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="The “s” flag. The dot matches line terminators"/>
+            <ui:CheckboxWithNote Prop="Unicode" Text="Unicode" Note="The “u” flag. Matched by code point"/>
+            <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The “v” flag. Set notation and properties of strings"/>
+            <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The “y” flag. Match only at the start position"/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition MinWidth="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=unicode_version}">Unicode:</Label>
+                <ComboBox x:Name="unicode_version" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding UnicodeVersion, FallbackValue='UnicodeDefault'}" SelectionChanged="cbx_SelectionChanged" >
+                    <ComboBoxItem Tag="UnicodeDefault" Content="UnicodeDefault" IsSelected="True"/>
+                    <ComboBoxItem Tag="Unicode13" Content="Unicode13"/>
+                    <ComboBoxItem Tag="Unicode17" Content="Unicode17"/>
+                    <ComboBoxItem Tag="Unicode18" Content="Unicode18"/>
+                    <ComboBoxItem Tag="UnicodeLatest" Content="UnicodeLatest"/>
+                </ComboBox>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– the version of Unicode whose tables the pattern is read with" />
+
+                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=corvus_timeout}">Timeout:</Label>
+                <TextBox x:Name="corvus_timeout" Grid.Column="1" Grid.Row="1" Text="{Binding TimeoutNs, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="1" Text="– the time each match may take before it is abandoned (in nanoseconds)" />
+            </Grid>
         </StackPanel>
 
         <ui:CheckboxWithNote x:Name="cbxPosix" Prop="posix" Text="posix" Note="restrict pattern to POSIX egrep syntax"/>

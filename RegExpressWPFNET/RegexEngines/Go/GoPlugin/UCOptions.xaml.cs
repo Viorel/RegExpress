@@ -73,6 +73,11 @@ namespace GoPlugin
                 bool is_tre = Options.Package == PackageEnum.tre;
                 bool is_goEcmaRegexp = Options.Package == PackageEnum.goEcmaRegexp;
                 bool is_re7 = Options.Package == PackageEnum.re7;
+                bool is_corvus_ecma = Options.Package == PackageEnum.corvus_ecma262;
+
+                cbxPosix.Display( is_regexp );
+                cbxLongest.Display( is_regexp || is_rexa || is_coregex );
+                cbxLiteral.Display( is_regexp || is_rexa || is_coregex );
 
                 pnlRegexp2Flags.Display( is_regexp2 );
                 pnlRexaFlags.Display( is_rexa );
@@ -85,9 +90,7 @@ namespace GoPlugin
                 pnlRe7_Regexp.Display( is_re7 && Options.Syntax == SyntaxEnum.regexp );
                 pnlRe7_Ecma.Display( is_re7 && Options.Syntax == SyntaxEnum.ecma );
 
-                cbxPosix.Display( is_regexp );
-                cbxLongest.Display( is_regexp || is_rexa || is_coregex );
-                cbxLiteral.Display( is_regexp || is_rexa || is_coregex );
+                pnlCorvusEcma.Display( is_corvus_ecma );
             }
             finally
             {

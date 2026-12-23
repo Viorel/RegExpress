@@ -89,28 +89,32 @@ class Engine : RegexEngine
     public override IReadOnlyList<FeatureMatrixVariant> GetFeatureMatrices( )
     {
         return
-            [
-                new FeatureMatrixVariant( "regexp", new Engine { Options = new Options { Package = PackageEnum.regexp, posix = false }} ),
-                new FeatureMatrixVariant( "regexp (posix)", new Engine { Options = new Options { Package = PackageEnum.regexp, posix = true}} ),
-                new FeatureMatrixVariant( "regexp2", new Engine { Options = new Options { Package = PackageEnum.regexp2, ECMAScript= false, RE2 = false }} ),
-                new FeatureMatrixVariant( "rexa", new Engine { Options = new Options { Package = PackageEnum.rexa }} ),
-                new FeatureMatrixVariant( "coregex", new Engine { Options = new Options { Package = PackageEnum.coregex, posix = false }} ),
-                //new FeatureMatrixVariant( "coregex (posix)", new Engine { Options = new Options { Package = PackageEnum.coregex, posix = true }} ),
-                new FeatureMatrixVariant( "onigmo", new Engine { Options = new Options { Package = PackageEnum.onigmo }} ),
+        [
+            new FeatureMatrixVariant( "regexp", new Engine { Options = new Options { Package = PackageEnum.regexp, posix = false }} ),
+            new FeatureMatrixVariant( "regexp (posix)", new Engine { Options = new Options { Package = PackageEnum.regexp, posix = true}} ),
+            new FeatureMatrixVariant( "regexp2", new Engine { Options = new Options { Package = PackageEnum.regexp2, ECMAScript= false, RE2 = false }} ),
+            new FeatureMatrixVariant( "rexa", new Engine { Options = new Options { Package = PackageEnum.rexa }} ),
+            new FeatureMatrixVariant( "coregex", new Engine { Options = new Options { Package = PackageEnum.coregex, posix = false }} ),
+            //new FeatureMatrixVariant( "coregex (posix)", new Engine { Options = new Options { Package = PackageEnum.coregex, posix = true }} ),
+            new FeatureMatrixVariant( "onigmo", new Engine { Options = new Options { Package = PackageEnum.onigmo }} ),
 
-                //new FeatureMatrixVariant( "tre", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = false, Ungreedy = false }} ),
-                //new FeatureMatrixVariant( "tre u", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = false, Ungreedy = true }} ),
-                new FeatureMatrixVariant( "tre (extended)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = false }} ),
-                //new FeatureMatrixVariant( "tre (extended u)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = true }} ),
+            //new FeatureMatrixVariant( "tre", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = false, Ungreedy = false }} ),
+            //new FeatureMatrixVariant( "tre u", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = false, Ungreedy = true }} ),
+            new FeatureMatrixVariant( "tre (extended)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = false }} ),
+            //new FeatureMatrixVariant( "tre (extended u)", new Engine { Options = new Options { Package = PackageEnum.tre, TreExtended = true, Ungreedy = true }} ),
 
-                //new FeatureMatrixVariant( "go-ecma-regexp", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = false  }} ),
-                //new FeatureMatrixVariant( "go-ecma-regexp (“u”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = true, v = false  }} ),
-                new FeatureMatrixVariant( "go-ecma-regexp (“v”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = true  }} ),
+            //new FeatureMatrixVariant( "go-ecma-regexp", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = false  }} ),
+            //new FeatureMatrixVariant( "go-ecma-regexp (“u”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = true, v = false  }} ),
+            new FeatureMatrixVariant( "go-ecma-regexp (“v”)", new Engine { Options = new Options { Package = PackageEnum.goEcmaRegexp, d = true, g = true, Unicode = false, v = true  }} ),
 
-                new FeatureMatrixVariant( "re7 (RegExp)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.regexp, } } ),
-                //new FeatureMatrixVariant( "re7 (ECMA “u”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = true, v = false } } ),
-                new FeatureMatrixVariant( "re7 (ECMA “v”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = false, v = true } } ),
-            ];
+            new FeatureMatrixVariant( "re7 (RegExp)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.regexp, } } ),
+            //new FeatureMatrixVariant( "re7 (ECMA “u”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = true, v = false } } ),
+            new FeatureMatrixVariant( "re7 (ECMA “v”)", new Engine { Options = new Options { Package = PackageEnum.re7, Syntax = SyntaxEnum.ecma, Unicode = false, v = true } } ),
+
+            //new FeatureMatrixVariant( "corvus-ecma", new Engine { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, Unicode = false, v = false }} ),
+            //new FeatureMatrixVariant( "corvus-ecma (“u”)", new Engine { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, Unicode = true, v = false }} ),
+            new FeatureMatrixVariant( "corvus-ecma (“v”)", new Engine { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, Unicode = false, v = true  }} ),
+        ];
     }
 
     public override void SetIgnoreCase( bool yes )
@@ -149,6 +153,7 @@ class Engine : RegexEngine
             PackageEnum.tre => new SubengineTre( Options ),
             PackageEnum.goEcmaRegexp => new SubengineGoEcmaRegexp( Options ),
             PackageEnum.re7 => new SubengineRe7( Options ),
+            PackageEnum.corvus_ecma262 => new SubengineCorvusEcmaRegexp( Options ),
             _ => throw new NotImplementedException( )
         };
     }

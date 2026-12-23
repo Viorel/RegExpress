@@ -53,7 +53,7 @@ class Engine : RegexEngine
         ModuleEnum.re => "re",
         ModuleEnum.regex => "regex",
         ModuleEnum.real_regex => "real",
-        ModuleEnum.corvus_ecma262 => "corvus",
+        ModuleEnum.corvus_ecma262 => "corvus_ecma262",
         _ => "unknown"
     }})";
 

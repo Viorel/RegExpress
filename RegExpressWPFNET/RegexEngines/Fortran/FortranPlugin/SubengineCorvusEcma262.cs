@@ -167,7 +167,6 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         return new RegexMatches( matches.Count, matches );
     }
 
-
     private static string? AdjustErrorMessage( string error, string pattern, bool isUorV )
     {
         // try to show character offset based on offset, which appears in error message
