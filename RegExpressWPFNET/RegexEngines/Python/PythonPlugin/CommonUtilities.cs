@@ -15,7 +15,7 @@ namespace PythonPlugin;
 
 static partial class CommonUtilities
 {
-    public static RegexMatches ProcessResponse( ICancellable cnc, string text, StreamReader streamReader, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind )
+    public static RegexMatches ProcessResponse( ICancellable cnc, string text, StreamReader streamReader, IndexConverter.IndexKindEnum indexKind, IndexConverter.RangeKindEnum rangeKind, bool separateNamedGroups )
     {
         List<IMatch> matches = [];
         SimpleTextGetter stg = new( text );
@@ -58,6 +58,7 @@ static partial class CommonUtilities
                     int native1 = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
 
                     match = SimpleMatch.Create( index_converter.Convert( native0, native1, rangeKind ), stg );
+                    match.AddDefaultGroup( );
                     matches.Add( match );
                 }
                 break;
@@ -73,7 +74,32 @@ static partial class CommonUtilities
                     int group_index = match.Groups.Count( );
 
                     string? name;
-                    if( !names.TryGetValue( group_index, out name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
+                    if( separateNamedGroups || !names.TryGetValue( group_index, out name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
+
+                    if( !success )
+                    {
+                        match.AddFailedGroup( name );
+                    }
+                    else
+                    {
+                        match.AddSucceededGroup( index_converter.Convert( native0, native1, rangeKind ), name );
+                    }
+                }
+                break;
+                case "n":
+                {
+                    int i = int.Parse( m.Groups["i"].Value, CultureInfo.InvariantCulture );
+                    int native0 = int.Parse( m.Groups["s"].Value, CultureInfo.InvariantCulture );
+                    int native1 = int.Parse( m.Groups["e"].Value, CultureInfo.InvariantCulture );
+
+                    bool success = native0 >= 0 || native1 >= 0;
+
+                    Debug.Assert( match != null );
+
+                    int group_index = match.Groups.Count( );
+
+                    string? name;
+                    if( !names.TryGetValue( i, out name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
 
                     if( !success )
                     {
@@ -108,6 +134,6 @@ static partial class CommonUtilities
         return new RegexMatches( matches.Count, matches );
     }
 
-    [GeneratedRegex( @"^(?'t'[Mgc]) (?'s'-?\d+), (?'e'-?\d+)|(?'t'N) (?'i'\d+) <(?'n'.*)>$", RegexOptions.ExplicitCapture )]
+    [GeneratedRegex( @"^( (?<t>[Mgc]) \s (?<s>-?\d+) \s (?<e>-?\d+) | (?<t>N) \s (?<i>\d+) \s <(?<n>.*)> | (?<t>n) \s (?<i>\d+) \s (?<s>-?\d+) \s (?<e>-?\d+) )$", RegexOptions.ExplicitCapture | RegexOptions.IgnorePatternWhitespace )]
     private static partial Regex NMgcRegex( );
 }

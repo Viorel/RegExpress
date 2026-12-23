@@ -1,0 +1,6 @@
+{
+  "NOTE": "(should not have BOM)",
+  "pattern": "(.)(?<a>.)(.)(?<b>.)",
+  "text": "abcd",
+  "flags": "gd"
+}

@@ -78,7 +78,7 @@ partial class SubengineRe( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
-        return CommonUtilities.ProcessResponse( cnc, text, ph.StreamReader, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd );
+        return CommonUtilities.ProcessResponse( cnc, text, ph.StreamReader, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd, separateNamedGroups: false );
     }
 
     private static string? AdjustErrorMessage( string error, string text )

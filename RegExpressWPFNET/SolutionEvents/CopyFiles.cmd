@@ -205,9 +205,7 @@ rem -- Python --
 set BasePath=%SolutionDir%\RegexEngines\Python
 call :cpy "%BasePath%\PythonPlugin\bin\%Configuration%\%TargetDir%\PythonPlugin.dll" "%EnginesTargetPath%\Python\*"
 call :cpy /E "%BasePath%\PythonWorker\python-embed-amd64\*" "%EnginesTargetPath%\Python\python-embed-amd64\*"
-call :cpy "%BasePath%\PythonWorker\PythonWorkerRe.py" "%EnginesTargetPath%\Python\*"
-call :cpy "%BasePath%\PythonWorker\PythonWorkerRegex.py" "%EnginesTargetPath%\Python\*"
-call :cpy "%BasePath%\PythonWorker\PythonWorkerRealRegex.py" "%EnginesTargetPath%\Python\*"
+call :cpy "%BasePath%\PythonWorker\*.py" "%EnginesTargetPath%\Python\*"
 
 
 rem -- D --

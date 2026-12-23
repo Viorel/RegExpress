@@ -48,7 +48,14 @@ class Engine : RegexEngine
 
     public override string Name => "Python";
 
-    public override string Subtitle => $"{Name} ({mOptionsControl.Value.GetSelectedModuleTitle( )})";
+    public override string Subtitle => $"{Name} ({Options.Module switch
+    {
+        ModuleEnum.re => "re",
+        ModuleEnum.regex => "regex",
+        ModuleEnum.real_regex => "real",
+        ModuleEnum.corvus_ecma262 => "corvus",
+        _ => "unknown"
+    }})";
 
     public override string? NoteForCaptures => null;
 
@@ -88,22 +95,21 @@ class Engine : RegexEngine
 
     public override IReadOnlyList<FeatureMatrixVariant> GetFeatureMatrices( )
     {
-        Engine engine_re = new( ) { Options = new Options { Module = ModuleEnum.re, VERSION0 = false, VERSION1 = false } };
-        //Engine engine_regex_v0 = new( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = false, VERSION0 = true, VERSION1 = false } };
-        Engine engine_regex_v1 = new( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = false, VERSION0 = false, VERSION1 = true } };
-        Engine engine_regex_v1_posix = new( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = true, VERSION0 = false, VERSION1 = true } };
-        //Engine engine_real_regex_ascii = new( ) { Options = new Options { Module = ModuleEnum.real_regex, VERSION0 = false, VERSION1 = false, ASCII = true } };
-        Engine engine_real_regex = new( ) { Options = new Options { Module = ModuleEnum.real_regex, VERSION0 = false, VERSION1 = false, ASCII = false } };
-
         return
-            [
-                new FeatureMatrixVariant("re", engine_re),
-                //new FeatureMatrixVariant("regex V0", engine_regex_v0),
-                new FeatureMatrixVariant("regex V1", engine_regex_v1),
-                new FeatureMatrixVariant("regex V1 (posix)", engine_regex_v1_posix),
-                //new FeatureMatrixVariant("real-regex (ASCII)", engine_real_regex_ascii),
-                new FeatureMatrixVariant("real-regex", engine_real_regex),
-            ];
+        [
+            new FeatureMatrixVariant("re", new Engine( ) { Options = new Options { Module = ModuleEnum.re, VERSION0 = false, VERSION1 = false } }),
+
+            //new FeatureMatrixVariant("regex V0", new Engine( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = false, VERSION0 = true, VERSION1 = false } }),
+            new FeatureMatrixVariant("regex V1", new Engine( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = false, VERSION0 = false, VERSION1 = true } }),
+            new FeatureMatrixVariant("regex V1 (posix)", new Engine( ) { Options = new Options { Module = ModuleEnum.regex, POSIX = true, VERSION0 = false, VERSION1 = true } }),
+
+            //new FeatureMatrixVariant("real-regex (ASCII)", new Engine( ) { Options = new Options { Module = ModuleEnum.real_regex, VERSION0 = false, VERSION1 = false, ASCII = true } }),
+            new FeatureMatrixVariant("real-regex", new Engine( ) { Options = new Options { Module = ModuleEnum.real_regex, VERSION0 = false, VERSION1 = false, ASCII = false } }),
+
+            //new FeatureMatrixVariant("corvus", new Engine( ) { Options = new Options { Module = ModuleEnum.corvus_ecma262, d = true, g = true, UNICODE = false, v = false } }),
+            //new FeatureMatrixVariant("corvus (“u”)", new Engine( ) { Options = new Options { Module = ModuleEnum.corvus_ecma262, d = true, g = true, UNICODE = true, v = false } }),
+            new FeatureMatrixVariant("corvus (“v”)", new Engine( ) { Options = new Options { Module = ModuleEnum.corvus_ecma262, d = true, g = true, UNICODE = false, v = true } }),
+        ];
     }
 
     public override void SetIgnoreCase( bool yes )
@@ -124,6 +130,8 @@ class Engine : RegexEngine
 
     public override void SetStickyMode( bool yes )
     {
+        Options.y = yes;
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
     }
 
     public override RegexSubengine GetSubengine( )
@@ -133,6 +141,7 @@ class Engine : RegexEngine
             ModuleEnum.re => new SubengineRe( Options ),
             ModuleEnum.regex => new SubengineRegex( Options ),
             ModuleEnum.real_regex => new SubengineRealRegex( Options ),
+            ModuleEnum.corvus_ecma262 => new SubengineCorvusEcma262( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

@@ -40,8 +40,6 @@ partial class SubengineRegex( Options options ) : RegexSubengine
 
         string script = LazyPythonWorker.Value;
 
-        double? timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout );
-
         using ProcessHelper ph = new( GetPythonExePath( ) );
 
         ph.AllEncoding = EncodingEnum.UTF8;
@@ -84,7 +82,7 @@ partial class SubengineRegex( Options options ) : RegexSubengine
                     options.partial,
                     options.fullmatch,
                 },
-                timeout = timeout
+                timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout )
             };
             var json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
@@ -94,7 +92,7 @@ partial class SubengineRegex( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
-        return CommonUtilities.ProcessResponse(cnc, text, ph.StreamReader, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd );
+        return CommonUtilities.ProcessResponse(cnc, text, ph.StreamReader, IndexConverter.IndexKindEnum.Codepoint, IndexConverter.RangeKindEnum.StartEnd, separateNamedGroups: false );
     }
 
     private static string? AdjustErrorMessage( string error, string text )

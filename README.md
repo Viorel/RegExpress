@@ -73,10 +73,11 @@ The following engines are included:
   * [_Reggie_](https://github.com/DataDog/java-reggie) 0.5.0,
   * [_Joni_](https://github.com/jruby/joni) 2.2.12,
   * [_regulator_](https://github.com/airlift/regulator) 2.4.
-* [**Python**](https://www.python.org/) 3.14.6:
+* [**Python**](https://www.python.org/) 3.15.3:
   * _re_,
-  * [_regex_](https://pypi.org/project/regex) 2026.9.29,
-  * [_real-regex_](https://pypi.org/project/real-regex/) 2026.11.0.
+  * [_regex_](https://pypi.org/project/regex) 2026.12.19,
+  * [_real-regex_](https://pypi.org/project/real-regex/) 2026.11.0,
+  * [_corvus-regex-ecma262_](https://pypi.org/project/corvus-regex-ecma262/) 0.2.5.
 * [**D**](https://dlang.org/phobos/std_regex.html) 2.114.0 (*std.regex* module).
 * [**Perl**](https://perldoc.perl.org/perlreref) 5.40.2 (Strawberry Perl).
 * **Fortran** (Intel® Fortran Compiler 2026.2.0):
