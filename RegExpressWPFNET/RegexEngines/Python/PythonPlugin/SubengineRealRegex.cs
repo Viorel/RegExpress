@@ -60,32 +60,33 @@ partial class SubengineRealRegex( Options options ) : RegexSubengine
             "-c", script    // program passed in as string (terminates option list)
             ];
 
+        var obj = new
+        {
+            pattern = pattern,
+            text,
+            flags = new
+            {
+                options.ASCII,
+                options.DOTALL,
+                options.IGNORECASE,
+                options.MULTILINE,
+                options.VERBOSE,
+                UNICODE = false, // currently it is 'no-op'
+                options.fallback,
+                options.fullmatch,
+
+                program_size,
+                repeat_count,
+                group_count,
+                nesting_depth,
+                lookaround_length,
+                dfa_memory,
+            },
+        };
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            var obj = new
-            {
-                pattern = pattern,
-                text,
-                flags = new
-                {
-                    options.ASCII,
-                    options.DOTALL,
-                    options.IGNORECASE,
-                    options.MULTILINE,
-                    options.VERBOSE,
-                    UNICODE = false, // currently it is 'no-op'
-                    options.fallback,
-                    options.fullmatch,
-
-                    program_size,
-                    repeat_count,
-                    group_count,
-                    nesting_depth,
-                    lookaround_length,
-                    dfa_memory,
-                },
-            };
-            var json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
         };
 

@@ -52,25 +52,26 @@ partial class SubengineRe( Options options ) : RegexSubengine
             "-c", script    // program passed in as string (terminates option list)
             ];
 
+        var obj = new
+        {
+            pattern = pattern,
+            text,
+            flags = new
+            {
+                options.ASCII,
+                options.DOTALL,
+                options.IGNORECASE,
+                options.LOCALE,
+                options.MULTILINE,
+                options.VERBOSE,
+                UNICODE = false, // "For compatibility only. Ignored for string patterns (it is the default)"
+                options.fullmatch,
+            },
+        };
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            var obj = new
-            {
-                pattern = pattern,
-                text,
-                flags = new
-                {
-                    options.ASCII,
-                    options.DOTALL,
-                    options.IGNORECASE,
-                    options.LOCALE,
-                    options.MULTILINE,
-                    options.VERBOSE,
-                    UNICODE = false, // "For compatibility only. Ignored for string patterns (it is the default)"
-                    options.fullmatch,
-                },
-            };
-            var json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
         };
 

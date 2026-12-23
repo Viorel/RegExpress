@@ -63,17 +63,18 @@ partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
         if( options.v ) flags += "v";
         if( options.y ) flags += "y";
 
+        var obj = new
+        {
+            pattern = pattern,
+            text = text,
+            flags = flags,
+            unicode_version = options.unicode_version,
+            timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout )
+        };
+        string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
+
         ph.StreamWriter = sw =>
         {
-            var obj = new
-            {
-                pattern = pattern,
-                text = text,
-                flags = flags,
-                unicode_version = options.unicode_version,
-                timeout = ValidationUtilities.ParseDouble( "timeout", options.timeout )
-            };
-            string json = JsonSerializer.Serialize( obj, JsonUtilities.JsonOptions );
             sw.WriteLine( json );
         };
 
