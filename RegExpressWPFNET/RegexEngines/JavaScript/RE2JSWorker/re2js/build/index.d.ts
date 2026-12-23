@@ -10,6 +10,8 @@ export declare class MatcherInputBase {
 	asCharSequence(): string;
 	/** @returns {Uint8Array|number[]|null} */
 	asBytes(): Uint8Array | number[] | null;
+	/** @returns {string|Uint8Array|number[]|null} the input as it was given */
+	asGiven(): string | Uint8Array | number[] | null;
 	/** @returns {number} */
 	length(): number;
 	/**
@@ -24,9 +26,13 @@ export declare class MatcherInputBase {
 	isUTF16Encoding(): boolean;
 }
 declare class Utf8MatcherInput extends MatcherInputBase {
-	bytes: number[] | Uint8Array<ArrayBufferLike>;
+	given: number[] | Uint8Array<ArrayBufferLike>;
+	/** @type {Uint8Array|null} */
+	bytes: Uint8Array | null;
 	/** @param {Uint8Array|number[]|null} bytes */
 	constructor(bytes?: Uint8Array | number[] | null);
+	/** @returns {Uint8Array|number[]|null} the byte array as it was given */
+	asGiven(): Uint8Array | number[] | null;
 	getEncoding(): any;
 	/**
 	 *
@@ -35,9 +41,9 @@ declare class Utf8MatcherInput extends MatcherInputBase {
 	asCharSequence(): string;
 	/**
 	 *
-	 * @returns {Uint8Array|number[]|null}
+	 * @returns {Uint8Array|null} the bytes that are searched
 	 */
-	asBytes(): Uint8Array | number[] | null;
+	asBytes(): Uint8Array | null;
 	/**
 	 *
 	 * @returns {number}
@@ -48,6 +54,8 @@ declare class Utf16MatcherInput extends MatcherInputBase {
 	charSequence: string;
 	/** @param {string|null} charSequence */
 	constructor(charSequence?: string | null);
+	/** @returns {string|null} */
+	asGiven(): string | null;
 	getEncoding(): any;
 	/**
 	 *
@@ -83,6 +91,12 @@ declare class LookbehindState {
 	size: number;
 	lbTable: Int32Array<any>;
 	constructor(prog: any);
+	reset(): void;
+}
+declare class PrefilterState {
+	from: Int32Array<any>;
+	at: Int32Array<any>;
+	constructor(slots: any);
 	reset(): void;
 }
 /**
@@ -125,6 +139,8 @@ export declare class Matcher {
 	numberOfInstructions: number;
 	/** @type {import('./Machine.js').LookbehindState|null} */
 	lookbehindState: LookbehindState | null;
+	/** @type {import('./Prefilter.js').PrefilterState|null} */
+	prefilterState: PrefilterState | null;
 	/** @type {number} */
 	matcherInputLength: number;
 	/** @type {number} */
@@ -165,6 +181,13 @@ export declare class Matcher {
 	 * @returns {Matcher} the {@code Matcher} itself, for chained method calls
 	 */
 	reset(): Matcher;
+	/**
+	 * Rewinds the input and discards the match information, as reset() does, but keeps what is
+	 * known about the input.
+	 * @returns {Matcher}
+	 * @private
+	 */
+	private rewind;
 	/**
 	 * Resets the {@code Matcher} and changes the input.
 	 * @param {string|number[]|Uint8Array|MatcherInputBase} input
@@ -462,7 +485,8 @@ declare class RE2 {
 	get dfa(): DFA;
 	matchPrefixComplete(input: any, pos: any, anchor: any, ncap: any): number[];
 	createLookbehindState(): LookbehindState;
-	executeEngine(input: any, pos: any, anchor: any, ncap: any, lbState?: any): any;
+	createPrefilterState(): PrefilterState;
+	executeEngine(input: any, pos: any, anchor: any, ncap: any, lbState?: any, pfState?: any): any;
 	/**
 	 * Returns the number of parenthesized subexpressions in this regular expression.
 	 */
@@ -494,7 +518,8 @@ declare class RE2 {
 	 * @returns true if a match was found
 	 */
 	matchWithGroup(input: any, start: any, end: any, anchor: any, ngroup: any, lbState?: any): any[];
-	matchMachineInput(input: any, start: any, end: any, anchor: any, ngroup: any, lbState?: any): any[];
+	submatches(input: any, start: any, end: any, contextEnd: any, anchor: any, ngroup: any, lbState?: any): any;
+	matchMachineInput(input: any, start: any, end: any, anchor: any, ngroup: any, lbState?: any, pfState?: any): any[];
 	/**
 	 * Returns true iff this regexp matches the UTF-8 byte array {@code b}.
 	 */
@@ -965,11 +990,13 @@ export declare class RE2JS {
 	 * {@code limit > 0}, at most limit strings are returned. The final string contains the remainder
 	 * of the input, possibly including additional matches of the pattern.
 	 *
-	 * @param {string} input the input string to be split
-	 * @param {number} [limit=0] the limit
+	 * @param {string|number[]|Uint8Array} input the input string or byte array to be split
+	 * @param {number} [limit=0] the limit, an integer: at most that many pieces if it is positive;
+	 *   as many as there are otherwise, without trailing empty strings if it is 0
+	 * @throws {TypeError} if the limit is not an integer
 	 * @returns {string[]} the split strings
 	 */
-	split(input: string, limit?: number): string[];
+	split(input: string | number[] | Uint8Array, limit?: number): string[];
 	/**
 	 * Returns an iterator of all results matching a string against the regular expression,
 	 * including capturing groups.

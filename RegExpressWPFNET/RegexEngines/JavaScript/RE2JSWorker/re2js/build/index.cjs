@@ -2,7 +2,7 @@
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
 *
-* @version v2.12.0
+* @version v2.13.0
 * @author Oleksii Vasyliev
 * @homepage https://github.com/le0pard/re2js#readme
 * @repository git+https://github.com/le0pard/re2js.git
@@ -27,6 +27,7 @@ var RE2Flags = class RE2Flags {
 	static UNANCHORED = 0;
 	static ANCHOR_START = 1;
 	static ANCHOR_BOTH = 2;
+	static ANCHOR_POS = 3;
 };
 // src/PublicFlags.js
 /**
@@ -489,6 +490,7 @@ var UnicodeTables = class {
 	});
 };
 // src/Unicode.js
+let foldOrbits = null;
 /**
 * Utilities for dealing with Unicode better than JS does.
 */
@@ -548,6 +550,26 @@ var Unicode = class Unicode {
 			return l !== r ? l : Codepoint.toUpperCase(r);
 		}
 		return r;
+	}
+	static foldOrbits() {
+		if (foldOrbits === null) {
+			const candidates = Array.from(UnicodeTables.CASE_ORBIT.keys());
+			for (let r = 0; r <= Unicode.MAX_ASCII; r++) if (!UnicodeTables.CASE_ORBIT.has(r)) candidates.push(r);
+			const runes = candidates.filter((r) => Unicode.simpleFold(r) !== r).sort((a, b) => a - b);
+			const start = new Int32Array(runes.length + 1);
+			const partners = [];
+			for (let i = 0; i < runes.length; i++) {
+				start[i] = partners.length;
+				for (let f = Unicode.simpleFold(runes[i]); f !== runes[i]; f = Unicode.simpleFold(f)) partners.push(f);
+			}
+			start[runes.length] = partners.length;
+			foldOrbits = {
+				runes: Int32Array.from(runes),
+				start,
+				partners: Int32Array.from(partners)
+			};
+		}
+		return foldOrbits;
 	}
 	static equalsIgnoreCase(r1, r2) {
 		if (r1 === r2) return true;
@@ -675,25 +697,79 @@ var Utils = class Utils {
 	static emptyInts() {
 		return [];
 	}
+	/**
+	* Whether |value| is a string: a primitive, or a String object (from any realm)
+	* @param {unknown} value
+	* @returns {value is string}
+	*/
 	static isString(value) {
-		return typeof value === "string" || Object.prototype.toString.call(value) === "[object String]";
+		if (typeof value === "string") return true;
+		if (typeof value !== "object" || value === null) return false;
+		if (Object.prototype.toString.call(value) !== "[object String]") return false;
+		try {
+			String.prototype.valueOf.call(value);
+			return true;
+		} catch {
+			return false;
+		}
 	}
 	static typeName(value) {
 		if (value === null || typeof value !== "object" && typeof value !== "function") return value === null ? "null" : typeof value;
 		return Object.prototype.toString.call(value).slice(8, -1);
 	}
+	static describe(value) {
+		return typeof value === "number" || typeof value === "string" ? `${value}` : Utils.typeName(value);
+	}
 	static checkPattern(pattern) {
 		if (!Utils.isString(pattern)) throw new TypeError(`The pattern must be a string, not ${Utils.typeName(pattern)} (RE2JS.translateRegExp() converts a RegExp)`);
+	}
+	static checkStringInput(input) {
+		Utils.checkInput(input);
+		if (!Utils.isString(input)) throw new TypeError("The input must be a string here, not a byte array (bytes are UTF-8)");
 	}
 	static checkInput(input) {
 		if (!Utils.isString(input) && !Utils.isByteArray(input)) throw new TypeError(`The input must be a string or a byte array (Uint8Array or number[]), not ${Utils.typeName(input)}`);
 	}
+	/**
+	* @param {Uint8Array|number[]|null} input
+	* @returns {Uint8Array|null}
+	*/
+	static toBytes(input) {
+		if (!Array.isArray(input)) return input;
+		Utils.checkLength(input.length);
+		const bytes = new Uint8Array(input.length);
+		for (let i = 0; i < input.length; i++) {
+			const value = input[i];
+			bytes[i] = typeof value === "number" ? value : Utils.toByte(value, i);
+		}
+		return bytes;
+	}
+	static toByte(value, index) {
+		try {
+			return Number(value);
+		} catch {
+			throw new TypeError(`A byte array holds numbers: the element at ${index} is ${Utils.typeName(value)}`);
+		}
+	}
+	static toText(value) {
+		return typeof value === "string" ? value : String.prototype.valueOf.call(value);
+	}
+	static MAX_INPUT_LENGTH = 0x7fffffff;
+	static checkLength(length) {
+		if (length > Utils.MAX_INPUT_LENGTH) throw new RangeError(`The input is too long: ${length} bytes, and at most ${Utils.MAX_INPUT_LENGTH} can be searched`);
+	}
+	static checkString(value, what) {
+		if (!Utils.isString(value)) throw new TypeError(`${what} must be a string, not ${Utils.typeName(value)}`);
+	}
+	static checkReplacement(replacement) {
+		if (typeof replacement !== "function" && !Utils.isString(replacement)) throw new TypeError(`The replacement must be a string or a function, not ${Utils.typeName(replacement)}`);
+	}
 	static checkFlags(flags) {
 		const known = PublicFlags.MULTILINE | PublicFlags.DOTALL | PublicFlags.CASE_INSENSITIVE | PublicFlags.DISABLE_UNICODE_GROUPS | PublicFlags.LONGEST_MATCH | PublicFlags.LOOKBEHINDS;
-		if (!Number.isInteger(flags) || (flags & ~known) !== 0) throw new RE2JSFlagsException("Flags should only be a combination of MULTILINE, DOTALL, CASE_INSENSITIVE, DISABLE_UNICODE_GROUPS, LONGEST_MATCH, LOOKBEHINDS");
+		if (!Number.isInteger(flags) || (flags & known) !== flags) throw new RE2JSFlagsException("Flags should only be a combination of MULTILINE, DOTALL, CASE_INSENSITIVE, DISABLE_UNICODE_GROUPS, LONGEST_MATCH, LOOKBEHINDS");
 	}
 	static isByteArray(input) {
-		return Array.isArray(input) || Object.prototype.toString.call(input) === "[object Uint8Array]";
+		return Array.isArray(input) || ArrayBuffer.isView(input) && Object.prototype.toString.call(input) === "[object Uint8Array]";
 	}
 	static isalnum(c) {
 		return Codepoint.CODES["0"] <= c && c <= Codepoint.CODES["9"] || Codepoint.CODES["a"] <= c && c <= Codepoint.CODES["z"] || Codepoint.CODES["A"] <= c && c <= Codepoint.CODES["Z"];
@@ -778,7 +854,8 @@ var Utils = class Utils {
 	* @returns {string}
 	*/
 	static quoteMeta(str) {
-		return str.split("").map((s) => {
+		Utils.checkString(str, "The text to quote");
+		return Utils.toText(str).split("").map((s) => {
 			if (Utils.METACHARACTERS.indexOf(s) >= 0) return `\\${s}`;
 			return s;
 		}).join("");
@@ -881,6 +958,10 @@ var MatcherInputBase = class MatcherInputBase {
 	asBytes() {
 		throw Error("not implemented");
 	}
+	/** @returns {string|Uint8Array|number[]|null} the input as it was given */
+	asGiven() {
+		throw Error("not implemented");
+	}
 	/** @returns {number} */
 	length() {
 		throw Error("not implemented");
@@ -904,7 +985,14 @@ var Utf8MatcherInput = class extends MatcherInputBase {
 	/** @param {Uint8Array|number[]|null} bytes */
 	constructor(bytes = null) {
 		super();
-		this.bytes = bytes;
+		this.given = bytes;
+		/** @type {Uint8Array|null} */
+		this.bytes = Utils.toBytes(bytes);
+		if (this.bytes !== null) Utils.checkLength(this.bytes.length);
+	}
+	/** @returns {Uint8Array|number[]|null} the byte array as it was given */
+	asGiven() {
+		return this.given;
 	}
 	getEncoding() {
 		return MatcherInputBase.Encoding.UTF_8;
@@ -918,7 +1006,7 @@ var Utf8MatcherInput = class extends MatcherInputBase {
 	}
 	/**
 	*
-	* @returns {Uint8Array|number[]|null}
+	* @returns {Uint8Array|null} the bytes that are searched
 	*/
 	asBytes() {
 		return this.bytes;
@@ -936,6 +1024,10 @@ var Utf16MatcherInput = class extends MatcherInputBase {
 	constructor(charSequence = null) {
 		super();
 		this.charSequence = charSequence;
+	}
+	/** @returns {string|null} */
+	asGiven() {
+		return this.charSequence;
 	}
 	getEncoding() {
 		return MatcherInputBase.Encoding.UTF_16;
@@ -968,16 +1060,17 @@ var MatcherInput = class {
 	* @returns {Utf16MatcherInput}
 	*/
 	static utf16(charSequence) {
-		Utils.checkInput(charSequence);
-		return new Utf16MatcherInput(charSequence);
+		Utils.checkStringInput(charSequence);
+		return new Utf16MatcherInput(Utils.toText(charSequence));
 	}
 	/**
 	* Return the MatcherInput for UTF_8 encoding.
 	* @returns {Utf8MatcherInput}
 	*/
 	static utf8(input) {
+		Utils.checkInput(input);
 		if (Utils.isByteArray(input)) return new Utf8MatcherInput(input);
-		return new Utf8MatcherInput(Utils.stringToUtf8ByteArray(input));
+		return new Utf8MatcherInput(Utils.stringToUtf8ByteArray(Utils.toText(input)));
 	}
 };
 // src/MachineInput.js
@@ -992,6 +1085,7 @@ var MachineInputBase = class {
 	constructor() {
 		this.start = 0;
 		this.end = 0;
+		this.contextEnd = 0;
 	}
 	canCheckPrefix() {
 		return true;
@@ -999,11 +1093,11 @@ var MachineInputBase = class {
 	endPos() {
 		return this.end - this.start;
 	}
-	hasString() {
-		return false;
+	indexOfString() {
+		return -1;
 	}
-	hasAnyString() {
-		return false;
+	indexOfAnyString() {
+		return -1;
 	}
 	prefixLength() {
 		return 0;
@@ -1011,20 +1105,24 @@ var MachineInputBase = class {
 };
 var MachineUTF8Input = class MachineUTF8Input extends MachineInputBase {
 	static RUNE_ERROR_STEP = Unicode.RUNE_ERROR << 3 | 1;
-	constructor(bytes, start = 0, end = bytes.length) {
+	constructor(bytes, start = 0, end = bytes.length, contextEnd = end) {
 		super();
+		Utils.checkLength(end);
 		this.bytes = bytes;
 		this.start = start;
 		this.end = end;
+		this.contextEnd = contextEnd;
 	}
-	hasString(prefilter, pos) {
+	indexOfString(prefilter, pos) {
 		const target = prefilter.bytes;
-		if (target.length === 0) return true;
+		if (target.length === 0) return pos;
 		const idx = this.indexOf(this.bytes, target, this.start + pos);
-		return idx !== -1 && idx <= this.end - target.length;
+		return idx !== -1 && idx <= this.end - target.length ? idx - this.start : -1;
 	}
-	hasAnyString(prefilter, pos) {
-		return prefilter.automaton8().searchUTF8(this.bytes, this.start + pos, this.end);
+	indexOfAnyString(prefilter, pos) {
+		const automaton = prefilter.automaton8();
+		const end = automaton.searchUTF8(this.bytes, this.start + pos, this.end);
+		return end < 0 ? -1 : Math.max(pos, end - automaton.maxLength - this.start);
 	}
 	step(pos) {
 		pos += this.start;
@@ -1075,7 +1173,7 @@ var MachineUTF8Input = class MachineUTF8Input extends MachineInputBase {
 		let r1 = -1;
 		if (pos > this.start && pos <= this.end) {
 			let start = pos - 1;
-			r1 = this.bytes[start--];
+			r1 = this.bytes[start--] & 255;
 			if (r1 >= 128) {
 				let lim = pos - 4;
 				if (lim < this.start) lim = this.start;
@@ -1085,7 +1183,12 @@ var MachineUTF8Input = class MachineUTF8Input extends MachineInputBase {
 				r1 = start + (r & 7) === pos ? r >> 3 : Unicode.RUNE_ERROR;
 			}
 		}
-		const r2 = pos < this.end ? this.step(pos - this.start) >> 3 : -1;
+		let r2 = -1;
+		if (pos < this.end) r2 = this.step(pos - this.start) >> 3;
+		else if (pos < this.contextEnd) {
+			const b = this.bytes[pos] & 255;
+			r2 = b < 128 ? b : Unicode.RUNE_ERROR;
+		}
 		return Utils.emptyOpContext(r1, r2);
 	}
 	indexOf(source, target, fromIndex = 0) {
@@ -1118,18 +1221,21 @@ var MachineUTF8Input = class MachineUTF8Input extends MachineInputBase {
 	}
 };
 var MachineUTF16Input = class extends MachineInputBase {
-	constructor(charSequence, start = 0, end = charSequence.length) {
+	constructor(charSequence, start = 0, end = charSequence.length, contextEnd = end) {
 		super();
 		this.charSequence = charSequence;
 		this.start = start;
 		this.end = end;
+		this.contextEnd = contextEnd;
 	}
-	hasString(prefilter, pos) {
+	indexOfString(prefilter, pos) {
 		const idx = this.charSequence.indexOf(prefilter.str, this.start + pos);
-		return idx !== -1 && idx <= this.end - prefilter.str.length;
+		return idx !== -1 && idx <= this.end - prefilter.str.length ? idx - this.start : -1;
 	}
-	hasAnyString(prefilter, pos) {
-		return prefilter.automaton16().searchUTF16(this.charSequence, this.start + pos, this.end);
+	indexOfAnyString(prefilter, pos) {
+		const automaton = prefilter.automaton16();
+		const end = automaton.searchUTF16(this.charSequence, this.start + pos, this.end);
+		return end < 0 ? -1 : Math.max(pos, end - automaton.maxLength - this.start);
 	}
 	step(pos) {
 		pos += this.start;
@@ -1149,7 +1255,7 @@ var MachineUTF16Input = class extends MachineInputBase {
 	context(pos) {
 		pos += this.start;
 		const r1 = pos > this.start && pos <= this.end ? this.charSequence.charCodeAt(pos - 1) : -1;
-		const r2 = pos < this.end ? this.charSequence.charCodeAt(pos) : -1;
+		const r2 = pos < this.contextEnd ? this.charSequence.charCodeAt(pos) : -1;
 		return Utils.emptyOpContext(r1, r2);
 	}
 	prefixLength(re2) {
@@ -1157,12 +1263,14 @@ var MachineUTF16Input = class extends MachineInputBase {
 	}
 };
 var MachineInput = class {
-	static fromUTF8(bytes, start = 0, end = bytes.length) {
-		return new MachineUTF8Input(bytes, start, end);
+	static fromUTF8(bytes, start = 0, end = bytes.length, contextEnd = end) {
+		return new MachineUTF8Input(Utils.toBytes(bytes), start, end, contextEnd);
 	}
-	static fromUTF16(charSequence, start = 0, end = void 0) {
-		Utils.checkInput(charSequence);
-		return new MachineUTF16Input(charSequence, start, end ?? charSequence.length);
+	static fromUTF16(charSequence, start = 0, end = void 0, contextEnd = void 0) {
+		Utils.checkStringInput(charSequence);
+		charSequence = Utils.toText(charSequence);
+		end = end ?? charSequence.length;
+		return new MachineUTF16Input(charSequence, start, end, contextEnd ?? end);
 	}
 };
 // src/Matcher.js
@@ -1204,6 +1312,8 @@ var Matcher = class Matcher {
 	* @returns {string} the quoted string
 	*/
 	static quoteReplacement(str, javaMode = false) {
+		Utils.checkString(str, "The text to quote");
+		str = Utils.toText(str);
 		if (javaMode) {
 			if (str.indexOf("\\") < 0 && str.indexOf("$") < 0) return str;
 			return str.split("").map((s) => {
@@ -1243,6 +1353,8 @@ var Matcher = class Matcher {
 		this.numberOfInstructions = re2.numberOfInstructions();
 		/** @type {import('./Machine.js').LookbehindState|null} */
 		this.lookbehindState = null;
+		/** @type {import('./Prefilter.js').PrefilterState|null} */
+		this.prefilterState = null;
 		if (input instanceof MatcherInputBase) this.resetMatcherInput(input);
 		else if (Utils.isByteArray(input)) this.resetMatcherInput(MatcherInput.utf8(input));
 		else this.resetMatcherInput(MatcherInput.utf16(input));
@@ -1260,13 +1372,23 @@ var Matcher = class Matcher {
 	* @returns {Matcher} the {@code Matcher} itself, for chained method calls
 	*/
 	reset() {
+		if (this.prefilterState !== null) this.prefilterState.reset();
+		return this.rewind();
+	}
+	/**
+	* Rewinds the input and discards the match information, as reset() does, but keeps what is
+	* known about the input.
+	* @returns {Matcher}
+	* @private
+	*/
+	rewind() {
 		/** @type {number} */
 		this.matcherInputLength = this.matcherInput.length();
 		/** @type {number} */
 		this.appendPos = 0;
 		this.hasMatch = false;
 		this.hasGroups = false;
-		this.anchorFlag = 0;
+		this.anchorFlag = RE2Flags.UNANCHORED;
 		return this;
 	}
 	/**
@@ -1283,7 +1405,8 @@ var Matcher = class Matcher {
 		this.matcherInput = input;
 		if (this.lookbehindState !== null) this.lookbehindState.reset();
 		else this.lookbehindState = this.patternInput.re2().createLookbehindState();
-		this.reset();
+		if (this.prefilterState !== null) this.prefilterState.reset();
+		this.rewind();
 		return this;
 	}
 	/**
@@ -1293,7 +1416,8 @@ var Matcher = class Matcher {
 	* @returns {number}
 	*/
 	start(group = 0) {
-		if (typeof group === "string") {
+		if (Utils.isString(group)) {
+			group = Utils.toText(group);
 			const groupInt = this.namedGroups[group];
 			if (!Number.isFinite(groupInt)) throw new RE2JSGroupException(`group '${group}' not found`);
 			group = groupInt;
@@ -1308,7 +1432,8 @@ var Matcher = class Matcher {
 	* @returns {number}
 	*/
 	end(group = 0) {
-		if (typeof group === "string") {
+		if (Utils.isString(group)) {
+			group = Utils.toText(group);
 			const groupInt = this.namedGroups[group];
 			if (!Number.isFinite(groupInt)) throw new RE2JSGroupException(`group '${group}' not found`);
 			group = groupInt;
@@ -1335,7 +1460,8 @@ var Matcher = class Matcher {
 	* @returns {string|null}
 	*/
 	group(group = 0) {
-		if (typeof group === "string") {
+		if (Utils.isString(group)) {
+			group = Utils.toText(group);
 			const groupInt = this.namedGroups[group];
 			if (!Number.isFinite(groupInt)) throw new RE2JSGroupException(`group '${group}' not found`);
 			group = groupInt;
@@ -1370,13 +1496,12 @@ var Matcher = class Matcher {
 	* @private
 	*/
 	loadGroup(group) {
-		if (!Number.isInteger(group) || group < 0 || group > this.patternGroupCount) throw new RE2JSGroupException(`Group index out of bounds: ${group}`);
+		if (!Number.isInteger(group) || group < 0 || group > this.patternGroupCount) throw new RE2JSGroupException(`Group index out of bounds: ${Utils.describe(group)}`);
 		if (!this.hasMatch) throw new RE2JSGroupException("perhaps no match attempted");
 		if (group === 0 || this.hasGroups) return;
-		const end = this.matcherInputLength;
-		const res = this.patternInput.re2().matchMachineInput(this.matcherInput, this.groups[0], end, this.anchorFlag, 1 + this.patternGroupCount, this.lookbehindState);
-		if (!res[0]) throw new RE2JSGroupException("inconsistency in matching group data");
-		this.groups = res[1];
+		const groups = this.patternInput.re2().submatches(this.matcherInput, this.groups[0], this.groups[1], this.matcherInputLength, this.anchorFlag, 1 + this.patternGroupCount, this.lookbehindState);
+		if (groups === null) throw new RE2JSGroupException("inconsistency in matching group data");
+		this.groups = groups;
 		this.hasGroups = true;
 	}
 	/**
@@ -1407,8 +1532,8 @@ var Matcher = class Matcher {
 	*/
 	find(start = null) {
 		if (start !== null) {
-			if (!Number.isInteger(start) || start < 0 || start > this.matcherInputLength) throw new RE2JSGroupException(`start index out of bounds: ${start}`);
-			this.reset();
+			if (!Number.isInteger(start) || start < 0 || start > this.matcherInputLength) throw new RE2JSGroupException(`start index out of bounds: ${Utils.describe(start)}`);
+			this.rewind();
 			return this.genMatch(start, 0);
 		}
 		start = 0;
@@ -1430,7 +1555,8 @@ var Matcher = class Matcher {
 	* @private
 	*/
 	genMatch(startByte, anchor) {
-		const res = this.patternInput.re2().matchMachineInput(this.matcherInput, startByte, this.matcherInputLength, anchor, 1, this.lookbehindState);
+		if (startByte > 0 && this.prefilterState === null) this.prefilterState = this.patternInput.re2().createPrefilterState();
+		const res = this.patternInput.re2().matchMachineInput(this.matcherInput, startByte, this.matcherInputLength, anchor, 1, this.lookbehindState, this.prefilterState);
 		if (!res[0]) {
 			this.hasMatch = false;
 			return false;
@@ -1476,6 +1602,10 @@ var Matcher = class Matcher {
 	* @private
 	*/
 	appendReplacement(replacement, javaMode = false) {
+		if (typeof replacement !== "string") {
+			Utils.checkString(replacement, "The replacement");
+			replacement = Utils.toText(replacement);
+		}
 		let res = "";
 		const s = this.start();
 		const e = this.end();
@@ -1554,6 +1684,7 @@ var Matcher = class Matcher {
 		const groupCount = this.patternGroupCount;
 		let res = "";
 		let i = 0;
+		let noMoreGt = false;
 		while (i < replacement.length) {
 			const dollar = replacement.indexOf("$", i);
 			if (dollar < 0) break;
@@ -1586,8 +1717,9 @@ var Matcher = class Matcher {
 				} else res += replacement.substring(i, i + 1 + digits);
 				i += 1 + digits;
 			} else if (c === Codepoint.CODES["<"] && this.hasNamedGroups) {
-				const gt = replacement.indexOf(">", i + 2);
+				const gt = noMoreGt ? -1 : replacement.indexOf(">", i + 2);
 				if (gt < 0) {
+					noMoreGt = true;
 					res += "$<";
 					i += 2;
 				} else {
@@ -1646,16 +1778,18 @@ var Matcher = class Matcher {
 	* @private
 	*/
 	replace(replacement, all = true, javaMode = false) {
+		Utils.checkReplacement(replacement);
 		let res = "";
 		this.reset();
 		const isFunc = typeof replacement === "function";
+		const template = isFunc ? "" : Utils.toText(replacement);
 		let originalInput = null;
 		if (isFunc) {
 			if (this.groupCount() >= Matcher.MAX_REPLACER_ARGS) throw new RE2JSGroupException("Too many capture groups to safely invoke replacer function");
-			originalInput = this.matcherInput.isUTF8Encoding() ? this.matcherInput.asBytes() : this.matcherInput.asCharSequence();
+			originalInput = this.matcherInput.isUTF8Encoding() ? this.matcherInput.asGiven() : this.matcherInput.asCharSequence();
 		}
 		while (this.find()) {
-			res += isFunc ? this.appendReplacementFunc(replacement, originalInput) : this.appendReplacement(replacement, javaMode);
+			res += isFunc ? this.appendReplacementFunc(replacement, originalInput) : this.appendReplacement(template, javaMode);
 			if (!all) break;
 		}
 		res += this.appendTail();
@@ -1837,6 +1971,8 @@ var Queue = class Queue {
 		this.sparse = new Int32Array(numInst);
 		this.densePcs = new Int32Array(numInst);
 		this.denseCaps = null;
+		this.threadOf = new Int32Array(numInst);
+		this.threads = 0;
 		this.size = 0;
 		this.ncap = 0;
 		this.mainThreads = 0;
@@ -1868,6 +2004,7 @@ var Queue = class Queue {
 	}
 	clear() {
 		this.size = 0;
+		this.threads = 0;
 		this.mainThreads = 0;
 	}
 	toString() {
@@ -1893,6 +2030,7 @@ var LookbehindState = class {
 	}
 };
 var Machine = class Machine {
+	static MAX_LOOP_COPY = 32;
 	static fromRE2(re2) {
 		const m = new Machine();
 		m.prog = re2.prog;
@@ -1960,9 +2098,7 @@ var Machine = class Machine {
 			rune1 = r >> 3;
 			width1 = r & 7;
 		}
-		let flag;
-		if (currentPos === 0) flag = Utils.emptyOpContext(-1, rune);
-		else flag = input.context(currentPos);
+		let flag = input.context(currentPos);
 		if (hasLookbehinds) {
 			if (resumeLookbehinds) this.restoreLookbehinds(lbState, runq, flag);
 			else this.spawnLookbehinds(runq, currentPos, flag);
@@ -1970,7 +2106,7 @@ var Machine = class Machine {
 		while (true) {
 			if (runq.mainThreads === 0) {
 				if ((startCond & Utils.EMPTY_BEGIN_TEXT) !== 0 && currentPos !== 0) break;
-				if ((anchor === RE2Flags.ANCHOR_START || anchor === RE2Flags.ANCHOR_BOTH) && currentPos !== 0) break;
+				if (anchor !== RE2Flags.UNANCHORED && currentPos > matchStartPos) break;
 				if (this.matched) break;
 				if (this.prog.numLb === 0 && runq.isEmpty() && !(this.re2.prefix.length === 0) && rune1 !== this.re2.prefixRune && input.canCheckPrefix()) {
 					const advance = input.index(this.re2, currentPos);
@@ -1990,7 +2126,7 @@ var Machine = class Machine {
 					this.saveLookbehinds(lbState, runq, currentPos);
 					saveLookbehinds = false;
 				}
-				if (!this.matched && (currentPos === 0 || anchor === RE2Flags.UNANCHORED)) {
+				if (!this.matched && (currentPos === matchStartPos || anchor === RE2Flags.UNANCHORED)) {
 					if (this.ncap > 0) this.matchcap[0] = currentPos;
 					this.add(runq, this.prog.start, currentPos, this.matchcap, 0, flag);
 				}
@@ -2050,7 +2186,8 @@ var Machine = class Machine {
 			for (let j = 0; j < runq.size; j++) {
 				const pc = runq.densePcs[j];
 				const i = this.prog.inst[pc];
-				const capOffset = j * this.ncap;
+				if (i.op !== Inst.MATCH && !Inst.isRuneOp(i.op)) continue;
+				const capOffset = runq.threadOf[j] * this.ncap;
 				let add = false;
 				switch (i.op) {
 					case Inst.MATCH:
@@ -2094,16 +2231,17 @@ var Machine = class Machine {
 		const longest = this.re2.longest;
 		for (let j = 0; j < runq.size; j++) {
 			const pc = runq.densePcs[j];
-			const capOffset = j * this.ncap;
-			if (longest && this.matched && this.ncap > 0 && this.matchcap[0] < runq.denseCaps[capOffset]) continue;
 			const i = this.prog.inst[pc];
+			if (i.op !== Inst.MATCH && !Inst.isRuneOp(i.op)) continue;
+			const capOffset = runq.threadOf[j] * this.ncap;
+			if (longest && this.matched && this.ncap > 0 && this.matchcap[0] < runq.denseCaps[capOffset]) continue;
 			let add = false;
 			switch (i.op) {
 				case Inst.MATCH:
 					if (anchor === RE2Flags.ANCHOR_BOTH && !atEnd) break;
 					if (this.ncap > 0 && (!longest || !this.matched || this.matchcap[1] < pos)) {
 						runq.denseCaps[capOffset + 1] = pos;
-						for (let k = 0; k < this.ncap; k++) this.matchcap[k] = runq.denseCaps[capOffset + k];
+						this.copyCaps(this.matchcap, 0, runq.denseCaps, capOffset);
 					}
 					if (!longest) runq.size = 0;
 					this.matched = true;
@@ -2142,6 +2280,14 @@ var Machine = class Machine {
 		lbState.size = size;
 		lbState.pos = pos;
 		lbState.lbTable.set(this.lbTable);
+	}
+	copyCaps(dst, dstOffset, src, srcOffset) {
+		const ncap = this.ncap;
+		if (ncap > Machine.MAX_LOOP_COPY) {
+			dst.set(src.subarray(srcOffset, srcOffset + ncap), dstOffset);
+			return;
+		}
+		for (let c = 0; c < ncap; c++) dst[dstOffset + c] = src[srcOffset + c];
 	}
 	add(q, pc, pos, capArray, capOffset, cond) {
 		const stk = this.addStack;
@@ -2189,9 +2335,10 @@ var Machine = class Machine {
 					case Inst.RUNE_ANY_NOT_NL:
 						if (this.prog.lbInst[pc] === 0) q.mainThreads++;
 						if (this.ncap > 0) {
-							const destOffset = d * this.ncap;
+							const destOffset = q.threads * this.ncap;
+							q.threadOf[d] = q.threads++;
 							if (destOffset + this.ncap > q.denseCaps.length) q.growCaps(destOffset + this.ncap);
-							for (let c = 0; c < this.ncap; c++) q.denseCaps[destOffset + c] = capArray[capOffset + c];
+							this.copyCaps(q.denseCaps, destOffset, capArray, capOffset);
 						}
 						pc = 0;
 						break;
@@ -2711,7 +2858,7 @@ var Backtracker = class Backtracker {
 		const end = input.endPos();
 		b.reset(re2.prog, end, ncap);
 		let matched = false;
-		if ((startCond & Utils.EMPTY_BEGIN_TEXT) !== 0 || anchor === RE2Flags.ANCHOR_START || anchor === RE2Flags.ANCHOR_BOTH) {
+		if ((startCond & Utils.EMPTY_BEGIN_TEXT) !== 0 || anchor !== RE2Flags.UNANCHORED) {
 			if (b.ncap > 0) b.cap[0] = pos;
 			if (b.tryBacktrack(re2, input, re2.prog.start, pos, anchor)) matched = true;
 		} else {
@@ -3095,7 +3242,7 @@ var OnePass = class OnePass {
 				width1 = r1 & 7;
 			}
 		}
-		let flag = pos === 0 ? Utils.emptyOpContext(-1, rune) : input.context(pos);
+		let flag = input.context(pos);
 		let pc = onepass.start;
 		let inst;
 		while (true) {
@@ -3135,8 +3282,8 @@ var OnePass = class OnePass {
 				default: throw new RE2JSInternalException("bad inst");
 			}
 			if (width === 0) break;
-			flag = Utils.emptyOpContext(rune, rune1);
 			pos += width;
+			flag = rune1 === -1 ? input.context(pos) : Utils.emptyOpContext(rune, rune1);
 			rune = rune1;
 			width = width1;
 			if (rune !== -1) {
@@ -3463,6 +3610,11 @@ var Regexp = class Regexp {
 *   stops visiting the remaining children.
 * - `leave(re, state)` after the last child; it returns the result for `re`.
 *
+* A state is created with a `result` property of its own, undefined until there is a result
+* (and handlers do the same for every property they test for absence). Read from an object
+* that lacks it, the property would be looked up on Object.prototype, where other code on the
+* page may have put one of that name (prototype pollution).
+*
 * Counted repetitions expand into one nesting level per copy, so the simplified tree can be
 * thousands of levels deep; recursion over it would overflow the JS stack, which has no fixed
 * relation to the parser's nesting limit. This walk keeps its frames on the heap instead.
@@ -3560,6 +3712,7 @@ var AhoCorasick = class {
 		}
 		this.fail = fail;
 		this.match = match;
+		this.maxLength = depth.reduce((a, b) => Math.max(a, b), 0);
 	}
 	next(node, u) {
 		let lo = this.childStart[node];
@@ -3586,17 +3739,26 @@ var AhoCorasick = class {
 		let node = 0;
 		for (let i = start; i < end; i++) {
 			node = this.advance(node, charSeq.charCodeAt(i));
-			if (this.match[node] === 1) return true;
+			if (this.match[node] === 1) return i + 1;
 		}
-		return false;
+		return -1;
 	}
 	searchUTF8(bytes, start, end) {
 		let node = 0;
 		for (let i = start; i < end; i++) {
 			node = this.advance(node, bytes[i]);
-			if (this.match[node] === 1) return true;
+			if (this.match[node] === 1) return i + 1;
 		}
-		return false;
+		return -1;
+	}
+};
+var PrefilterState = class {
+	constructor(slots) {
+		this.from = new Int32Array(slots).fill(-1);
+		this.at = new Int32Array(slots);
+	}
+	reset() {
+		this.from.fill(-1);
 	}
 };
 var Prefilter = class Prefilter {
@@ -3617,6 +3779,8 @@ var Prefilter = class Prefilter {
 		this.allExact = false;
 		this.ac16 = null;
 		this.ac8 = null;
+		this.slot = -1;
+		this.slots = 0;
 	}
 	automaton16() {
 		if (this.ac16 === null) {
@@ -3633,25 +3797,46 @@ var Prefilter = class Prefilter {
 		if (this.ac8 === null) this.ac8 = new AhoCorasick(this.subs.map((s) => s.bytes), 256);
 		return this.ac8;
 	}
-	eval(input, pos) {
+	eval(input, pos, state = null) {
 		switch (this.type) {
 			case Prefilter.Type.NONE: return true;
-			case Prefilter.Type.EXACT: return input.hasString(this, pos);
+			case Prefilter.Type.EXACT: return this.occursFrom(input, pos, state);
 			case Prefilter.Type.AND:
-				for (let i = 0; i < this.subs.length; i++) if (!this.subs[i].eval(input, pos)) return false;
+				for (let i = 0; i < this.subs.length; i++) if (!this.subs[i].eval(input, pos, state)) return false;
 				return true;
 			case Prefilter.Type.OR:
-				if (this.allExact) return input.hasAnyString(this, pos);
-				for (let i = 0; i < this.subs.length; i++) if (this.subs[i].eval(input, pos)) return true;
+				if (this.allExact) return this.occursFrom(input, pos, state);
+				for (let i = 0; i < this.subs.length; i++) if (this.subs[i].eval(input, pos, state)) return true;
 				return false;
 			default: return true;
 		}
+	}
+	occursFrom(input, pos, state) {
+		if (state === null) return (this.allExact ? input.indexOfAnyString(this, pos) : input.indexOfString(this, pos)) >= 0;
+		const from = state.from[this.slot];
+		if (from >= 0 && pos >= from) {
+			const at = state.at[this.slot];
+			if (at < 0 || pos <= at) return at >= 0;
+		}
+		const at = this.allExact ? input.indexOfAnyString(this, pos) : input.indexOfString(this, pos);
+		state.from[this.slot] = pos;
+		state.at[this.slot] = at;
+		return at >= 0;
 	}
 };
 var PrefilterTree = class PrefilterTree {
 	static build(re) {
 		if (!re) return new Prefilter(Prefilter.Type.NONE);
-		return RegexpWalker.walk(re, PrefilterTree.WALKER);
+		const root = RegexpWalker.walk(re, PrefilterTree.WALKER);
+		let slots = 0;
+		const stack = [root];
+		while (stack.length > 0) {
+			const node = stack.pop();
+			if (node.type === Prefilter.Type.EXACT || node.allExact) node.slot = slots++;
+			else for (const sub of node.subs) stack.push(sub);
+		}
+		root.slots = slots;
+		return root;
 	}
 	static WALKER = {
 		leaf: (re) => PrefilterTree.leaf(re),
@@ -3675,15 +3860,25 @@ var PrefilterTree = class PrefilterTree {
 	static enter(re) {
 		switch (re.op) {
 			case Regexp.Op.CAPTURE:
-			case Regexp.Op.PLUS: return { sub: null };
+			case Regexp.Op.PLUS: return {
+				result: void 0,
+				subs: null,
+				sub: null
+			};
 			case Regexp.Op.REPEAT:
-				if (re.min >= 1) return { sub: null };
+				if (re.min >= 1) return {
+					result: void 0,
+					subs: null,
+					sub: null
+				};
 				return { result: new Prefilter(Prefilter.Type.NONE) };
 			case Regexp.Op.CONCAT: return {
+				result: void 0,
 				pf: new Prefilter(Prefilter.Type.AND),
 				subs: []
 			};
 			case Regexp.Op.ALTERNATE: return {
+				result: void 0,
 				pf: new Prefilter(Prefilter.Type.OR),
 				subs: []
 			};
@@ -3691,7 +3886,7 @@ var PrefilterTree = class PrefilterTree {
 		}
 	}
 	static child(re, state, s) {
-		if (state.subs === void 0) {
+		if (state.subs === null) {
 			state.sub = s;
 			return;
 		}
@@ -3715,7 +3910,7 @@ var PrefilterTree = class PrefilterTree {
 		state.subs.push(s);
 	}
 	static leave(re, state) {
-		if (state.subs === void 0) return state.sub;
+		if (state.subs === null) return state.sub;
 		const pf = state.pf;
 		const seen = /* @__PURE__ */ new Set();
 		const subs = [];
@@ -4030,13 +4225,23 @@ const POSIX_GROUPS = /* @__PURE__ */ new Map([
 	["[:^xdigit:]", new CharGroup(-1, code17)]
 ]);
 // src/CharClass.js
+const cleanAtOfArray = /* @__PURE__ */ new WeakMap();
 /**
 * A "builder"-style helper class for manipulating character classes represented as an array of
 * pairs of runes [lo, hi], each denoting an inclusive interval.
 *
 * All methods mutate the internal state and return {@code this}, allowing operations to be chained.
+*
+* The array is a list, not a set: appending only merges a range with the last two, and
+* cleanClass() sorts and merges the rest. Go and re2j clean a class once, when it is complete,
+* so a class written as [\pL\pL\pL...] holds every range of \pL once per mention until then:
+* hundreds of megabytes for a few KB of pattern, in a class that ends up as one table, and no
+* limit of the parser sees the list while it grows. Here the list is cleaned whenever it has
+* doubled since it was last clean, so it never holds more than twice the ranges its set took
+* then (or MIN_CLEAN_LENGTH entries), and the cleaning costs a constant factor.
 */
 var CharClass = class CharClass {
+	static MIN_CLEAN_LENGTH = 4096;
 	static charClassToString(r, len) {
 		let result = "[";
 		for (let i = 0; i < len; i += 2) {
@@ -4067,17 +4272,18 @@ var CharClass = class CharClass {
 		/** @type {number[]|Int32Array} */
 		this.r = r;
 		this.len = r.length;
+		this.cleanAt = cleanAtOfArray.get(r) ?? Math.max(CharClass.MIN_CLEAN_LENGTH, 2 * this.len);
 	}
 	toArray() {
 		if (this.r instanceof Int32Array) return this.len === this.r.length ? this.r : this.r.subarray(0, this.len);
 		return new Int32Array(this.len === this.r.length ? this.r : this.r.slice(0, this.len));
 	}
 	toGrowableArray() {
-		if (Array.isArray(this.r)) {
-			this.r.length = this.len;
-			return this.r;
-		}
-		return Array.from(this.r.subarray(0, this.len));
+		let array = this.r;
+		if (Array.isArray(array)) array.length = this.len;
+		else array = Array.from(array.subarray(0, this.len));
+		cleanAtOfArray.set(array, this.cleanAt);
+		return array;
 	}
 	cleanClass() {
 		if (this.len < 4) return this;
@@ -4112,6 +4318,10 @@ var CharClass = class CharClass {
 				}
 			}
 		}
+		if (this.len >= this.cleanAt) {
+			this.cleanClass();
+			this.cleanAt = Math.max(CharClass.MIN_CLEAN_LENGTH, 2 * this.len);
+		}
 		this.r[this.len++] = lo;
 		this.r[this.len++] = hi;
 		return this;
@@ -4127,9 +4337,18 @@ var CharClass = class CharClass {
 			this.appendRange(Unicode.MAX_FOLD + 1, hi);
 			hi = Unicode.MAX_FOLD;
 		}
-		for (let c = lo; c <= hi; c++) {
-			this.appendRange(c, c);
-			for (let f = Unicode.simpleFold(c); f !== c; f = Unicode.simpleFold(f)) this.appendRange(f, f);
+		this.appendRange(lo, hi);
+		const { runes, start, partners } = Unicode.foldOrbits();
+		let i = 0;
+		let end = runes.length;
+		while (i < end) {
+			const mid = i + end >>> 1;
+			if (runes[mid] < lo) i = mid + 1;
+			else end = mid;
+		}
+		for (; i < runes.length && runes[i] <= hi; i++) for (let j = start[i]; j < start[i + 1]; j++) {
+			const f = partners[j];
+			if (f < lo || f > hi) this.appendRange(f, f);
 		}
 		return this;
 	}
@@ -4527,6 +4746,8 @@ var Parser = class Parser {
 		this.size = null;
 		this.nlb = 0;
 		this.groupDepth = 0;
+		this.posixFrom = -1;
+		this.posixEnd = -1;
 	}
 	newRegexp(op) {
 		let re = this.free;
@@ -5353,11 +5574,21 @@ var Parser = class Parser {
 		cc.appendGroup(g, (this.flags & RE2Flags.FOLD_CASE) !== 0);
 		return true;
 	}
+	posixClassEnd(pos) {
+		const str = this.wholeRegexp;
+		if (this.posixFrom < 0 || this.posixEnd >= 0 && pos > this.posixEnd) this.posixEnd = str.indexOf(":]", pos);
+		else if (pos < this.posixFrom) {
+			const i = str.substring(pos, this.posixFrom + 1).indexOf(":]");
+			if (i >= 0) this.posixEnd = pos + i;
+		} else return this.posixEnd;
+		this.posixFrom = pos;
+		return this.posixEnd;
+	}
 	parseNamedClass(t, cc) {
-		const cls = t.rest();
-		const i = cls.indexOf(":]");
-		if (i < 0) return false;
-		const name = cls.substring(0, i + 2);
+		const start = t.pos();
+		const end = this.posixClassEnd(start + 2);
+		if (end < 0) return false;
+		const name = this.wholeRegexp.substring(start, end + 2);
 		t.skipString(name);
 		const g = POSIX_GROUPS.has(name) ? POSIX_GROUPS.get(name) : null;
 		if (g === null) throw new RE2JSSyntaxException(Parser.ERR_INVALID_CHAR_RANGE, name);
@@ -5684,13 +5915,20 @@ var Compiler = class Compiler {
 			case Regexp.Op.NLB:
 			case Regexp.Op.STAR:
 			case Regexp.Op.PLUS:
-			case Regexp.Op.QUEST: return { sub: null };
+			case Regexp.Op.QUEST: return {
+				result: void 0,
+				sub: null
+			};
 			case Regexp.Op.CAPTURE: return {
+				result: void 0,
 				bra: this.cap(re.cap << 1),
 				sub: null
 			};
 			case Regexp.Op.CONCAT:
-			case Regexp.Op.ALTERNATE: return { f: null };
+			case Regexp.Op.ALTERNATE: return {
+				result: void 0,
+				f: null
+			};
 			default: throw new RE2JSCompileException("regexp: unhandled case in compile");
 		}
 	}
@@ -5744,20 +5982,29 @@ var Simplify = class Simplify {
 			case Regexp.Op.CAPTURE:
 			case Regexp.Op.STAR:
 			case Regexp.Op.PLUS:
-			case Regexp.Op.QUEST: return { sub: null };
+			case Regexp.Op.QUEST: return {
+				result: void 0,
+				subs: null,
+				sub: null
+			};
 			case Regexp.Op.CONCAT:
 			case Regexp.Op.ALTERNATE: return {
+				result: void 0,
 				subs: [],
 				changed: false
 			};
 			case Regexp.Op.REPEAT:
 				if (re.min === 0 && re.max === 0) return { result: new Regexp(Regexp.Op.EMPTY_MATCH) };
-				return { sub: null };
+				return {
+					result: void 0,
+					subs: null,
+					sub: null
+				};
 			default: return { result: re };
 		}
 	}
 	static child(re, state, nsub, i) {
-		if (state.subs === void 0) {
+		if (state.subs === null) {
 			state.sub = nsub;
 			return;
 		}
@@ -5938,8 +6185,8 @@ var RE2 = class RE2 {
 		let re = Parser.parse(expr, mode);
 		const maxCap = re.maxCap();
 		const namedGroups = re.namedGroups;
-		re = Simplify.simplify(re);
 		const prefilter = PrefilterTree.build(re);
+		re = Simplify.simplify(re);
 		const prog = Compiler.compileRegexp(re);
 		const re2 = new RE2(expr, prog, maxCap, longest);
 		re2.prefilter = prefilter.type === Prefilter.Type.NONE ? null : prefilter;
@@ -5999,6 +6246,10 @@ var RE2 = class RE2 {
 			if (input.index(this, 0) !== 0) return null;
 			matchStart = 0;
 			matchEnd = pLen;
+		} else if (anchor === RE2Flags.ANCHOR_POS) {
+			if (input.index(this, pos) !== 0) return null;
+			matchStart = pos;
+			matchEnd = pos + pLen;
 		}
 		if (matchStart < 0) return null;
 		if (ncap > 0) {
@@ -6012,10 +6263,13 @@ var RE2 = class RE2 {
 	createLookbehindState() {
 		return this.prog.numLb > 0 ? new LookbehindState(this.prog) : null;
 	}
-	executeEngine(input, pos, anchor, ncap, lbState = null) {
+	createPrefilterState() {
+		return this.prefilter !== null ? new PrefilterState(this.prefilter.slots) : null;
+	}
+	executeEngine(input, pos, anchor, ncap, lbState = null, pfState = null) {
 		if (this.prefixComplete && (ncap === 0 || this.numSubexp === 0)) return this.matchPrefixComplete(input, pos, anchor, ncap);
-		if (this.prefilter !== null && anchor === RE2Flags.UNANCHORED) {
-			if (!this.prefilter.eval(input, pos)) return null;
+		if (this.prefilter !== null && anchor === RE2Flags.UNANCHORED && (pos === 0 || pfState !== null)) {
+			if (!this.prefilter.eval(input, pos, pfState)) return null;
 		}
 		if (this.onepass !== null) return OnePass.execute(this, input, pos, anchor, ncap);
 		if (ncap > 0) {
@@ -6087,10 +6341,15 @@ var RE2 = class RE2 {
 		}
 		return this.matchMachineInput(input, start, end, anchor, ngroup, lbState);
 	}
-	matchMachineInput(input, start, end, anchor, ngroup, lbState = null) {
+	submatches(input, start, end, contextEnd, anchor, ngroup, lbState = null) {
+		const machineInput = input.isUTF16Encoding() ? MachineInput.fromUTF16(input.asCharSequence(), 0, end, contextEnd) : MachineInput.fromUTF8(input.asBytes(), 0, end, contextEnd);
+		const at = anchor === RE2Flags.ANCHOR_BOTH ? anchor : RE2Flags.ANCHOR_POS;
+		return this.executeEngine(machineInput, start, at, 2 * ngroup, lbState);
+	}
+	matchMachineInput(input, start, end, anchor, ngroup, lbState = null, pfState = null) {
 		if (start > end) return [false, null];
 		const machineInput = input.isUTF16Encoding() ? MachineInput.fromUTF16(input.asCharSequence(), 0, end) : MachineInput.fromUTF8(input.asBytes(), 0, end);
-		const groupMatch = this.executeEngine(machineInput, start, anchor, 2 * ngroup, lbState);
+		const groupMatch = this.executeEngine(machineInput, start, anchor, 2 * ngroup, lbState, pfState);
 		if (groupMatch === null) return [false, null];
 		return [true, groupMatch];
 	}
@@ -6128,9 +6387,10 @@ var RE2 = class RE2 {
 		let out = "";
 		const input = MachineInput.fromUTF16(src);
 		const lbState = this.createLookbehindState();
+		const pfState = this.createPrefilterState();
 		let numReplaces = 0;
 		while (searchPos <= src.length) {
-			const a = this.executeEngine(input, searchPos, RE2Flags.UNANCHORED, 2, lbState);
+			const a = this.executeEngine(input, searchPos, RE2Flags.UNANCHORED, 2, lbState, pfState);
 			if (a === null || a.length === 0) break;
 			out += src.substring(lastMatchEnd, a[0]);
 			if (a[1] > lastMatchEnd || a[0] === 0) {
@@ -6165,8 +6425,9 @@ var RE2 = class RE2 {
 		let i = 0;
 		let prevMatchEnd = -1;
 		const lbState = this.createLookbehindState();
+		const pfState = this.createPrefilterState();
 		while (i < n && pos <= end) {
-			const matches = this.executeEngine(input, pos, RE2Flags.UNANCHORED, this.prog.numCap, lbState);
+			const matches = this.executeEngine(input, pos, RE2Flags.UNANCHORED, this.prog.numCap, lbState, pfState);
 			if (matches === null || matches.length === 0) break;
 			let accept = true;
 			if (matches[1] === pos) {
@@ -6405,6 +6666,7 @@ var RE2Set = class RE2Set {
 			RE2Set.ANCHOR_BOTH
 		].includes(anchor)) throw new RE2JSFlagsException("The anchor should be RE2Set.UNANCHORED, RE2Set.ANCHOR_START or RE2Set.ANCHOR_BOTH");
 		Utils.checkFlags(flags);
+		if (typeof maxMem !== "number" || Number.isNaN(maxMem) || maxMem < 0) throw new TypeError(`maxMem must be a number of bytes, not ${typeof maxMem === "number" ? maxMem : Utils.typeName(maxMem)}`);
 		this.anchor = anchor;
 		this.jsFlags = flags;
 		this.maxMem = maxMem;
@@ -6427,6 +6689,7 @@ var RE2Set = class RE2Set {
 	add(pattern) {
 		if (this.prog) throw new RE2JSCompileException("Cannot add patterns after compile");
 		Utils.checkPattern(pattern);
+		pattern = Utils.toText(pattern);
 		let fregex = pattern;
 		if ((this.jsFlags & PublicFlags.CASE_INSENSITIVE) !== 0) fregex = `(?i)${fregex}`;
 		if ((this.jsFlags & PublicFlags.DOTALL) !== 0) fregex = `(?s)${fregex}`;
@@ -6538,7 +6801,8 @@ var TranslateRegExpString = class TranslateRegExpString {
 			unicodeSets = data.unicodeSets === true;
 			data = data.source;
 		}
-		if (typeof data !== "string") return data;
+		if (!Utils.isString(data)) return data;
+		data = Utils.toText(data);
 		let result = "";
 		let changed = false;
 		let size = data.length;
@@ -6885,6 +7149,7 @@ var RE2JS = class RE2JS {
 	static compile(regex, flags = 0) {
 		Utils.checkPattern(regex);
 		Utils.checkFlags(flags);
+		regex = Utils.toText(regex);
 		let fregex = regex;
 		if ((flags & RE2JS.CASE_INSENSITIVE) !== 0) fregex = `(?i)${fregex}`;
 		if ((flags & RE2JS.DOTALL) !== 0) fregex = `(?s)${fregex}`;
@@ -7020,11 +7285,14 @@ var RE2JS = class RE2JS {
 	* {@code limit > 0}, at most limit strings are returned. The final string contains the remainder
 	* of the input, possibly including additional matches of the pattern.
 	*
-	* @param {string} input the input string to be split
-	* @param {number} [limit=0] the limit
+	* @param {string|number[]|Uint8Array} input the input string or byte array to be split
+	* @param {number} [limit=0] the limit, an integer: at most that many pieces if it is positive;
+	*   as many as there are otherwise, without trailing empty strings if it is 0
+	* @throws {TypeError} if the limit is not an integer
 	* @returns {string[]} the split strings
 	*/
 	split(input, limit = 0) {
+		if (!Number.isInteger(limit)) throw new TypeError(`The limit must be an integer, not ${typeof limit === "number" ? limit : Utils.typeName(limit)}`);
 		const m = this.matcher(input);
 		const result = [];
 		let emptiesSkipped = 0;
@@ -7141,7 +7409,8 @@ function re(stringsOrFlags, ...values) {
 		const pattern = String.raw(stringsOrFlags, ...values);
 		return RE2JS.compile(pattern);
 	}
-	const flags = typeof stringsOrFlags === "number" ? stringsOrFlags : 0;
+	const flags = stringsOrFlags === void 0 ? 0 : stringsOrFlags;
+	Utils.checkFlags(flags);
 	return (strings, ...tagValues) => {
 		const pattern = String.raw(strings, ...tagValues);
 		return RE2JS.compile(pattern, flags);
