@@ -34,7 +34,6 @@ namespace PythonPlugin
             UpdateUI( );
         }
 
-
         void UpdateUI( )
         {
             if( !IsFullyLoaded ) return;
@@ -47,18 +46,20 @@ namespace PythonPlugin
                 bool is_re = Options.Module == ModuleEnum.re;
                 bool is_regex = Options.Module == ModuleEnum.regex;
                 bool is_real = Options.Module == ModuleEnum.real_regex;
+                bool is_corvus_ecma = Options.Module == ModuleEnum.corvus_ecma262;
 
+                pnlCommon.Display( is_re || is_regex || is_real );
                 LOCALE.Display( is_re || is_regex );
                 pnlAdditional.Display( is_regex );
                 FALLBACK.Display( is_real );
                 pnlLimits.Display( is_real );
+                pnlCorvusEcma.Display( is_corvus_ecma );
             }
             finally
             {
                 --ChangeCounter;
             }
         }
-
 
         void Notify( bool preferImmediateReaction )
         {
@@ -67,7 +68,6 @@ namespace PythonPlugin
 
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
-
 
         private void CheckBox_Changed( object sender, RoutedEventArgs e )
         {
@@ -79,7 +79,7 @@ namespace PythonPlugin
             Notify( preferImmediateReaction: false );
         }
 
-        private void cbxModule_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
@@ -94,15 +94,5 @@ namespace PythonPlugin
             UpdateUI( );
         }
 
-        internal string? GetSelectedModuleTitle( )
-        {
-            return Options.Module switch
-            {
-                ModuleEnum.re => "re",
-                ModuleEnum.regex => "regex",
-                ModuleEnum.real_regex => "real",
-                _ => "unknown"
-            };
-        }
     }
 }

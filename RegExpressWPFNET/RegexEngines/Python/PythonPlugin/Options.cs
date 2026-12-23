@@ -6,6 +6,7 @@ enum ModuleEnum
     re,
     regex,
     real_regex,
+    corvus_ecma262,
 }
 
 class Options
@@ -44,10 +45,17 @@ class Options
     public string? lookaround_length { get; set; }
     public string? dfa_memory { get; set; }
 
+    // "corvus-ecma262"
+
+    public bool d { get; set; }
+    public bool g { get; set; }
+    public bool v { get; set; }
+    public bool y { get; set; }
+    public string? unicode_version { get; set; }
+
     // many
 
     public bool fullmatch { get; set; }
-
 
 
     public Options Clone( )
