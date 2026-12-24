@@ -9,6 +9,7 @@ enum PackageEnum
     reggie,
     joni,
     regulator,
+    corvus_ecma262,
 }
 
 enum KindEnum
@@ -27,6 +28,16 @@ enum ByteFrequenciesEnum
     uniform,
     englishText,
     json,
+}
+
+enum UnicodeVersionEnum
+{
+    None,
+    DEFAULT,
+    V13,
+    V17,
+    V18,
+    LATEST
 }
 
 class Options
@@ -98,6 +109,14 @@ class Options
     public string? MaxMemory { get; set; }
     public string? NestLimit { get; set; }
     public string? Escape { get; set; }
+
+    // Corvus
+
+    public UnicodeVersionEnum UnicodeVersion { get; set; } = UnicodeVersionEnum.DEFAULT;
+    public bool d { get; set; }
+    public bool g { get; set; }
+    public bool y { get; set; }
+    public string? timeout { get; set; }
 
     public Options Clone( )
     {

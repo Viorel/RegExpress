@@ -121,6 +121,11 @@ class Engine : RegexEngine
             //new FeatureMatrixVariant("Regulator (java v)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = false, UNICODE_CHARACTER_CLASS = true } }),
             new FeatureMatrixVariant("Regulator (“java uv”)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.Java, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = true } }),
             //new FeatureMatrixVariant("Regulator (Trino Joni)", new Engine( ) { Options = new Options { Package = PackageEnum.regulator, Kind = KindEnum.TrinoJoni } }),
+
+            //new FeatureMatrixVariant("corvus-ecma", new Engine( ) { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, UNICODE_CASE = false, UNICODE_CHARACTER_CLASS = false } }),
+            //new FeatureMatrixVariant("corvus-ecma (“u”)", new Engine( ) { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, UNICODE_CASE = true, UNICODE_CHARACTER_CLASS = false } }),
+            new FeatureMatrixVariant("corvus-ecma (“v”)", new Engine( ) { Options = new Options { Package = PackageEnum.corvus_ecma262, d = true, g = true, UNICODE_CASE = false, UNICODE_CHARACTER_CLASS = true } }),
+
         ];
     }
 
@@ -142,6 +147,8 @@ class Engine : RegexEngine
 
     public override void SetStickyMode( bool yes )
     {
+        Options.y = yes;
+        if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
     }
 
     public override RegexSubengine GetSubengine( )
@@ -154,6 +161,7 @@ class Engine : RegexEngine
             PackageEnum.reggie => new SubengineReggie( Options ),
             PackageEnum.joni => new SubengineJoni( Options ),
             PackageEnum.regulator => new SubengineRegulator( Options ),
+            PackageEnum.corvus_ecma262 => new SubengineCorvusEcma262( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

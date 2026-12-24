@@ -72,7 +72,8 @@ The following engines are included:
   * [_SafeRE_](https://github.com/eaftan/safere) 1.2.0,
   * [_Reggie_](https://github.com/DataDog/java-reggie) 0.5.0,
   * [_Joni_](https://github.com/jruby/joni) 2.2.12,
-  * [_regulator_](https://github.com/airlift/regulator) 2.4.
+  * [_regulator_](https://github.com/airlift/regulator) 2.4,
+  * [_corvus-regex-ecma262_](https://github.com/corvus-dotnet/corvus-regex-ecma262-java) 0.1.4.
 * [**Python**](https://www.python.org/) 3.15.3:
   * _re_,
   * [_regex_](https://pypi.org/project/regex) 2026.12.19,

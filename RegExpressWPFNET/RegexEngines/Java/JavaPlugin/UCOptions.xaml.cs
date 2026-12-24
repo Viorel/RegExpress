@@ -77,6 +77,7 @@ namespace JavaPlugin
                 bool is_reggie = package == PackageEnum.reggie;
                 bool is_joni = package == PackageEnum.joni;
                 bool is_regulator = package == PackageEnum.regulator;
+                bool is_corvus_ecma262 = package == PackageEnum.corvus_ecma262;
 
                 pnlCommon.Display( is_regex || is_re2j || is_safere || is_reggie );
 
@@ -102,6 +103,7 @@ namespace JavaPlugin
                 pnlRegulatorJava.Display( is_regulator && Options.Kind == KindEnum.Java );
                 pnlRegulatorTrinoJoni.Display( is_regulator && Options.Kind == KindEnum.TrinoJoni );
                 pnlRegulatorTrinoLike.Display( is_regulator && Options.Kind == KindEnum.TrinoLike );
+                pnlCorvusEcma.Display( is_corvus_ecma262 );
             }
             finally
             {
