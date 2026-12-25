@@ -403,8 +403,8 @@ class SubengineZigRegex( Options options ) : RegexSubengine
 
             EmptyConstruct = false,
             EmptyConstructX = false,
-            EmptySet = !unicode_sets,
-            EmptySetAny = !unicode_sets,
+            EmptySet = true,
+            EmptySetAny = true,
 
             Unicode_Class_Dot = true,
             Unicode_Class_wW = false,

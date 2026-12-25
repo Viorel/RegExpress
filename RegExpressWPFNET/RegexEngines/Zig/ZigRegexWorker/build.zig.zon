@@ -61,8 +61,8 @@
         //},
 
         .zig_regex = .{
-            .url = "https://github.com/zig-utils/zig-regex/archive/refs/tags/v0.5.0.zip",
-            .hash = "zig_regex-0.5.0-omky0dw1JgBjwcWg0HZiuEa0TNxkaAjhPIwC5u7_rH25",
+            .url = "https://github.com/zig-utils/zig-regex/archive/refs/tags/v0.5.4.zip",
+            .hash = "zig_regex-0.5.4-omky0WwMLAB1d7YI_CCMShnD-Qq4NhwXA6so9RQylrKf",
         },
 
     },
