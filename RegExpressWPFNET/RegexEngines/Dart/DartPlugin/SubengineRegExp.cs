@@ -46,28 +46,6 @@ class SubengineRegExp( Options options ) : RegexSubengine
         public required string?[] ng { get; set; }
     }
 
-    public class RelaxedJsonConverter : System.Text.Json.Serialization.JsonConverter<string>
-    {
-        public override string Read( ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options )
-        {
-            try
-            {
-                return reader.GetString( )!;
-            }
-            catch( InvalidOperationException )
-            {
-                return System.Text.Encoding.UTF8.GetString( reader.ValueSpan );
-
-                // incomplete surrogate pairs are returned as lowercase hexadecimal codes preceded by "\\u"
-            }
-        }
-
-        public override void Write( Utf8JsonWriter writer, string value, JsonSerializerOptions options )
-        {
-            writer.WriteStringValue( value );
-        }
-    }
-
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
         Debug.Assert( options.package == PackageEnum.RegExp );
@@ -99,17 +77,12 @@ class SubengineRegExp( Options options ) : RegexSubengine
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-        JsonSerializerOptions json_options = new( )
-        {
-            Converters = { new RelaxedJsonConverter( ) },
-        };
-
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( output, json_options );
+        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( output );
 #else
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( ph.OutputStream, json_options );
+        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response." );
