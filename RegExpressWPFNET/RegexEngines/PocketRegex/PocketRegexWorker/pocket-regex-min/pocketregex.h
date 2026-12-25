@@ -1,0 +1,3147 @@
+/*
+ * PocketRegex - small, fast, portable regular expressions in C.
+ * Single header, stb-style. Perl's syntax (that is, PCRE's); UTF-8.
+ *
+ * Usage:
+ *     #define PR_IMPLEMENTATION       // in exactly ONE .c file
+ *     #include "pocketregex.h"
+ *
+ *     pr_error err;
+ *     pr_regex *re = pr_compile("(\\w+)@(\\w+)", (size_t)-1, 0, &err);
+ *     if (!re) printf("%s, at %zu\n", err.msg, err.offset);
+ *
+ *     pr_span m[10];                                  // the match, then its groups
+ *     if (pr_match(re, text, len, 0, m, 10, 0) > 0)   // the first one
+ *         printf("%.*s\n", (int)(m[1].end - m[1].start), text + m[1].start);
+ *
+ *     pr_iter it = pr_begin(re, text, len);           // ...or all of them
+ *     while (pr_next(&it, m, 10) > 0) ...
+ *
+ *     char *s = pr_replace(re, text, len, "$2 at $1", (size_t)-1, 0, &slen);  // free() it
+ *     pr_free(re);
+ *
+ * Options (define before including):
+ *     PR_STATIC               make every function static (single-TU use)
+ *     PR_NO_SCRIPTS           leave out \p{Greek} & co. (~10K of tables)
+ *     PR_MAX_NESTING          how deep groups may nest (default 250)
+ *     PR_STEP_LIMIT           how many times it may go back, before giving up
+ *                             with PR_ELIMIT (default 10,000,000 - only for
+ *                             patterns that need it: see pr_match)
+ *     PR_MALLOC, PR_REALLOC, PR_FREE   the allocator (default: stdlib's)
+ *
+ * MIT License
+ * Copyright (c) 2026 Yanis Zafirópulos
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to
+ * deal in the Software without restriction, including without limitation the
+ * rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ * sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
+
+#ifndef POCKETREGEX_H
+#define POCKETREGEX_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define PR_VERSION "0.1.0"
+
+#ifdef PR_STATIC
+#  define PR_API static
+#  define PR_DEF static
+#else
+#  define PR_API extern
+#  define PR_DEF
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* compiling: or'ed together (most of them can be in the pattern, too: "(?i)...") */
+enum {
+    PR_CASELESS   = 1,      /* (?i) A is a, É is é                           */
+    PR_MULTILINE  = 2,      /* (?m) ^ & $: at every line                     */
+    PR_DOTALL     = 4,      /* (?s) . is a newline, too                      */
+    PR_EXTENDED   = 8,      /* (?x) spaces & # comments: ignored             */
+    PR_UNGREEDY   = 16,     /* (?U) * is lazy, *? isn't                      */
+    PR_NO_CAPTURE = 32,     /* (?n) (...) is just (?:...) - but not (?<x>...) */
+    PR_DUPNAMES   = 64,     /* (?J) groups may have the same name            */
+    PR_UCP        = 128,    /* \w, \d, \s, \b, [:alpha:]...: Unicode's       */
+    PR_BYTES      = 256,    /* not UTF-8: every byte is a character          */
+    PR_ANCHORED   = 512,    /* only where we start looking                   */
+    PR_DOLLAR_END = 1024,   /* $: only at the very end, not before a last \n */
+    PR_LITERAL    = 2048,   /* no syntax: just that text                     */
+    PR_EXTENDED_MORE = 4096 /* (?xx) PR_EXTENDED - & spaces in [...], too    */
+};
+
+/* matching: or'ed together */
+enum {
+    PR_AT_START   = 1,      /* only right there, at `from`                   */
+    PR_NOT_EMPTY  = 2,      /* an empty match doesn't count                  */
+    PR_NOT_EMPTY_AT_START = 4,      /* ...unless it's further on             */
+    PR_NOT_BOL    = 8,      /* ^: not at the start of the text               */
+    PR_NOT_EOL    = 16      /* $: not at the end of it                       */
+};
+
+/* what pr_match & co. give, when it's not how many groups there are */
+enum {
+    PR_NONE   =  0,         /* no match                                      */
+    PR_ELIMIT = -1,         /* it went back too many times (PR_STEP_LIMIT)   */
+    PR_ENOMEM = -2
+};
+
+typedef struct pr_regex pr_regex;
+
+typedef struct pr_error {
+    const char *msg;        /* NULL: no error                                */
+    size_t offset;          /* (in the pattern)                              */
+} pr_error;
+
+typedef struct pr_span {
+    ptrdiff_t start, end;   /* in bytes - (-1, -1): a group that's not there */
+} pr_span;
+
+/* pattern: len bytes (or (size_t)-1: up to the NUL) - NULL: there's something
+ * wrong with it (what, in err - which may be NULL). A compiled pattern never
+ * changes: it may be used by any number of threads at the same time */
+PR_API pr_regex *pr_compile(const char *pattern, size_t len, unsigned flags, pr_error *err);
+PR_API void pr_free(pr_regex *re);
+
+/* the first match, from `from` on (^ & lookbehinds do see what's before it):
+ * how many spans it has (1 + its groups) - PR_NONE, or an error. The first
+ * `max` of them end up in spans.
+ *
+ * Patterns that go back forever elsewhere - (a+)+$ - don't: once they've been
+ * at it for a while, what's already failed is written down. PR_ELIMIT: only for
+ * the ones where that's not possible (with backreferences, lookarounds, atomic
+ * groups or recursion) */
+PR_API int pr_match(const pr_regex *re, const char *text, size_t len, size_t from,
+                    pr_span *spans, int max, unsigned flags);
+/* just: is there one? */
+PR_API int pr_test(const pr_regex *re, const char *text, size_t len);
+
+/* all of them, one after the other (as Perl's /g: an empty match is fine, but
+ * not right after itself) */
+typedef struct pr_iter {
+    const pr_regex *re;
+    const char *text;
+    size_t len, from;
+    int empty;              /* (was the last one empty?)                     */
+} pr_iter;
+PR_API pr_iter pr_begin(const pr_regex *re, const char *text, size_t len);
+PR_API int pr_next(pr_iter *it, pr_span *spans, int max);
+
+/* how many groups; & the ones with a name: how many, each one's (& which group
+ * it is) - or which group is called that (-1: none) */
+PR_API int pr_group_count(const pr_regex *re);
+PR_API int pr_name_count(const pr_regex *re);
+PR_API const char *pr_name(const pr_regex *re, int i, int *group);
+PR_API int pr_group(const pr_regex *re, const char *name, size_t len);
+
+/* every match (PR_ONCE: just the first), replaced: $1, ${1}, $name, ${name},
+ * $0 or $& (all of it), $$ (a $) - malloc'ed & NUL-terminated: free() it.
+ * NULL: an error (*out: PR_ELIMIT or PR_ENOMEM, as a size_t) */
+enum { PR_ONCE = 1, PR_VERBATIM = 2 /* `with`: as it is, no $s */ };
+PR_API char *pr_replace(const pr_regex *re, const char *text, size_t len,
+                        const char *with, size_t wlen, unsigned flags, size_t *out);
+/* text, as a pattern that matches just that - free() it */
+PR_API char *pr_escape(const char *text, size_t len, size_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* POCKETREGEX_H */
+
+/* ========================================================================== */
+#if defined(PR_IMPLEMENTATION) && !defined(POCKETREGEX_IMPLEMENTED)
+#define POCKETREGEX_IMPLEMENTED
+
+#include <stdlib.h>
+#include <string.h>
+#include <limits.h>
+
+#ifndef PR_MALLOC
+#  define PR_MALLOC  malloc
+#  define PR_REALLOC realloc
+#  define PR_FREE    free
+#endif
+#ifndef PR_MAX_NESTING
+#  define PR_MAX_NESTING 250
+#endif
+#ifndef PR_STEP_LIMIT
+#  define PR_STEP_LIMIT 10000000
+#endif
+#define PR_MAX_CODE  1000000        /* instructions                          */
+#ifndef PR_PATIENCE
+#  define PR_PATIENCE  20000        /* how many times back, before we write down where we've been */
+#endif
+
+/* >>> generated (tools/gen_tables.py) */
+/* Unicode 16.0.0: each one, where it starts << 8 | what it is, from there on */
+static const uint32_t pr_categories[4099] = {
+    0x0,0x201d,0x2115,0x2417,0x2515,0x2816,0x2912,0x2a15,0x2b19,0x2c15,
+    0x2d11,0x2e15,0x300d,0x3a15,0x3c19,0x3f15,0x4109,0x5b16,0x5c15,0x5d12,
+    0x5e18,0x5f10,0x6018,0x6105,0x7b16,0x7c19,0x7d12,0x7e19,0x7f00,0xa01d,
+    0xa115,0xa217,0xa61a,0xa715,0xa818,0xa91a,0xaa07,0xab14,0xac19,0xad01,
+    0xae1a,0xaf18,0xb01a,0xb119,0xb20f,0xb418,0xb505,0xb615,0xb818,0xb90f,
+    0xba07,0xbb13,0xbc0f,0xbf15,0xc009,0xd719,0xd809,0xdf05,0xf719,0xf805,
+    0x10009,0x10105,0x10209,0x10305,0x10409,0x10505,0x10609,0x10705,0x10809,0x10905,
+    0x10a09,0x10b05,0x10c09,0x10d05,0x10e09,0x10f05,0x11009,0x11105,0x11209,0x11305,
+    0x11409,0x11505,0x11609,0x11705,0x11809,0x11905,0x11a09,0x11b05,0x11c09,0x11d05,
+    0x11e09,0x11f05,0x12009,0x12105,0x12209,0x12305,0x12409,0x12505,0x12609,0x12705,
+    0x12809,0x12905,0x12a09,0x12b05,0x12c09,0x12d05,0x12e09,0x12f05,0x13009,0x13105,
+    0x13209,0x13305,0x13409,0x13505,0x13609,0x13705,0x13909,0x13a05,0x13b09,0x13c05,
+    0x13d09,0x13e05,0x13f09,0x14005,0x14109,0x14205,0x14309,0x14405,0x14509,0x14605,
+    0x14709,0x14805,0x14a09,0x14b05,0x14c09,0x14d05,0x14e09,0x14f05,0x15009,0x15105,
+    0x15209,0x15305,0x15409,0x15505,0x15609,0x15705,0x15809,0x15905,0x15a09,0x15b05,
+    0x15c09,0x15d05,0x15e09,0x15f05,0x16009,0x16105,0x16209,0x16305,0x16409,0x16505,
+    0x16609,0x16705,0x16809,0x16905,0x16a09,0x16b05,0x16c09,0x16d05,0x16e09,0x16f05,
+    0x17009,0x17105,0x17209,0x17305,0x17409,0x17505,0x17609,0x17705,0x17809,0x17a05,
+    0x17b09,0x17c05,0x17d09,0x17e05,0x18109,0x18305,0x18409,0x18505,0x18609,0x18805,
+    0x18909,0x18c05,0x18e09,0x19205,0x19309,0x19505,0x19609,0x19905,0x19c09,0x19e05,
+    0x19f09,0x1a105,0x1a209,0x1a305,0x1a409,0x1a505,0x1a609,0x1a805,0x1a909,0x1aa05,
+    0x1ac09,0x1ad05,0x1ae09,0x1b005,0x1b109,0x1b405,0x1b509,0x1b605,0x1b709,0x1b905,
+    0x1bb07,0x1bc09,0x1bd05,0x1c007,0x1c409,0x1c508,0x1c605,0x1c709,0x1c808,0x1c905,
+    0x1ca09,0x1cb08,0x1cc05,0x1cd09,0x1ce05,0x1cf09,0x1d005,0x1d109,0x1d205,0x1d309,
+    0x1d405,0x1d509,0x1d605,0x1d709,0x1d805,0x1d909,0x1da05,0x1db09,0x1dc05,0x1de09,
+    0x1df05,0x1e009,0x1e105,0x1e209,0x1e305,0x1e409,0x1e505,0x1e609,0x1e705,0x1e809,
+    0x1e905,0x1ea09,0x1eb05,0x1ec09,0x1ed05,0x1ee09,0x1ef05,0x1f109,0x1f208,0x1f305,
+    0x1f409,0x1f505,0x1f609,0x1f905,0x1fa09,0x1fb05,0x1fc09,0x1fd05,0x1fe09,0x1ff05,
+    0x20009,0x20105,0x20209,0x20305,0x20409,0x20505,0x20609,0x20705,0x20809,0x20905,
+    0x20a09,0x20b05,0x20c09,0x20d05,0x20e09,0x20f05,0x21009,0x21105,0x21209,0x21305,
+    0x21409,0x21505,0x21609,0x21705,0x21809,0x21905,0x21a09,0x21b05,0x21c09,0x21d05,
+    0x21e09,0x21f05,0x22009,0x22105,0x22209,0x22305,0x22409,0x22505,0x22609,0x22705,
+    0x22809,0x22905,0x22a09,0x22b05,0x22c09,0x22d05,0x22e09,0x22f05,0x23009,0x23105,
+    0x23209,0x23305,0x23a09,0x23c05,0x23d09,0x23f05,0x24109,0x24205,0x24309,0x24705,
+    0x24809,0x24905,0x24a09,0x24b05,0x24c09,0x24d05,0x24e09,0x24f05,0x29407,0x29505,
+    0x2b006,0x2c218,0x2c606,0x2d218,0x2e006,0x2e518,0x2ec06,0x2ed18,0x2ee06,0x2ef18,
+    0x3000c,0x37009,0x37105,0x37209,0x37305,0x37406,0x37518,0x37609,0x37705,0x37802,
+    0x37a06,0x37b05,0x37e15,0x37f09,0x38002,0x38418,0x38609,0x38715,0x38809,0x38b02,
+    0x38c09,0x38d02,0x38e09,0x39005,0x39109,0x3a202,0x3a309,0x3ac05,0x3cf09,0x3d005,
+    0x3d209,0x3d505,0x3d809,0x3d905,0x3da09,0x3db05,0x3dc09,0x3dd05,0x3de09,0x3df05,
+    0x3e009,0x3e105,0x3e209,0x3e305,0x3e409,0x3e505,0x3e609,0x3e705,0x3e809,0x3e905,
+    0x3ea09,0x3eb05,0x3ec09,0x3ed05,0x3ee09,0x3ef05,0x3f409,0x3f505,0x3f619,0x3f709,
+    0x3f805,0x3f909,0x3fb05,0x3fd09,0x43005,0x46009,0x46105,0x46209,0x46305,0x46409,
+    0x46505,0x46609,0x46705,0x46809,0x46905,0x46a09,0x46b05,0x46c09,0x46d05,0x46e09,
+    0x46f05,0x47009,0x47105,0x47209,0x47305,0x47409,0x47505,0x47609,0x47705,0x47809,
+    0x47905,0x47a09,0x47b05,0x47c09,0x47d05,0x47e09,0x47f05,0x48009,0x48105,0x4821a,
+    0x4830c,0x4880b,0x48a09,0x48b05,0x48c09,0x48d05,0x48e09,0x48f05,0x49009,0x49105,
+    0x49209,0x49305,0x49409,0x49505,0x49609,0x49705,0x49809,0x49905,0x49a09,0x49b05,
+    0x49c09,0x49d05,0x49e09,0x49f05,0x4a009,0x4a105,0x4a209,0x4a305,0x4a409,0x4a505,
+    0x4a609,0x4a705,0x4a809,0x4a905,0x4aa09,0x4ab05,0x4ac09,0x4ad05,0x4ae09,0x4af05,
+    0x4b009,0x4b105,0x4b209,0x4b305,0x4b409,0x4b505,0x4b609,0x4b705,0x4b809,0x4b905,
+    0x4ba09,0x4bb05,0x4bc09,0x4bd05,0x4be09,0x4bf05,0x4c009,0x4c205,0x4c309,0x4c405,
+    0x4c509,0x4c605,0x4c709,0x4c805,0x4c909,0x4ca05,0x4cb09,0x4cc05,0x4cd09,0x4ce05,
+    0x4d009,0x4d105,0x4d209,0x4d305,0x4d409,0x4d505,0x4d609,0x4d705,0x4d809,0x4d905,
+    0x4da09,0x4db05,0x4dc09,0x4dd05,0x4de09,0x4df05,0x4e009,0x4e105,0x4e209,0x4e305,
+    0x4e409,0x4e505,0x4e609,0x4e705,0x4e809,0x4e905,0x4ea09,0x4eb05,0x4ec09,0x4ed05,
+    0x4ee09,0x4ef05,0x4f009,0x4f105,0x4f209,0x4f305,0x4f409,0x4f505,0x4f609,0x4f705,
+    0x4f809,0x4f905,0x4fa09,0x4fb05,0x4fc09,0x4fd05,0x4fe09,0x4ff05,0x50009,0x50105,
+    0x50209,0x50305,0x50409,0x50505,0x50609,0x50705,0x50809,0x50905,0x50a09,0x50b05,
+    0x50c09,0x50d05,0x50e09,0x50f05,0x51009,0x51105,0x51209,0x51305,0x51409,0x51505,
+    0x51609,0x51705,0x51809,0x51905,0x51a09,0x51b05,0x51c09,0x51d05,0x51e09,0x51f05,
+    0x52009,0x52105,0x52209,0x52305,0x52409,0x52505,0x52609,0x52705,0x52809,0x52905,
+    0x52a09,0x52b05,0x52c09,0x52d05,0x52e09,0x52f05,0x53002,0x53109,0x55702,0x55906,
+    0x55a15,0x56005,0x58915,0x58a11,0x58b02,0x58d1a,0x58f17,0x59002,0x5910c,0x5be11,
+    0x5bf0c,0x5c015,0x5c10c,0x5c315,0x5c40c,0x5c615,0x5c70c,0x5c802,0x5d007,0x5eb02,
+    0x5ef07,0x5f315,0x5f502,0x60001,0x60619,0x60915,0x60b17,0x60c15,0x60e1a,0x6100c,
+    0x61b15,0x61c01,0x61d15,0x62007,0x64006,0x64107,0x64b0c,0x6600d,0x66a15,0x66e07,
+    0x6700c,0x67107,0x6d415,0x6d507,0x6d60c,0x6dd01,0x6de1a,0x6df0c,0x6e506,0x6e70c,
+    0x6e91a,0x6ea0c,0x6ee07,0x6f00d,0x6fa07,0x6fd1a,0x6ff07,0x70015,0x70e02,0x70f01,
+    0x71007,0x7110c,0x71207,0x7300c,0x74b02,0x74d07,0x7a60c,0x7b107,0x7b202,0x7c00d,
+    0x7ca07,0x7eb0c,0x7f406,0x7f61a,0x7f715,0x7fa06,0x7fb02,0x7fd0c,0x7fe17,0x80007,
+    0x8160c,0x81a06,0x81b0c,0x82406,0x8250c,0x82806,0x8290c,0x82e02,0x83015,0x83f02,
+    0x84007,0x8590c,0x85c02,0x85e15,0x85f02,0x86007,0x86b02,0x87007,0x88818,0x88907,
+    0x88f02,0x89001,0x89202,0x8970c,0x8a007,0x8c906,0x8ca0c,0x8e201,0x8e30c,0x9030a,
+    0x90407,0x93a0c,0x93b0a,0x93c0c,0x93d07,0x93e0a,0x9410c,0x9490a,0x94d0c,0x94e0a,
+    0x95007,0x9510c,0x95807,0x9620c,0x96415,0x9660d,0x97015,0x97106,0x97207,0x9810c,
+    0x9820a,0x98402,0x98507,0x98d02,0x98f07,0x99102,0x99307,0x9a902,0x9aa07,0x9b102,
+    0x9b207,0x9b302,0x9b607,0x9ba02,0x9bc0c,0x9bd07,0x9be0a,0x9c10c,0x9c502,0x9c70a,
+    0x9c902,0x9cb0a,0x9cd0c,0x9ce07,0x9cf02,0x9d70a,0x9d802,0x9dc07,0x9de02,0x9df07,
+    0x9e20c,0x9e402,0x9e60d,0x9f007,0x9f217,0x9f40f,0x9fa1a,0x9fb17,0x9fc07,0x9fd15,
+    0x9fe0c,0x9ff02,0xa010c,0xa030a,0xa0402,0xa0507,0xa0b02,0xa0f07,0xa1102,0xa1307,
+    0xa2902,0xa2a07,0xa3102,0xa3207,0xa3402,0xa3507,0xa3702,0xa3807,0xa3a02,0xa3c0c,
+    0xa3d02,0xa3e0a,0xa410c,0xa4302,0xa470c,0xa4902,0xa4b0c,0xa4e02,0xa510c,0xa5202,
+    0xa5907,0xa5d02,0xa5e07,0xa5f02,0xa660d,0xa700c,0xa7207,0xa750c,0xa7615,0xa7702,
+    0xa810c,0xa830a,0xa8402,0xa8507,0xa8e02,0xa8f07,0xa9202,0xa9307,0xaa902,0xaaa07,
+    0xab102,0xab207,0xab402,0xab507,0xaba02,0xabc0c,0xabd07,0xabe0a,0xac10c,0xac602,
+    0xac70c,0xac90a,0xaca02,0xacb0a,0xacd0c,0xace02,0xad007,0xad102,0xae007,0xae20c,
+    0xae402,0xae60d,0xaf015,0xaf117,0xaf202,0xaf907,0xafa0c,0xb0002,0xb010c,0xb020a,
+    0xb0402,0xb0507,0xb0d02,0xb0f07,0xb1102,0xb1307,0xb2902,0xb2a07,0xb3102,0xb3207,
+    0xb3402,0xb3507,0xb3a02,0xb3c0c,0xb3d07,0xb3e0a,0xb3f0c,0xb400a,0xb410c,0xb4502,
+    0xb470a,0xb4902,0xb4b0a,0xb4d0c,0xb4e02,0xb550c,0xb570a,0xb5802,0xb5c07,0xb5e02,
+    0xb5f07,0xb620c,0xb6402,0xb660d,0xb701a,0xb7107,0xb720f,0xb7802,0xb820c,0xb8307,
+    0xb8402,0xb8507,0xb8b02,0xb8e07,0xb9102,0xb9207,0xb9602,0xb9907,0xb9b02,0xb9c07,
+    0xb9d02,0xb9e07,0xba002,0xba307,0xba502,0xba807,0xbab02,0xbae07,0xbba02,0xbbe0a,
+    0xbc00c,0xbc10a,0xbc302,0xbc60a,0xbc902,0xbca0a,0xbcd0c,0xbce02,0xbd007,0xbd102,
+    0xbd70a,0xbd802,0xbe60d,0xbf00f,0xbf31a,0xbf917,0xbfa1a,0xbfb02,0xc000c,0xc010a,
+    0xc040c,0xc0507,0xc0d02,0xc0e07,0xc1102,0xc1207,0xc2902,0xc2a07,0xc3a02,0xc3c0c,
+    0xc3d07,0xc3e0c,0xc410a,0xc4502,0xc460c,0xc4902,0xc4a0c,0xc4e02,0xc550c,0xc5702,
+    0xc5807,0xc5b02,0xc5d07,0xc5e02,0xc6007,0xc620c,0xc6402,0xc660d,0xc7002,0xc7715,
+    0xc780f,0xc7f1a,0xc8007,0xc810c,0xc820a,0xc8415,0xc8507,0xc8d02,0xc8e07,0xc9102,
+    0xc9207,0xca902,0xcaa07,0xcb402,0xcb507,0xcba02,0xcbc0c,0xcbd07,0xcbe0a,0xcbf0c,
+    0xcc00a,0xcc502,0xcc60c,0xcc70a,0xcc902,0xcca0a,0xccc0c,0xcce02,0xcd50a,0xcd702,
+    0xcdd07,0xcdf02,0xce007,0xce20c,0xce402,0xce60d,0xcf002,0xcf107,0xcf30a,0xcf402,
+    0xd000c,0xd020a,0xd0407,0xd0d02,0xd0e07,0xd1102,0xd1207,0xd3b0c,0xd3d07,0xd3e0a,
+    0xd410c,0xd4502,0xd460a,0xd4902,0xd4a0a,0xd4d0c,0xd4e07,0xd4f1a,0xd5002,0xd5407,
+    0xd570a,0xd580f,0xd5f07,0xd620c,0xd6402,0xd660d,0xd700f,0xd791a,0xd7a07,0xd8002,
+    0xd810c,0xd820a,0xd8402,0xd8507,0xd9702,0xd9a07,0xdb202,0xdb307,0xdbc02,0xdbd07,
+    0xdbe02,0xdc007,0xdc702,0xdca0c,0xdcb02,0xdcf0a,0xdd20c,0xdd502,0xdd60c,0xdd702,
+    0xdd80a,0xde002,0xde60d,0xdf002,0xdf20a,0xdf415,0xdf502,0xe0107,0xe310c,0xe3207,
+    0xe340c,0xe3b02,0xe3f17,0xe4007,0xe4606,0xe470c,0xe4f15,0xe500d,0xe5a15,0xe5c02,
+    0xe8107,0xe8302,0xe8407,0xe8502,0xe8607,0xe8b02,0xe8c07,0xea402,0xea507,0xea602,
+    0xea707,0xeb10c,0xeb207,0xeb40c,0xebd07,0xebe02,0xec007,0xec502,0xec606,0xec702,
+    0xec80c,0xecf02,0xed00d,0xeda02,0xedc07,0xee002,0xf0007,0xf011a,0xf0415,0xf131a,
+    0xf1415,0xf151a,0xf180c,0xf1a1a,0xf200d,0xf2a0f,0xf341a,0xf350c,0xf361a,0xf370c,
+    0xf381a,0xf390c,0xf3a16,0xf3b12,0xf3c16,0xf3d12,0xf3e0a,0xf4007,0xf4802,0xf4907,
+    0xf6d02,0xf710c,0xf7f0a,0xf800c,0xf8515,0xf860c,0xf8807,0xf8d0c,0xf9802,0xf990c,
+    0xfbd02,0xfbe1a,0xfc60c,0xfc71a,0xfcd02,0xfce1a,0xfd015,0xfd51a,0xfd915,0xfdb02,
+    0x100007,0x102b0a,0x102d0c,0x10310a,0x10320c,0x10380a,0x10390c,0x103b0a,0x103d0c,0x103f07,
+    0x10400d,0x104a15,0x105007,0x10560a,0x10580c,0x105a07,0x105e0c,0x106107,0x10620a,0x106507,
+    0x10670a,0x106e07,0x10710c,0x107507,0x10820c,0x10830a,0x10850c,0x10870a,0x108d0c,0x108e07,
+    0x108f0a,0x10900d,0x109a0a,0x109d0c,0x109e1a,0x10a009,0x10c602,0x10c709,0x10c802,0x10cd09,
+    0x10ce02,0x10d005,0x10fb15,0x10fc06,0x10fd05,0x110007,0x124902,0x124a07,0x124e02,0x125007,
+    0x125702,0x125807,0x125902,0x125a07,0x125e02,0x126007,0x128902,0x128a07,0x128e02,0x129007,
+    0x12b102,0x12b207,0x12b602,0x12b807,0x12bf02,0x12c007,0x12c102,0x12c207,0x12c602,0x12c807,
+    0x12d702,0x12d807,0x131102,0x131207,0x131602,0x131807,0x135b02,0x135d0c,0x136015,0x13690f,
+    0x137d02,0x138007,0x13901a,0x139a02,0x13a009,0x13f602,0x13f805,0x13fe02,0x140011,0x140107,
+    0x166d1a,0x166e15,0x166f07,0x16801d,0x168107,0x169b16,0x169c12,0x169d02,0x16a007,0x16eb15,
+    0x16ee0e,0x16f107,0x16f902,0x170007,0x17120c,0x17150a,0x171602,0x171f07,0x17320c,0x17340a,
+    0x173515,0x173702,0x174007,0x17520c,0x175402,0x176007,0x176d02,0x176e07,0x177102,0x17720c,
+    0x177402,0x178007,0x17b40c,0x17b60a,0x17b70c,0x17be0a,0x17c60c,0x17c70a,0x17c90c,0x17d415,
+    0x17d706,0x17d815,0x17db17,0x17dc07,0x17dd0c,0x17de02,0x17e00d,0x17ea02,0x17f00f,0x17fa02,
+    0x180015,0x180611,0x180715,0x180b0c,0x180e01,0x180f0c,0x18100d,0x181a02,0x182007,0x184306,
+    0x184407,0x187902,0x188007,0x18850c,0x188707,0x18a90c,0x18aa07,0x18ab02,0x18b007,0x18f602,
+    0x190007,0x191f02,0x19200c,0x19230a,0x19270c,0x19290a,0x192c02,0x19300a,0x19320c,0x19330a,
+    0x19390c,0x193c02,0x19401a,0x194102,0x194415,0x19460d,0x195007,0x196e02,0x197007,0x197502,
+    0x198007,0x19ac02,0x19b007,0x19ca02,0x19d00d,0x19da0f,0x19db02,0x19de1a,0x1a0007,0x1a170c,
+    0x1a190a,0x1a1b0c,0x1a1c02,0x1a1e15,0x1a2007,0x1a550a,0x1a560c,0x1a570a,0x1a580c,0x1a5f02,
+    0x1a600c,0x1a610a,0x1a620c,0x1a630a,0x1a650c,0x1a6d0a,0x1a730c,0x1a7d02,0x1a7f0c,0x1a800d,
+    0x1a8a02,0x1a900d,0x1a9a02,0x1aa015,0x1aa706,0x1aa815,0x1aae02,0x1ab00c,0x1abe0b,0x1abf0c,
+    0x1acf02,0x1b000c,0x1b040a,0x1b0507,0x1b340c,0x1b350a,0x1b360c,0x1b3b0a,0x1b3c0c,0x1b3d0a,
+    0x1b420c,0x1b430a,0x1b4507,0x1b4d02,0x1b4e15,0x1b500d,0x1b5a15,0x1b611a,0x1b6b0c,0x1b741a,
+    0x1b7d15,0x1b800c,0x1b820a,0x1b8307,0x1ba10a,0x1ba20c,0x1ba60a,0x1ba80c,0x1baa0a,0x1bab0c,
+    0x1bae07,0x1bb00d,0x1bba07,0x1be60c,0x1be70a,0x1be80c,0x1bea0a,0x1bed0c,0x1bee0a,0x1bef0c,
+    0x1bf20a,0x1bf402,0x1bfc15,0x1c0007,0x1c240a,0x1c2c0c,0x1c340a,0x1c360c,0x1c3802,0x1c3b15,
+    0x1c400d,0x1c4a02,0x1c4d07,0x1c500d,0x1c5a07,0x1c7806,0x1c7e15,0x1c8005,0x1c8909,0x1c8a05,
+    0x1c8b02,0x1c9009,0x1cbb02,0x1cbd09,0x1cc015,0x1cc802,0x1cd00c,0x1cd315,0x1cd40c,0x1ce10a,
+    0x1ce20c,0x1ce907,0x1ced0c,0x1cee07,0x1cf40c,0x1cf507,0x1cf70a,0x1cf80c,0x1cfa07,0x1cfb02,
+    0x1d0005,0x1d2c06,0x1d6b05,0x1d7806,0x1d7905,0x1d9b06,0x1dc00c,0x1e0009,0x1e0105,0x1e0209,
+    0x1e0305,0x1e0409,0x1e0505,0x1e0609,0x1e0705,0x1e0809,0x1e0905,0x1e0a09,0x1e0b05,0x1e0c09,
+    0x1e0d05,0x1e0e09,0x1e0f05,0x1e1009,0x1e1105,0x1e1209,0x1e1305,0x1e1409,0x1e1505,0x1e1609,
+    0x1e1705,0x1e1809,0x1e1905,0x1e1a09,0x1e1b05,0x1e1c09,0x1e1d05,0x1e1e09,0x1e1f05,0x1e2009,
+    0x1e2105,0x1e2209,0x1e2305,0x1e2409,0x1e2505,0x1e2609,0x1e2705,0x1e2809,0x1e2905,0x1e2a09,
+    0x1e2b05,0x1e2c09,0x1e2d05,0x1e2e09,0x1e2f05,0x1e3009,0x1e3105,0x1e3209,0x1e3305,0x1e3409,
+    0x1e3505,0x1e3609,0x1e3705,0x1e3809,0x1e3905,0x1e3a09,0x1e3b05,0x1e3c09,0x1e3d05,0x1e3e09,
+    0x1e3f05,0x1e4009,0x1e4105,0x1e4209,0x1e4305,0x1e4409,0x1e4505,0x1e4609,0x1e4705,0x1e4809,
+    0x1e4905,0x1e4a09,0x1e4b05,0x1e4c09,0x1e4d05,0x1e4e09,0x1e4f05,0x1e5009,0x1e5105,0x1e5209,
+    0x1e5305,0x1e5409,0x1e5505,0x1e5609,0x1e5705,0x1e5809,0x1e5905,0x1e5a09,0x1e5b05,0x1e5c09,
+    0x1e5d05,0x1e5e09,0x1e5f05,0x1e6009,0x1e6105,0x1e6209,0x1e6305,0x1e6409,0x1e6505,0x1e6609,
+    0x1e6705,0x1e6809,0x1e6905,0x1e6a09,0x1e6b05,0x1e6c09,0x1e6d05,0x1e6e09,0x1e6f05,0x1e7009,
+    0x1e7105,0x1e7209,0x1e7305,0x1e7409,0x1e7505,0x1e7609,0x1e7705,0x1e7809,0x1e7905,0x1e7a09,
+    0x1e7b05,0x1e7c09,0x1e7d05,0x1e7e09,0x1e7f05,0x1e8009,0x1e8105,0x1e8209,0x1e8305,0x1e8409,
+    0x1e8505,0x1e8609,0x1e8705,0x1e8809,0x1e8905,0x1e8a09,0x1e8b05,0x1e8c09,0x1e8d05,0x1e8e09,
+    0x1e8f05,0x1e9009,0x1e9105,0x1e9209,0x1e9305,0x1e9409,0x1e9505,0x1e9e09,0x1e9f05,0x1ea009,
+    0x1ea105,0x1ea209,0x1ea305,0x1ea409,0x1ea505,0x1ea609,0x1ea705,0x1ea809,0x1ea905,0x1eaa09,
+    0x1eab05,0x1eac09,0x1ead05,0x1eae09,0x1eaf05,0x1eb009,0x1eb105,0x1eb209,0x1eb305,0x1eb409,
+    0x1eb505,0x1eb609,0x1eb705,0x1eb809,0x1eb905,0x1eba09,0x1ebb05,0x1ebc09,0x1ebd05,0x1ebe09,
+    0x1ebf05,0x1ec009,0x1ec105,0x1ec209,0x1ec305,0x1ec409,0x1ec505,0x1ec609,0x1ec705,0x1ec809,
+    0x1ec905,0x1eca09,0x1ecb05,0x1ecc09,0x1ecd05,0x1ece09,0x1ecf05,0x1ed009,0x1ed105,0x1ed209,
+    0x1ed305,0x1ed409,0x1ed505,0x1ed609,0x1ed705,0x1ed809,0x1ed905,0x1eda09,0x1edb05,0x1edc09,
+    0x1edd05,0x1ede09,0x1edf05,0x1ee009,0x1ee105,0x1ee209,0x1ee305,0x1ee409,0x1ee505,0x1ee609,
+    0x1ee705,0x1ee809,0x1ee905,0x1eea09,0x1eeb05,0x1eec09,0x1eed05,0x1eee09,0x1eef05,0x1ef009,
+    0x1ef105,0x1ef209,0x1ef305,0x1ef409,0x1ef505,0x1ef609,0x1ef705,0x1ef809,0x1ef905,0x1efa09,
+    0x1efb05,0x1efc09,0x1efd05,0x1efe09,0x1eff05,0x1f0809,0x1f1005,0x1f1602,0x1f1809,0x1f1e02,
+    0x1f2005,0x1f2809,0x1f3005,0x1f3809,0x1f4005,0x1f4602,0x1f4809,0x1f4e02,0x1f5005,0x1f5802,
+    0x1f5909,0x1f5a02,0x1f5b09,0x1f5c02,0x1f5d09,0x1f5e02,0x1f5f09,0x1f6005,0x1f6809,0x1f7005,
+    0x1f7e02,0x1f8005,0x1f8808,0x1f9005,0x1f9808,0x1fa005,0x1fa808,0x1fb005,0x1fb502,0x1fb605,
+    0x1fb809,0x1fbc08,0x1fbd18,0x1fbe05,0x1fbf18,0x1fc205,0x1fc502,0x1fc605,0x1fc809,0x1fcc08,
+    0x1fcd18,0x1fd005,0x1fd402,0x1fd605,0x1fd809,0x1fdc02,0x1fdd18,0x1fe005,0x1fe809,0x1fed18,
+    0x1ff002,0x1ff205,0x1ff502,0x1ff605,0x1ff809,0x1ffc08,0x1ffd18,0x1fff02,0x20001d,0x200b01,
+    0x201011,0x201615,0x201814,0x201913,0x201a16,0x201b14,0x201d13,0x201e16,0x201f14,0x202015,
+    0x20281b,0x20291c,0x202a01,0x202f1d,0x203015,0x203914,0x203a13,0x203b15,0x203f10,0x204115,
+    0x204419,0x204516,0x204612,0x204715,0x205219,0x205315,0x205410,0x205515,0x205f1d,0x206001,
+    0x206502,0x206601,0x20700f,0x207106,0x207202,0x20740f,0x207a19,0x207d16,0x207e12,0x207f06,
+    0x20800f,0x208a19,0x208d16,0x208e12,0x208f02,0x209006,0x209d02,0x20a017,0x20c102,0x20d00c,
+    0x20dd0b,0x20e10c,0x20e20b,0x20e50c,0x20f102,0x21001a,0x210209,0x21031a,0x210709,0x21081a,
+    0x210a05,0x210b09,0x210e05,0x211009,0x211305,0x21141a,0x211509,0x21161a,0x211819,0x211909,
+    0x211e1a,0x212409,0x21251a,0x212609,0x21271a,0x212809,0x21291a,0x212a09,0x212e1a,0x212f05,
+    0x213009,0x213405,0x213507,0x213905,0x213a1a,0x213c05,0x213e09,0x214019,0x214509,0x214605,
+    0x214a1a,0x214b19,0x214c1a,0x214e05,0x214f1a,0x21500f,0x21600e,0x218309,0x218405,0x21850e,
+    0x21890f,0x218a1a,0x218c02,0x219019,0x21951a,0x219a19,0x219c1a,0x21a019,0x21a11a,0x21a319,
+    0x21a41a,0x21a619,0x21a71a,0x21ae19,0x21af1a,0x21ce19,0x21d01a,0x21d219,0x21d31a,0x21d419,
+    0x21d51a,0x21f419,0x23001a,0x230816,0x230912,0x230a16,0x230b12,0x230c1a,0x232019,0x23221a,
+    0x232916,0x232a12,0x232b1a,0x237c19,0x237d1a,0x239b19,0x23b41a,0x23dc19,0x23e21a,0x242a02,
+    0x24401a,0x244b02,0x24600f,0x249c1a,0x24ea0f,0x25001a,0x25b719,0x25b81a,0x25c119,0x25c21a,
+    0x25f819,0x26001a,0x266f19,0x26701a,0x276816,0x276912,0x276a16,0x276b12,0x276c16,0x276d12,
+    0x276e16,0x276f12,0x277016,0x277112,0x277216,0x277312,0x277416,0x277512,0x27760f,0x27941a,
+    0x27c019,0x27c516,0x27c612,0x27c719,0x27e616,0x27e712,0x27e816,0x27e912,0x27ea16,0x27eb12,
+    0x27ec16,0x27ed12,0x27ee16,0x27ef12,0x27f019,0x28001a,0x290019,0x298316,0x298412,0x298516,
+    0x298612,0x298716,0x298812,0x298916,0x298a12,0x298b16,0x298c12,0x298d16,0x298e12,0x298f16,
+    0x299012,0x299116,0x299212,0x299316,0x299412,0x299516,0x299612,0x299716,0x299812,0x299919,
+    0x29d816,0x29d912,0x29da16,0x29db12,0x29dc19,0x29fc16,0x29fd12,0x29fe19,0x2b001a,0x2b3019,
+    0x2b451a,0x2b4719,0x2b4d1a,0x2b7402,0x2b761a,0x2b9602,0x2b971a,0x2c0009,0x2c3005,0x2c6009,
+    0x2c6105,0x2c6209,0x2c6505,0x2c6709,0x2c6805,0x2c6909,0x2c6a05,0x2c6b09,0x2c6c05,0x2c6d09,
+    0x2c7105,0x2c7209,0x2c7305,0x2c7509,0x2c7605,0x2c7c06,0x2c7e09,0x2c8105,0x2c8209,0x2c8305,
+    0x2c8409,0x2c8505,0x2c8609,0x2c8705,0x2c8809,0x2c8905,0x2c8a09,0x2c8b05,0x2c8c09,0x2c8d05,
+    0x2c8e09,0x2c8f05,0x2c9009,0x2c9105,0x2c9209,0x2c9305,0x2c9409,0x2c9505,0x2c9609,0x2c9705,
+    0x2c9809,0x2c9905,0x2c9a09,0x2c9b05,0x2c9c09,0x2c9d05,0x2c9e09,0x2c9f05,0x2ca009,0x2ca105,
+    0x2ca209,0x2ca305,0x2ca409,0x2ca505,0x2ca609,0x2ca705,0x2ca809,0x2ca905,0x2caa09,0x2cab05,
+    0x2cac09,0x2cad05,0x2cae09,0x2caf05,0x2cb009,0x2cb105,0x2cb209,0x2cb305,0x2cb409,0x2cb505,
+    0x2cb609,0x2cb705,0x2cb809,0x2cb905,0x2cba09,0x2cbb05,0x2cbc09,0x2cbd05,0x2cbe09,0x2cbf05,
+    0x2cc009,0x2cc105,0x2cc209,0x2cc305,0x2cc409,0x2cc505,0x2cc609,0x2cc705,0x2cc809,0x2cc905,
+    0x2cca09,0x2ccb05,0x2ccc09,0x2ccd05,0x2cce09,0x2ccf05,0x2cd009,0x2cd105,0x2cd209,0x2cd305,
+    0x2cd409,0x2cd505,0x2cd609,0x2cd705,0x2cd809,0x2cd905,0x2cda09,0x2cdb05,0x2cdc09,0x2cdd05,
+    0x2cde09,0x2cdf05,0x2ce009,0x2ce105,0x2ce209,0x2ce305,0x2ce51a,0x2ceb09,0x2cec05,0x2ced09,
+    0x2cee05,0x2cef0c,0x2cf209,0x2cf305,0x2cf402,0x2cf915,0x2cfd0f,0x2cfe15,0x2d0005,0x2d2602,
+    0x2d2705,0x2d2802,0x2d2d05,0x2d2e02,0x2d3007,0x2d6802,0x2d6f06,0x2d7015,0x2d7102,0x2d7f0c,
+    0x2d8007,0x2d9702,0x2da007,0x2da702,0x2da807,0x2daf02,0x2db007,0x2db702,0x2db807,0x2dbf02,
+    0x2dc007,0x2dc702,0x2dc807,0x2dcf02,0x2dd007,0x2dd702,0x2dd807,0x2ddf02,0x2de00c,0x2e0015,
+    0x2e0214,0x2e0313,0x2e0414,0x2e0513,0x2e0615,0x2e0914,0x2e0a13,0x2e0b15,0x2e0c14,0x2e0d13,
+    0x2e0e15,0x2e1711,0x2e1815,0x2e1a11,0x2e1b15,0x2e1c14,0x2e1d13,0x2e1e15,0x2e2014,0x2e2113,
+    0x2e2216,0x2e2312,0x2e2416,0x2e2512,0x2e2616,0x2e2712,0x2e2816,0x2e2912,0x2e2a15,0x2e2f06,
+    0x2e3015,0x2e3a11,0x2e3c15,0x2e4011,0x2e4115,0x2e4216,0x2e4315,0x2e501a,0x2e5215,0x2e5516,
+    0x2e5612,0x2e5716,0x2e5812,0x2e5916,0x2e5a12,0x2e5b16,0x2e5c12,0x2e5d11,0x2e5e02,0x2e801a,
+    0x2e9a02,0x2e9b1a,0x2ef402,0x2f001a,0x2fd602,0x2ff01a,0x30001d,0x300115,0x30041a,0x300506,
+    0x300607,0x30070e,0x300816,0x300912,0x300a16,0x300b12,0x300c16,0x300d12,0x300e16,0x300f12,
+    0x301016,0x301112,0x30121a,0x301416,0x301512,0x301616,0x301712,0x301816,0x301912,0x301a16,
+    0x301b12,0x301c11,0x301d16,0x301e12,0x30201a,0x30210e,0x302a0c,0x302e0a,0x303011,0x303106,
+    0x30361a,0x30380e,0x303b06,0x303c07,0x303d15,0x303e1a,0x304002,0x304107,0x309702,0x30990c,
+    0x309b18,0x309d06,0x309f07,0x30a011,0x30a107,0x30fb15,0x30fc06,0x30ff07,0x310002,0x310507,
+    0x313002,0x313107,0x318f02,0x31901a,0x31920f,0x31961a,0x31a007,0x31c01a,0x31e602,0x31ef1a,
+    0x31f007,0x32001a,0x321f02,0x32200f,0x322a1a,0x32480f,0x32501a,0x32510f,0x32601a,0x32800f,
+    0x328a1a,0x32b10f,0x32c01a,0x340007,0x4dc01a,0x4e0007,0xa01506,0xa01607,0xa48d02,0xa4901a,
+    0xa4c702,0xa4d007,0xa4f806,0xa4fe15,0xa50007,0xa60c06,0xa60d15,0xa61007,0xa6200d,0xa62a07,
+    0xa62c02,0xa64009,0xa64105,0xa64209,0xa64305,0xa64409,0xa64505,0xa64609,0xa64705,0xa64809,
+    0xa64905,0xa64a09,0xa64b05,0xa64c09,0xa64d05,0xa64e09,0xa64f05,0xa65009,0xa65105,0xa65209,
+    0xa65305,0xa65409,0xa65505,0xa65609,0xa65705,0xa65809,0xa65905,0xa65a09,0xa65b05,0xa65c09,
+    0xa65d05,0xa65e09,0xa65f05,0xa66009,0xa66105,0xa66209,0xa66305,0xa66409,0xa66505,0xa66609,
+    0xa66705,0xa66809,0xa66905,0xa66a09,0xa66b05,0xa66c09,0xa66d05,0xa66e07,0xa66f0c,0xa6700b,
+    0xa67315,0xa6740c,0xa67e15,0xa67f06,0xa68009,0xa68105,0xa68209,0xa68305,0xa68409,0xa68505,
+    0xa68609,0xa68705,0xa68809,0xa68905,0xa68a09,0xa68b05,0xa68c09,0xa68d05,0xa68e09,0xa68f05,
+    0xa69009,0xa69105,0xa69209,0xa69305,0xa69409,0xa69505,0xa69609,0xa69705,0xa69809,0xa69905,
+    0xa69a09,0xa69b05,0xa69c06,0xa69e0c,0xa6a007,0xa6e60e,0xa6f00c,0xa6f215,0xa6f802,0xa70018,
+    0xa71706,0xa72018,0xa72209,0xa72305,0xa72409,0xa72505,0xa72609,0xa72705,0xa72809,0xa72905,
+    0xa72a09,0xa72b05,0xa72c09,0xa72d05,0xa72e09,0xa72f05,0xa73209,0xa73305,0xa73409,0xa73505,
+    0xa73609,0xa73705,0xa73809,0xa73905,0xa73a09,0xa73b05,0xa73c09,0xa73d05,0xa73e09,0xa73f05,
+    0xa74009,0xa74105,0xa74209,0xa74305,0xa74409,0xa74505,0xa74609,0xa74705,0xa74809,0xa74905,
+    0xa74a09,0xa74b05,0xa74c09,0xa74d05,0xa74e09,0xa74f05,0xa75009,0xa75105,0xa75209,0xa75305,
+    0xa75409,0xa75505,0xa75609,0xa75705,0xa75809,0xa75905,0xa75a09,0xa75b05,0xa75c09,0xa75d05,
+    0xa75e09,0xa75f05,0xa76009,0xa76105,0xa76209,0xa76305,0xa76409,0xa76505,0xa76609,0xa76705,
+    0xa76809,0xa76905,0xa76a09,0xa76b05,0xa76c09,0xa76d05,0xa76e09,0xa76f05,0xa77006,0xa77105,
+    0xa77909,0xa77a05,0xa77b09,0xa77c05,0xa77d09,0xa77f05,0xa78009,0xa78105,0xa78209,0xa78305,
+    0xa78409,0xa78505,0xa78609,0xa78705,0xa78806,0xa78918,0xa78b09,0xa78c05,0xa78d09,0xa78e05,
+    0xa78f07,0xa79009,0xa79105,0xa79209,0xa79305,0xa79609,0xa79705,0xa79809,0xa79905,0xa79a09,
+    0xa79b05,0xa79c09,0xa79d05,0xa79e09,0xa79f05,0xa7a009,0xa7a105,0xa7a209,0xa7a305,0xa7a409,
+    0xa7a505,0xa7a609,0xa7a705,0xa7a809,0xa7a905,0xa7aa09,0xa7af05,0xa7b009,0xa7b505,0xa7b609,
+    0xa7b705,0xa7b809,0xa7b905,0xa7ba09,0xa7bb05,0xa7bc09,0xa7bd05,0xa7be09,0xa7bf05,0xa7c009,
+    0xa7c105,0xa7c209,0xa7c305,0xa7c409,0xa7c805,0xa7c909,0xa7ca05,0xa7cb09,0xa7cd05,0xa7ce02,
+    0xa7d009,0xa7d105,0xa7d202,0xa7d305,0xa7d402,0xa7d505,0xa7d609,0xa7d705,0xa7d809,0xa7d905,
+    0xa7da09,0xa7db05,0xa7dc09,0xa7dd02,0xa7f206,0xa7f509,0xa7f605,0xa7f707,0xa7f806,0xa7fa05,
+    0xa7fb07,0xa8020c,0xa80307,0xa8060c,0xa80707,0xa80b0c,0xa80c07,0xa8230a,0xa8250c,0xa8270a,
+    0xa8281a,0xa82c0c,0xa82d02,0xa8300f,0xa8361a,0xa83817,0xa8391a,0xa83a02,0xa84007,0xa87415,
+    0xa87802,0xa8800a,0xa88207,0xa8b40a,0xa8c40c,0xa8c602,0xa8ce15,0xa8d00d,0xa8da02,0xa8e00c,
+    0xa8f207,0xa8f815,0xa8fb07,0xa8fc15,0xa8fd07,0xa8ff0c,0xa9000d,0xa90a07,0xa9260c,0xa92e15,
+    0xa93007,0xa9470c,0xa9520a,0xa95402,0xa95f15,0xa96007,0xa97d02,0xa9800c,0xa9830a,0xa98407,
+    0xa9b30c,0xa9b40a,0xa9b60c,0xa9ba0a,0xa9bc0c,0xa9be0a,0xa9c115,0xa9ce02,0xa9cf06,0xa9d00d,
+    0xa9da02,0xa9de15,0xa9e007,0xa9e50c,0xa9e606,0xa9e707,0xa9f00d,0xa9fa07,0xa9ff02,0xaa0007,
+    0xaa290c,0xaa2f0a,0xaa310c,0xaa330a,0xaa350c,0xaa3702,0xaa4007,0xaa430c,0xaa4407,0xaa4c0c,
+    0xaa4d0a,0xaa4e02,0xaa500d,0xaa5a02,0xaa5c15,0xaa6007,0xaa7006,0xaa7107,0xaa771a,0xaa7a07,
+    0xaa7b0a,0xaa7c0c,0xaa7d0a,0xaa7e07,0xaab00c,0xaab107,0xaab20c,0xaab507,0xaab70c,0xaab907,
+    0xaabe0c,0xaac007,0xaac10c,0xaac207,0xaac302,0xaadb07,0xaadd06,0xaade15,0xaae007,0xaaeb0a,
+    0xaaec0c,0xaaee0a,0xaaf015,0xaaf207,0xaaf306,0xaaf50a,0xaaf60c,0xaaf702,0xab0107,0xab0702,
+    0xab0907,0xab0f02,0xab1107,0xab1702,0xab2007,0xab2702,0xab2807,0xab2f02,0xab3005,0xab5b18,
+    0xab5c06,0xab6005,0xab6906,0xab6a18,0xab6c02,0xab7005,0xabc007,0xabe30a,0xabe50c,0xabe60a,
+    0xabe80c,0xabe90a,0xabeb15,0xabec0a,0xabed0c,0xabee02,0xabf00d,0xabfa02,0xac0007,0xd7a402,
+    0xd7b007,0xd7c702,0xd7cb07,0xd7fc02,0xd80004,0xe00003,0xf90007,0xfa6e02,0xfa7007,0xfada02,
+    0xfb0005,0xfb0702,0xfb1305,0xfb1802,0xfb1d07,0xfb1e0c,0xfb1f07,0xfb2919,0xfb2a07,0xfb3702,
+    0xfb3807,0xfb3d02,0xfb3e07,0xfb3f02,0xfb4007,0xfb4202,0xfb4307,0xfb4502,0xfb4607,0xfbb218,
+    0xfbc302,0xfbd307,0xfd3e12,0xfd3f16,0xfd401a,0xfd5007,0xfd9002,0xfd9207,0xfdc802,0xfdcf1a,
+    0xfdd002,0xfdf007,0xfdfc17,0xfdfd1a,0xfe000c,0xfe1015,0xfe1716,0xfe1812,0xfe1915,0xfe1a02,
+    0xfe200c,0xfe3015,0xfe3111,0xfe3310,0xfe3516,0xfe3612,0xfe3716,0xfe3812,0xfe3916,0xfe3a12,
+    0xfe3b16,0xfe3c12,0xfe3d16,0xfe3e12,0xfe3f16,0xfe4012,0xfe4116,0xfe4212,0xfe4316,0xfe4412,
+    0xfe4515,0xfe4716,0xfe4812,0xfe4915,0xfe4d10,0xfe5015,0xfe5302,0xfe5415,0xfe5811,0xfe5916,
+    0xfe5a12,0xfe5b16,0xfe5c12,0xfe5d16,0xfe5e12,0xfe5f15,0xfe6219,0xfe6311,0xfe6419,0xfe6702,
+    0xfe6815,0xfe6917,0xfe6a15,0xfe6c02,0xfe7007,0xfe7502,0xfe7607,0xfefd02,0xfeff01,0xff0002,
+    0xff0115,0xff0417,0xff0515,0xff0816,0xff0912,0xff0a15,0xff0b19,0xff0c15,0xff0d11,0xff0e15,
+    0xff100d,0xff1a15,0xff1c19,0xff1f15,0xff2109,0xff3b16,0xff3c15,0xff3d12,0xff3e18,0xff3f10,
+    0xff4018,0xff4105,0xff5b16,0xff5c19,0xff5d12,0xff5e19,0xff5f16,0xff6012,0xff6115,0xff6216,
+    0xff6312,0xff6415,0xff6607,0xff7006,0xff7107,0xff9e06,0xffa007,0xffbf02,0xffc207,0xffc802,
+    0xffca07,0xffd002,0xffd207,0xffd802,0xffda07,0xffdd02,0xffe017,0xffe219,0xffe318,0xffe41a,
+    0xffe517,0xffe702,0xffe81a,0xffe919,0xffed1a,0xffef02,0xfff901,0xfffc1a,0xfffe02,0x1000007,
+    0x1000c02,0x1000d07,0x1002702,0x1002807,0x1003b02,0x1003c07,0x1003e02,0x1003f07,0x1004e02,0x1005007,
+    0x1005e02,0x1008007,0x100fb02,0x1010015,0x1010302,0x101070f,0x1013402,0x101371a,0x101400e,0x101750f,
+    0x101791a,0x1018a0f,0x1018c1a,0x1018f02,0x101901a,0x1019d02,0x101a01a,0x101a102,0x101d01a,0x101fd0c,
+    0x101fe02,0x1028007,0x1029d02,0x102a007,0x102d102,0x102e00c,0x102e10f,0x102fc02,0x1030007,0x103200f,
+    0x1032402,0x1032d07,0x103410e,0x1034207,0x1034a0e,0x1034b02,0x1035007,0x103760c,0x1037b02,0x1038007,
+    0x1039e02,0x1039f15,0x103a007,0x103c402,0x103c807,0x103d015,0x103d10e,0x103d602,0x1040009,0x1042805,
+    0x1045007,0x1049e02,0x104a00d,0x104aa02,0x104b009,0x104d402,0x104d805,0x104fc02,0x1050007,0x1052802,
+    0x1053007,0x1056402,0x1056f15,0x1057009,0x1057b02,0x1057c09,0x1058b02,0x1058c09,0x1059302,0x1059409,
+    0x1059602,0x1059705,0x105a202,0x105a305,0x105b202,0x105b305,0x105ba02,0x105bb05,0x105bd02,0x105c007,
+    0x105f402,0x1060007,0x1073702,0x1074007,0x1075602,0x1076007,0x1076802,0x1078006,0x1078602,0x1078706,
+    0x107b102,0x107b206,0x107bb02,0x1080007,0x1080602,0x1080807,0x1080902,0x1080a07,0x1083602,0x1083707,
+    0x1083902,0x1083c07,0x1083d02,0x1083f07,0x1085602,0x1085715,0x108580f,0x1086007,0x108771a,0x108790f,
+    0x1088007,0x1089f02,0x108a70f,0x108b002,0x108e007,0x108f302,0x108f407,0x108f602,0x108fb0f,0x1090007,
+    0x109160f,0x1091c02,0x1091f15,0x1092007,0x1093a02,0x1093f15,0x1094002,0x1098007,0x109b802,0x109bc0f,
+    0x109be07,0x109c00f,0x109d002,0x109d20f,0x10a0007,0x10a010c,0x10a0402,0x10a050c,0x10a0702,0x10a0c0c,
+    0x10a1007,0x10a1402,0x10a1507,0x10a1802,0x10a1907,0x10a3602,0x10a380c,0x10a3b02,0x10a3f0c,0x10a400f,
+    0x10a4902,0x10a5015,0x10a5902,0x10a6007,0x10a7d0f,0x10a7f15,0x10a8007,0x10a9d0f,0x10aa002,0x10ac007,
+    0x10ac81a,0x10ac907,0x10ae50c,0x10ae702,0x10aeb0f,0x10af015,0x10af702,0x10b0007,0x10b3602,0x10b3915,
+    0x10b4007,0x10b5602,0x10b580f,0x10b6007,0x10b7302,0x10b780f,0x10b8007,0x10b9202,0x10b9915,0x10b9d02,
+    0x10ba90f,0x10bb002,0x10c0007,0x10c4902,0x10c8009,0x10cb302,0x10cc005,0x10cf302,0x10cfa0f,0x10d0007,
+    0x10d240c,0x10d2802,0x10d300d,0x10d3a02,0x10d400d,0x10d4a07,0x10d4e06,0x10d4f07,0x10d5009,0x10d6602,
+    0x10d690c,0x10d6e11,0x10d6f06,0x10d7005,0x10d8602,0x10d8e19,0x10d9002,0x10e600f,0x10e7f02,0x10e8007,
+    0x10eaa02,0x10eab0c,0x10ead11,0x10eae02,0x10eb007,0x10eb202,0x10ec207,0x10ec502,0x10efc0c,0x10f0007,
+    0x10f1d0f,0x10f2707,0x10f2802,0x10f3007,0x10f460c,0x10f510f,0x10f5515,0x10f5a02,0x10f7007,0x10f820c,
+    0x10f8615,0x10f8a02,0x10fb007,0x10fc50f,0x10fcc02,0x10fe007,0x10ff702,0x110000a,0x110010c,0x110020a,
+    0x1100307,0x110380c,0x1104715,0x1104e02,0x110520f,0x110660d,0x110700c,0x1107107,0x110730c,0x1107507,
+    0x1107602,0x1107f0c,0x110820a,0x1108307,0x110b00a,0x110b30c,0x110b70a,0x110b90c,0x110bb15,0x110bd01,
+    0x110be15,0x110c20c,0x110c302,0x110cd01,0x110ce02,0x110d007,0x110e902,0x110f00d,0x110fa02,0x111000c,
+    0x1110307,0x111270c,0x1112c0a,0x1112d0c,0x1113502,0x111360d,0x1114015,0x1114407,0x111450a,0x1114707,
+    0x1114802,0x1115007,0x111730c,0x1117415,0x1117607,0x1117702,0x111800c,0x111820a,0x1118307,0x111b30a,
+    0x111b60c,0x111bf0a,0x111c107,0x111c515,0x111c90c,0x111cd15,0x111ce0a,0x111cf0c,0x111d00d,0x111da07,
+    0x111db15,0x111dc07,0x111dd15,0x111e002,0x111e10f,0x111f502,0x1120007,0x1121202,0x1121307,0x1122c0a,
+    0x1122f0c,0x112320a,0x112340c,0x112350a,0x112360c,0x1123815,0x1123e0c,0x1123f07,0x112410c,0x1124202,
+    0x1128007,0x1128702,0x1128807,0x1128902,0x1128a07,0x1128e02,0x1128f07,0x1129e02,0x1129f07,0x112a915,
+    0x112aa02,0x112b007,0x112df0c,0x112e00a,0x112e30c,0x112eb02,0x112f00d,0x112fa02,0x113000c,0x113020a,
+    0x1130402,0x1130507,0x1130d02,0x1130f07,0x1131102,0x1131307,0x1132902,0x1132a07,0x1133102,0x1133207,
+    0x1133402,0x1133507,0x1133a02,0x1133b0c,0x1133d07,0x1133e0a,0x113400c,0x113410a,0x1134502,0x113470a,
+    0x1134902,0x1134b0a,0x1134e02,0x1135007,0x1135102,0x113570a,0x1135802,0x1135d07,0x113620a,0x1136402,
+    0x113660c,0x1136d02,0x113700c,0x1137502,0x1138007,0x1138a02,0x1138b07,0x1138c02,0x1138e07,0x1138f02,
+    0x1139007,0x113b602,0x113b707,0x113b80a,0x113bb0c,0x113c102,0x113c20a,0x113c302,0x113c50a,0x113c602,
+    0x113c70a,0x113cb02,0x113cc0a,0x113ce0c,0x113cf0a,0x113d00c,0x113d107,0x113d20c,0x113d307,0x113d415,
+    0x113d602,0x113d715,0x113d902,0x113e10c,0x113e302,0x1140007,0x114350a,0x114380c,0x114400a,0x114420c,
+    0x114450a,0x114460c,0x1144707,0x1144b15,0x114500d,0x1145a15,0x1145c02,0x1145d15,0x1145e0c,0x1145f07,
+    0x1146202,0x1148007,0x114b00a,0x114b30c,0x114b90a,0x114ba0c,0x114bb0a,0x114bf0c,0x114c10a,0x114c20c,
+    0x114c407,0x114c615,0x114c707,0x114c802,0x114d00d,0x114da02,0x1158007,0x115af0a,0x115b20c,0x115b602,
+    0x115b80a,0x115bc0c,0x115be0a,0x115bf0c,0x115c115,0x115d807,0x115dc0c,0x115de02,0x1160007,0x116300a,
+    0x116330c,0x1163b0a,0x1163d0c,0x1163e0a,0x1163f0c,0x1164115,0x1164407,0x1164502,0x116500d,0x1165a02,
+    0x1166015,0x1166d02,0x1168007,0x116ab0c,0x116ac0a,0x116ad0c,0x116ae0a,0x116b00c,0x116b60a,0x116b70c,
+    0x116b807,0x116b915,0x116ba02,0x116c00d,0x116ca02,0x116d00d,0x116e402,0x1170007,0x1171b02,0x1171d0c,
+    0x1171e0a,0x1171f0c,0x117200a,0x117220c,0x117260a,0x117270c,0x1172c02,0x117300d,0x1173a0f,0x1173c15,
+    0x1173f1a,0x1174007,0x1174702,0x1180007,0x1182c0a,0x1182f0c,0x118380a,0x118390c,0x1183b15,0x1183c02,
+    0x118a009,0x118c005,0x118e00d,0x118ea0f,0x118f302,0x118ff07,0x1190702,0x1190907,0x1190a02,0x1190c07,
+    0x1191402,0x1191507,0x1191702,0x1191807,0x119300a,0x1193602,0x119370a,0x1193902,0x1193b0c,0x1193d0a,
+    0x1193e0c,0x1193f07,0x119400a,0x1194107,0x119420a,0x119430c,0x1194415,0x1194702,0x119500d,0x1195a02,
+    0x119a007,0x119a802,0x119aa07,0x119d10a,0x119d40c,0x119d802,0x119da0c,0x119dc0a,0x119e00c,0x119e107,
+    0x119e215,0x119e307,0x119e40a,0x119e502,0x11a0007,0x11a010c,0x11a0b07,0x11a330c,0x11a390a,0x11a3a07,
+    0x11a3b0c,0x11a3f15,0x11a470c,0x11a4802,0x11a5007,0x11a510c,0x11a570a,0x11a590c,0x11a5c07,0x11a8a0c,
+    0x11a970a,0x11a980c,0x11a9a15,0x11a9d07,0x11a9e15,0x11aa302,0x11ab007,0x11af902,0x11b0015,0x11b0a02,
+    0x11bc007,0x11be115,0x11be202,0x11bf00d,0x11bfa02,0x11c0007,0x11c0902,0x11c0a07,0x11c2f0a,0x11c300c,
+    0x11c3702,0x11c380c,0x11c3e0a,0x11c3f0c,0x11c4007,0x11c4115,0x11c4602,0x11c500d,0x11c5a0f,0x11c6d02,
+    0x11c7015,0x11c7207,0x11c9002,0x11c920c,0x11ca802,0x11ca90a,0x11caa0c,0x11cb10a,0x11cb20c,0x11cb40a,
+    0x11cb50c,0x11cb702,0x11d0007,0x11d0702,0x11d0807,0x11d0a02,0x11d0b07,0x11d310c,0x11d3702,0x11d3a0c,
+    0x11d3b02,0x11d3c0c,0x11d3e02,0x11d3f0c,0x11d4607,0x11d470c,0x11d4802,0x11d500d,0x11d5a02,0x11d6007,
+    0x11d6602,0x11d6707,0x11d6902,0x11d6a07,0x11d8a0a,0x11d8f02,0x11d900c,0x11d9202,0x11d930a,0x11d950c,
+    0x11d960a,0x11d970c,0x11d9807,0x11d9902,0x11da00d,0x11daa02,0x11ee007,0x11ef30c,0x11ef50a,0x11ef715,
+    0x11ef902,0x11f000c,0x11f0207,0x11f030a,0x11f0407,0x11f1102,0x11f1207,0x11f340a,0x11f360c,0x11f3b02,
+    0x11f3e0a,0x11f400c,0x11f410a,0x11f420c,0x11f4315,0x11f500d,0x11f5a0c,0x11f5b02,0x11fb007,0x11fb102,
+    0x11fc00f,0x11fd51a,0x11fdd17,0x11fe11a,0x11ff202,0x11fff15,0x1200007,0x1239a02,0x124000e,0x1246f02,
+    0x1247015,0x1247502,0x1248007,0x1254402,0x12f9007,0x12ff115,0x12ff302,0x1300007,0x1343001,0x134400c,
+    0x1344107,0x134470c,0x1345602,0x1346007,0x143fb02,0x1440007,0x1464702,0x1610007,0x1611e0c,0x1612a0a,
+    0x1612d0c,0x161300d,0x1613a02,0x1680007,0x16a3902,0x16a4007,0x16a5f02,0x16a600d,0x16a6a02,0x16a6e15,
+    0x16a7007,0x16abf02,0x16ac00d,0x16aca02,0x16ad007,0x16aee02,0x16af00c,0x16af515,0x16af602,0x16b0007,
+    0x16b300c,0x16b3715,0x16b3c1a,0x16b4006,0x16b4415,0x16b451a,0x16b4602,0x16b500d,0x16b5a02,0x16b5b0f,
+    0x16b6202,0x16b6307,0x16b7802,0x16b7d07,0x16b9002,0x16d4006,0x16d4307,0x16d6b06,0x16d6d15,0x16d700d,
+    0x16d7a02,0x16e4009,0x16e6005,0x16e800f,0x16e9715,0x16e9b02,0x16f0007,0x16f4b02,0x16f4f0c,0x16f5007,
+    0x16f510a,0x16f8802,0x16f8f0c,0x16f9306,0x16fa002,0x16fe006,0x16fe215,0x16fe306,0x16fe40c,0x16fe502,
+    0x16ff00a,0x16ff202,0x1700007,0x187f802,0x1880007,0x18cd602,0x18cff07,0x18d0902,0x1aff006,0x1aff402,
+    0x1aff506,0x1affc02,0x1affd06,0x1afff02,0x1b00007,0x1b12302,0x1b13207,0x1b13302,0x1b15007,0x1b15302,
+    0x1b15507,0x1b15602,0x1b16407,0x1b16802,0x1b17007,0x1b2fc02,0x1bc0007,0x1bc6b02,0x1bc7007,0x1bc7d02,
+    0x1bc8007,0x1bc8902,0x1bc9007,0x1bc9a02,0x1bc9c1a,0x1bc9d0c,0x1bc9f15,0x1bca001,0x1bca402,0x1cc001a,
+    0x1ccf00d,0x1ccfa02,0x1cd001a,0x1ceb402,0x1cf000c,0x1cf2e02,0x1cf300c,0x1cf4702,0x1cf501a,0x1cfc402,
+    0x1d0001a,0x1d0f602,0x1d1001a,0x1d12702,0x1d1291a,0x1d1650a,0x1d1670c,0x1d16a1a,0x1d16d0a,0x1d17301,
+    0x1d17b0c,0x1d1831a,0x1d1850c,0x1d18c1a,0x1d1aa0c,0x1d1ae1a,0x1d1eb02,0x1d2001a,0x1d2420c,0x1d2451a,
+    0x1d24602,0x1d2c00f,0x1d2d402,0x1d2e00f,0x1d2f402,0x1d3001a,0x1d35702,0x1d3600f,0x1d37902,0x1d40009,
+    0x1d41a05,0x1d43409,0x1d44e05,0x1d45502,0x1d45605,0x1d46809,0x1d48205,0x1d49c09,0x1d49d02,0x1d49e09,
+    0x1d4a002,0x1d4a209,0x1d4a302,0x1d4a509,0x1d4a702,0x1d4a909,0x1d4ad02,0x1d4ae09,0x1d4b605,0x1d4ba02,
+    0x1d4bb05,0x1d4bc02,0x1d4bd05,0x1d4c402,0x1d4c505,0x1d4d009,0x1d4ea05,0x1d50409,0x1d50602,0x1d50709,
+    0x1d50b02,0x1d50d09,0x1d51502,0x1d51609,0x1d51d02,0x1d51e05,0x1d53809,0x1d53a02,0x1d53b09,0x1d53f02,
+    0x1d54009,0x1d54502,0x1d54609,0x1d54702,0x1d54a09,0x1d55102,0x1d55205,0x1d56c09,0x1d58605,0x1d5a009,
+    0x1d5ba05,0x1d5d409,0x1d5ee05,0x1d60809,0x1d62205,0x1d63c09,0x1d65605,0x1d67009,0x1d68a05,0x1d6a602,
+    0x1d6a809,0x1d6c119,0x1d6c205,0x1d6db19,0x1d6dc05,0x1d6e209,0x1d6fb19,0x1d6fc05,0x1d71519,0x1d71605,
+    0x1d71c09,0x1d73519,0x1d73605,0x1d74f19,0x1d75005,0x1d75609,0x1d76f19,0x1d77005,0x1d78919,0x1d78a05,
+    0x1d79009,0x1d7a919,0x1d7aa05,0x1d7c319,0x1d7c405,0x1d7ca09,0x1d7cb05,0x1d7cc02,0x1d7ce0d,0x1d8001a,
+    0x1da000c,0x1da371a,0x1da3b0c,0x1da6d1a,0x1da750c,0x1da761a,0x1da840c,0x1da851a,0x1da8715,0x1da8c02,
+    0x1da9b0c,0x1daa002,0x1daa10c,0x1dab002,0x1df0005,0x1df0a07,0x1df0b05,0x1df1f02,0x1df2505,0x1df2b02,
+    0x1e0000c,0x1e00702,0x1e0080c,0x1e01902,0x1e01b0c,0x1e02202,0x1e0230c,0x1e02502,0x1e0260c,0x1e02b02,
+    0x1e03006,0x1e06e02,0x1e08f0c,0x1e09002,0x1e10007,0x1e12d02,0x1e1300c,0x1e13706,0x1e13e02,0x1e1400d,
+    0x1e14a02,0x1e14e07,0x1e14f1a,0x1e15002,0x1e29007,0x1e2ae0c,0x1e2af02,0x1e2c007,0x1e2ec0c,0x1e2f00d,
+    0x1e2fa02,0x1e2ff17,0x1e30002,0x1e4d007,0x1e4eb06,0x1e4ec0c,0x1e4f00d,0x1e4fa02,0x1e5d007,0x1e5ee0c,
+    0x1e5f007,0x1e5f10d,0x1e5fb02,0x1e5ff15,0x1e60002,0x1e7e007,0x1e7e702,0x1e7e807,0x1e7ec02,0x1e7ed07,
+    0x1e7ef02,0x1e7f007,0x1e7ff02,0x1e80007,0x1e8c502,0x1e8c70f,0x1e8d00c,0x1e8d702,0x1e90009,0x1e92205,
+    0x1e9440c,0x1e94b06,0x1e94c02,0x1e9500d,0x1e95a02,0x1e95e15,0x1e96002,0x1ec710f,0x1ecac1a,0x1ecad0f,
+    0x1ecb017,0x1ecb10f,0x1ecb502,0x1ed010f,0x1ed2e1a,0x1ed2f0f,0x1ed3e02,0x1ee0007,0x1ee0402,0x1ee0507,
+    0x1ee2002,0x1ee2107,0x1ee2302,0x1ee2407,0x1ee2502,0x1ee2707,0x1ee2802,0x1ee2907,0x1ee3302,0x1ee3407,
+    0x1ee3802,0x1ee3907,0x1ee3a02,0x1ee3b07,0x1ee3c02,0x1ee4207,0x1ee4302,0x1ee4707,0x1ee4802,0x1ee4907,
+    0x1ee4a02,0x1ee4b07,0x1ee4c02,0x1ee4d07,0x1ee5002,0x1ee5107,0x1ee5302,0x1ee5407,0x1ee5502,0x1ee5707,
+    0x1ee5802,0x1ee5907,0x1ee5a02,0x1ee5b07,0x1ee5c02,0x1ee5d07,0x1ee5e02,0x1ee5f07,0x1ee6002,0x1ee6107,
+    0x1ee6302,0x1ee6407,0x1ee6502,0x1ee6707,0x1ee6b02,0x1ee6c07,0x1ee7302,0x1ee7407,0x1ee7802,0x1ee7907,
+    0x1ee7d02,0x1ee7e07,0x1ee7f02,0x1ee8007,0x1ee8a02,0x1ee8b07,0x1ee9c02,0x1eea107,0x1eea402,0x1eea507,
+    0x1eeaa02,0x1eeab07,0x1eebc02,0x1eef019,0x1eef202,0x1f0001a,0x1f02c02,0x1f0301a,0x1f09402,0x1f0a01a,
+    0x1f0af02,0x1f0b11a,0x1f0c002,0x1f0c11a,0x1f0d002,0x1f0d11a,0x1f0f602,0x1f1000f,0x1f10d1a,0x1f1ae02,
+    0x1f1e61a,0x1f20302,0x1f2101a,0x1f23c02,0x1f2401a,0x1f24902,0x1f2501a,0x1f25202,0x1f2601a,0x1f26602,
+    0x1f3001a,0x1f3fb18,0x1f4001a,0x1f6d802,0x1f6dc1a,0x1f6ed02,0x1f6f01a,0x1f6fd02,0x1f7001a,0x1f77702,
+    0x1f77b1a,0x1f7da02,0x1f7e01a,0x1f7ec02,0x1f7f01a,0x1f7f102,0x1f8001a,0x1f80c02,0x1f8101a,0x1f84802,
+    0x1f8501a,0x1f85a02,0x1f8601a,0x1f88802,0x1f8901a,0x1f8ae02,0x1f8b01a,0x1f8bc02,0x1f8c01a,0x1f8c202,
+    0x1f9001a,0x1fa5402,0x1fa601a,0x1fa6e02,0x1fa701a,0x1fa7d02,0x1fa801a,0x1fa8a02,0x1fa8f1a,0x1fac702,
+    0x1face1a,0x1fadd02,0x1fadf1a,0x1faea02,0x1faf01a,0x1faf902,0x1fb001a,0x1fb9302,0x1fb941a,0x1fbf00d,
+    0x1fbfa02,0x2000007,0x2a6e002,0x2a70007,0x2b73a02,0x2b74007,0x2b81e02,0x2b82007,0x2cea202,0x2ceb007,
+    0x2ebe102,0x2ebf007,0x2ee5e02,0x2f80007,0x2fa1e02,0x3000007,0x3134b02,0x3135007,0x323b002,0xe000101,
+    0xe000202,0xe002001,0xe008002,0xe01000c,0xe01f002,0xf000003,0xffffe02,0x10000003,0x10fffe02,
+};
+static const char pr_category_names[30][3] = {
+    "Cc","Cf","Cn","Co","Cs","Ll","Lm","Lo","Lt","Lu","Mc","Me","Mn","Nd","Nl",
+    "No","Pc","Pd","Pe","Pf","Pi","Po","Ps","Sc","Sk","Sm","So","Zl","Zp","Zs",
+};
+#ifndef PR_NO_SCRIPTS
+static const uint32_t pr_scripts[1708] = {
+    0x18,0x4149,0x5b18,0x6149,0x7b18,0xaa49,0xab18,0xba49,0xbb18,0xc049,
+    0xd718,0xd849,0xf718,0xf849,0x2b918,0x2e049,0x2e518,0x2ea0c,0x2ec18,0x30039,
+    0x3702c,0x37418,0x3752c,0x378a3,0x37a2c,0x37e18,0x37f2c,0x380a3,0x3842c,0x38518,
+    0x3862c,0x38718,0x3882c,0x38ba3,0x38c2c,0x38da3,0x38e2c,0x3a2a3,0x3a32c,0x3e219,
+    0x3f02c,0x4001d,0x48539,0x4871d,0x530a3,0x53104,0x557a3,0x55904,0x58ba3,0x58d04,
+    0x590a3,0x59136,0x5c8a3,0x5d036,0x5eba3,0x5ef36,0x5f5a3,0x60003,0x60518,0x60603,
+    0x60c18,0x60d03,0x61b18,0x61c03,0x61f18,0x62003,0x64018,0x64103,0x64b39,0x65603,
+    0x67039,0x67103,0x6dd18,0x6de03,0x7008f,0x70ea3,0x70f8f,0x74ba3,0x74d8f,0x75003,
+    0x7809a,0x7b2a3,0x7c068,0x7fba3,0x7fd68,0x80082,0x82ea3,0x83082,0x83fa3,0x84054,
+    0x85ca3,0x85e54,0x85fa3,0x8608f,0x86ba3,0x87003,0x88fa3,0x89003,0x892a3,0x89703,
+    0x8e218,0x8e303,0x9001f,0x95139,0x9551f,0x96418,0x9661f,0x9800a,0x984a3,0x9850a,
+    0x98da3,0x98f0a,0x991a3,0x9930a,0x9a9a3,0x9aa0a,0x9b1a3,0x9b20a,0x9b3a3,0x9b60a,
+    0x9baa3,0x9bc0a,0x9c5a3,0x9c70a,0x9c9a3,0x9cb0a,0x9cfa3,0x9d70a,0x9d8a3,0x9dc0a,
+    0x9dea3,0x9df0a,0x9e4a3,0x9e60a,0x9ffa3,0xa012f,0xa04a3,0xa052f,0xa0ba3,0xa0f2f,
+    0xa11a3,0xa132f,0xa29a3,0xa2a2f,0xa31a3,0xa322f,0xa34a3,0xa352f,0xa37a3,0xa382f,
+    0xa3aa3,0xa3c2f,0xa3da3,0xa3e2f,0xa43a3,0xa472f,0xa49a3,0xa4b2f,0xa4ea3,0xa512f,
+    0xa52a3,0xa592f,0xa5da3,0xa5e2f,0xa5fa3,0xa662f,0xa77a3,0xa812d,0xa84a3,0xa852d,
+    0xa8ea3,0xa8f2d,0xa92a3,0xa932d,0xaa9a3,0xaaa2d,0xab1a3,0xab22d,0xab4a3,0xab52d,
+    0xabaa3,0xabc2d,0xac6a3,0xac72d,0xacaa3,0xacb2d,0xacea3,0xad02d,0xad1a3,0xae02d,
+    0xae4a3,0xae62d,0xaf2a3,0xaf92d,0xb00a3,0xb0177,0xb04a3,0xb0577,0xb0da3,0xb0f77,
+    0xb11a3,0xb1377,0xb29a3,0xb2a77,0xb31a3,0xb3277,0xb34a3,0xb3577,0xb3aa3,0xb3c77,
+    0xb45a3,0xb4777,0xb49a3,0xb4b77,0xb4ea3,0xb5577,0xb58a3,0xb5c77,0xb5ea3,0xb5f77,
+    0xb64a3,0xb6677,0xb78a3,0xb8296,0xb84a3,0xb8596,0xb8ba3,0xb8e96,0xb91a3,0xb9296,
+    0xb96a3,0xb9996,0xb9ba3,0xb9c96,0xb9da3,0xb9e96,0xba0a3,0xba396,0xba5a3,0xba896,
+    0xbaba3,0xbae96,0xbbaa3,0xbbe96,0xbc3a3,0xbc696,0xbc9a3,0xbca96,0xbcea3,0xbd096,
+    0xbd1a3,0xbd796,0xbd8a3,0xbe696,0xbfba3,0xc0099,0xc0da3,0xc0e99,0xc11a3,0xc1299,
+    0xc29a3,0xc2a99,0xc3aa3,0xc3c99,0xc45a3,0xc4699,0xc49a3,0xc4a99,0xc4ea3,0xc5599,
+    0xc57a3,0xc5899,0xc5ba3,0xc5d99,0xc5ea3,0xc6099,0xc64a3,0xc6699,0xc70a3,0xc7799,
+    0xc803e,0xc8da3,0xc8e3e,0xc91a3,0xc923e,0xca9a3,0xcaa3e,0xcb4a3,0xcb53e,0xcbaa3,
+    0xcbc3e,0xcc5a3,0xcc63e,0xcc9a3,0xcca3e,0xccea3,0xcd53e,0xcd7a3,0xcdd3e,0xcdfa3,
+    0xce03e,0xce4a3,0xce63e,0xcf0a3,0xcf13e,0xcf4a3,0xd0053,0xd0da3,0xd0e53,0xd11a3,
+    0xd1253,0xd45a3,0xd4653,0xd49a3,0xd4a53,0xd50a3,0xd5453,0xd64a3,0xd6653,0xd80a3,
+    0xd8188,0xd84a3,0xd8588,0xd97a3,0xd9a88,0xdb2a3,0xdb388,0xdbca3,0xdbd88,0xdbea3,
+    0xdc088,0xdc7a3,0xdca88,0xdcba3,0xdcf88,0xdd5a3,0xdd688,0xdd7a3,0xdd888,0xde0a3,
+    0xde688,0xdf0a3,0xdf288,0xdf5a3,0xe019b,0xe3ba3,0xe3f18,0xe409b,0xe5ca3,0xe8148,
+    0xe83a3,0xe8448,0xe85a3,0xe8648,0xe8ba3,0xe8c48,0xea4a3,0xea548,0xea6a3,0xea748,
+    0xebea3,0xec048,0xec5a3,0xec648,0xec7a3,0xec848,0xecfa3,0xed048,0xedaa3,0xedc48,
+    0xee0a3,0xf009c,0xf48a3,0xf499c,0xf6da3,0xf719c,0xf98a3,0xf999c,0xfbda3,0xfbe9c,
+    0xfcda3,0xfce9c,0xfd518,0xfd99c,0xfdba3,0x100062,0x10a028,0x10c6a3,0x10c728,0x10c8a3,
+    0x10cd28,0x10cea3,0x10d028,0x10fb18,0x10fc28,0x110032,0x120026,0x1249a3,0x124a26,0x124ea3,
+    0x125026,0x1257a3,0x125826,0x1259a3,0x125a26,0x125ea3,0x126026,0x1289a3,0x128a26,0x128ea3,
+    0x129026,0x12b1a3,0x12b226,0x12b6a3,0x12b826,0x12bfa3,0x12c026,0x12c1a3,0x12c226,0x12c6a3,
+    0x12c826,0x12d7a3,0x12d826,0x1311a3,0x131226,0x1316a3,0x131826,0x135ba3,0x135d26,0x137da3,
+    0x138026,0x139aa3,0x13a016,0x13f6a3,0x13f816,0x13fea3,0x140011,0x16806b,0x169da3,0x16a081,
+    0x16eb18,0x16ee81,0x16f9a3,0x170090,0x1716a3,0x171f90,0x172034,0x173518,0x1737a3,0x174010,
+    0x1754a3,0x176091,0x176da3,0x176e91,0x1771a3,0x177291,0x1774a3,0x178044,0x17dea3,0x17e044,
+    0x17eaa3,0x17f044,0x17faa3,0x18005f,0x180218,0x18045f,0x180518,0x18065f,0x181aa3,0x18205f,
+    0x1879a3,0x18805f,0x18aba3,0x18b011,0x18f6a3,0x19004b,0x191fa3,0x19204b,0x192ca3,0x19304b,
+    0x193ca3,0x19404b,0x1941a3,0x19444b,0x195092,0x196ea3,0x197092,0x1975a3,0x198066,0x19aca3,
+    0x19b066,0x19caa3,0x19d066,0x19dba3,0x19de66,0x19e044,0x1a000f,0x1a1ca3,0x1a1e0f,0x1a2093,
+    0x1a5fa3,0x1a6093,0x1a7da3,0x1a7f93,0x1a8aa3,0x1a9093,0x1a9aa3,0x1aa093,0x1aaea3,0x1ab039,
+    0x1acfa3,0x1b0006,0x1b4da3,0x1b4e06,0x1b808c,0x1bc009,0x1bf4a3,0x1bfc09,0x1c004a,0x1c38a3,
+    0x1c3b4a,0x1c4aa3,0x1c4d4a,0x1c506c,0x1c801d,0x1c8ba3,0x1c9028,0x1cbba3,0x1cbd28,0x1cc08c,
+    0x1cc8a3,0x1cd039,0x1cd318,0x1cd439,0x1ce118,0x1ce239,0x1ce918,0x1ced39,0x1cee18,0x1cf439,
+    0x1cf518,0x1cf839,0x1cfa18,0x1cfba3,0x1d0049,0x1d262c,0x1d2b1d,0x1d2c49,0x1d5d2c,0x1d6249,
+    0x1d662c,0x1d6b49,0x1d781d,0x1d7949,0x1dbf2c,0x1dc039,0x1e0049,0x1f002c,0x1f16a3,0x1f182c,
+    0x1f1ea3,0x1f202c,0x1f46a3,0x1f482c,0x1f4ea3,0x1f502c,0x1f58a3,0x1f592c,0x1f5aa3,0x1f5b2c,
+    0x1f5ca3,0x1f5d2c,0x1f5ea3,0x1f5f2c,0x1f7ea3,0x1f802c,0x1fb5a3,0x1fb62c,0x1fc5a3,0x1fc62c,
+    0x1fd4a3,0x1fd62c,0x1fdca3,0x1fdd2c,0x1ff0a3,0x1ff22c,0x1ff5a3,0x1ff62c,0x1fffa3,0x200018,
+    0x200c39,0x200e18,0x2065a3,0x206618,0x207149,0x2072a3,0x207418,0x207f49,0x208018,0x208fa3,
+    0x209049,0x209da3,0x20a018,0x20c1a3,0x20d039,0x20f1a3,0x210018,0x21262c,0x212718,0x212a49,
+    0x212c18,0x213249,0x213318,0x214e49,0x214f18,0x216049,0x218918,0x218ca3,0x219018,0x242aa3,
+    0x244018,0x244ba3,0x246018,0x28000e,0x290018,0x2b74a3,0x2b7618,0x2b96a3,0x2b9718,0x2c0029,
+    0x2c6049,0x2c8019,0x2cf4a3,0x2cf919,0x2d0028,0x2d26a3,0x2d2728,0x2d28a3,0x2d2d28,0x2d2ea3,
+    0x2d309d,0x2d68a3,0x2d6f9d,0x2d71a3,0x2d7f9d,0x2d8026,0x2d97a3,0x2da026,0x2da7a3,0x2da826,
+    0x2dafa3,0x2db026,0x2db7a3,0x2db826,0x2dbfa3,0x2dc026,0x2dc7a3,0x2dc826,0x2dcfa3,0x2dd026,
+    0x2dd7a3,0x2dd826,0x2ddfa3,0x2de01d,0x2e0018,0x2e5ea3,0x2e8031,0x2e9aa3,0x2e9b31,0x2ef4a3,
+    0x2f0031,0x2fd6a3,0x2ff018,0x300531,0x300618,0x300731,0x300818,0x302131,0x302a39,0x302e32,
+    0x303018,0x303831,0x303c18,0x3040a3,0x304137,0x3097a3,0x309939,0x309b18,0x309d37,0x30a018,
+    0x30a13f,0x30fb18,0x30fd3f,0x3100a3,0x31050c,0x3130a3,0x313132,0x318fa3,0x319018,0x31a00c,
+    0x31c018,0x31e6a3,0x31ef18,0x31f03f,0x320032,0x321fa3,0x322018,0x326032,0x327f18,0x32d03f,
+    0x32ff18,0x33003f,0x335818,0x340031,0x4dc018,0x4e0031,0xa000a9,0xa48da3,0xa490a9,0xa4c7a3,
+    0xa4d04e,0xa500a4,0xa62ca3,0xa6401d,0xa6a007,0xa6f8a3,0xa70018,0xa72249,0xa78818,0xa78b49,
+    0xa7cea3,0xa7d049,0xa7d2a3,0xa7d349,0xa7d4a3,0xa7d549,0xa7dda3,0xa7f249,0xa8008e,0xa82da3,
+    0xa83018,0xa83aa3,0xa8407d,0xa878a3,0xa88083,0xa8c6a3,0xa8ce83,0xa8daa3,0xa8e01f,0xa90041,
+    0xa92e18,0xa92f41,0xa93080,0xa954a3,0xa95f80,0xa96032,0xa97da3,0xa9803c,0xa9cea3,0xa9cf18,
+    0xa9d03c,0xa9daa3,0xa9de3c,0xa9e062,0xa9ffa3,0xaa0015,0xaa37a3,0xaa4015,0xaa4ea3,0xaa5015,
+    0xaa5aa3,0xaa5c15,0xaa6062,0xaa8094,0xaac3a3,0xaadb94,0xaae059,0xaaf7a3,0xab0126,0xab07a3,
+    0xab0926,0xab0fa3,0xab1126,0xab17a3,0xab2026,0xab27a3,0xab2826,0xab2fa3,0xab3049,0xab5b18,
+    0xab5c49,0xab652c,0xab6649,0xab6a18,0xab6ca3,0xab7016,0xabc059,0xabeea3,0xabf059,0xabfaa3,
+    0xac0032,0xd7a4a3,0xd7b032,0xd7c7a3,0xd7cb32,0xd7fca3,0xf90031,0xfa6ea3,0xfa7031,0xfadaa3,
+    0xfb0049,0xfb07a3,0xfb1304,0xfb18a3,0xfb1d36,0xfb37a3,0xfb3836,0xfb3da3,0xfb3e36,0xfb3fa3,
+    0xfb4036,0xfb42a3,0xfb4336,0xfb45a3,0xfb4636,0xfb5003,0xfbc3a3,0xfbd303,0xfd3e18,0xfd4003,
+    0xfd90a3,0xfd9203,0xfdc8a3,0xfdcf03,0xfdd0a3,0xfdf003,0xfe0039,0xfe1018,0xfe1aa3,0xfe2039,
+    0xfe2e1d,0xfe3018,0xfe53a3,0xfe5418,0xfe67a3,0xfe6818,0xfe6ca3,0xfe7003,0xfe75a3,0xfe7603,
+    0xfefda3,0xfeff18,0xff00a3,0xff0118,0xff2149,0xff3b18,0xff4149,0xff5b18,0xff663f,0xff7018,
+    0xff713f,0xff9e18,0xffa032,0xffbfa3,0xffc232,0xffc8a3,0xffca32,0xffd0a3,0xffd232,0xffd8a3,
+    0xffda32,0xffdda3,0xffe018,0xffe7a3,0xffe818,0xffefa3,0xfff918,0xfffea3,0x100004d,0x1000ca3,
+    0x1000d4d,0x10027a3,0x100284d,0x1003ba3,0x1003c4d,0x1003ea3,0x1003f4d,0x1004ea3,0x100504d,0x1005ea3,
+    0x100804d,0x100fba3,0x1010018,0x10103a3,0x1010718,0x10134a3,0x1013718,0x101402c,0x1018fa3,0x1019018,
+    0x1019da3,0x101a02c,0x101a1a3,0x101d018,0x101fd39,0x101fea3,0x102804f,0x1029da3,0x102a012,0x102d1a3,
+    0x102e039,0x102e118,0x102fca3,0x103006f,0x10324a3,0x1032d6f,0x103302a,0x1034ba3,0x1035071,0x1037ba3,
+    0x10380a2,0x1039ea3,0x1039fa2,0x103a072,0x103c4a3,0x103c872,0x103d6a3,0x104001e,0x1045085,0x1048079,
+    0x1049ea3,0x104a079,0x104aaa3,0x104b078,0x104d4a3,0x104d878,0x104fca3,0x1050024,0x10528a3,0x1053013,
+    0x10564a3,0x1056f13,0x10570a5,0x1057ba3,0x1057ca5,0x1058ba3,0x1058ca5,0x10593a3,0x10594a5,0x10596a3,
+    0x10597a5,0x105a2a3,0x105a3a5,0x105b2a3,0x105b3a5,0x105baa3,0x105bba5,0x105bda3,0x105c09f,0x105f4a3,
+    0x106004c,0x10737a3,0x107404c,0x10756a3,0x107604c,0x10768a3,0x1078049,0x10786a3,0x1078749,0x107b1a3,
+    0x107b249,0x107bba3,0x108001b,0x10806a3,0x108081b,0x10809a3,0x1080a1b,0x10836a3,0x108371b,0x10839a3,
+    0x1083c1b,0x1083da3,0x1083f1b,0x1084038,0x10856a3,0x1085738,0x108607b,0x1088063,0x1089fa3,0x108a763,
+    0x108b0a3,0x108e035,0x108f3a3,0x108f435,0x108f6a3,0x108fb35,0x109007e,0x1091ca3,0x1091f7e,0x1092050,
+    0x1093aa3,0x1093f50,0x10940a3,0x109805c,0x109a05b,0x109b8a3,0x109bc5b,0x109d0a3,0x109d25b,0x10a0042,
+    0x10a04a3,0x10a0542,0x10a07a3,0x10a0c42,0x10a14a3,0x10a1542,0x10a18a3,0x10a1942,0x10a36a3,0x10a3842,
+    0x10a3ba3,0x10a3f42,0x10a49a3,0x10a5042,0x10a59a3,0x10a6074,0x10a8070,0x10aa0a3,0x10ac055,0x10ae7a3,
+    0x10aeb55,0x10af7a3,0x10b0005,0x10b36a3,0x10b3905,0x10b403b,0x10b56a3,0x10b583b,0x10b603a,0x10b73a3,
+    0x10b783a,0x10b807f,0x10b92a3,0x10b997f,0x10b9da3,0x10ba97f,0x10bb0a3,0x10c0075,0x10c49a3,0x10c806e,
+    0x10cb3a3,0x10cc06e,0x10cf3a3,0x10cfa6e,0x10d0033,0x10d28a3,0x10d3033,0x10d3aa3,0x10d4027,0x10d66a3,
+    0x10d6927,0x10d86a3,0x10d8e27,0x10d90a3,0x10e6003,0x10e7fa3,0x10e80a8,0x10eaaa3,0x10eaba8,0x10eaea3,
+    0x10eb0a8,0x10eb2a3,0x10ec203,0x10ec5a3,0x10efc03,0x10f0073,0x10f28a3,0x10f3089,0x10f5aa3,0x10f7076,
+    0x10f8aa3,0x10fb017,0x10fcca3,0x10fe025,0x10ff7a3,0x110000d,0x1104ea3,0x110520d,0x11076a3,0x1107f0d,
+    0x110803d,0x110c3a3,0x110cd3d,0x110cea3,0x110d08a,0x110e9a3,0x110f08a,0x110faa3,0x1110014,0x11135a3,
+    0x1113614,0x11148a3,0x1115051,0x11177a3,0x1118084,0x111e0a3,0x111e188,0x111f5a3,0x1120045,0x11212a3,
+    0x1121345,0x11242a3,0x1128061,0x11287a3,0x1128861,0x11289a3,0x1128a61,0x1128ea3,0x1128f61,0x1129ea3,
+    0x1129f61,0x112aaa3,0x112b046,0x112eba3,0x112f046,0x112faa3,0x113002b,0x11304a3,0x113052b,0x1130da3,
+    0x1130f2b,0x11311a3,0x113132b,0x11329a3,0x1132a2b,0x11331a3,0x113322b,0x11334a3,0x113352b,0x1133aa3,
+    0x1133b39,0x1133c2b,0x11345a3,0x113472b,0x11349a3,0x1134b2b,0x1134ea3,0x113502b,0x11351a3,0x113572b,
+    0x11358a3,0x1135d2b,0x11364a3,0x113662b,0x1136da3,0x113702b,0x11375a3,0x11380a1,0x1138aa3,0x1138ba1,
+    0x1138ca3,0x1138ea1,0x1138fa3,0x11390a1,0x113b6a3,0x113b7a1,0x113c1a3,0x113c2a1,0x113c3a3,0x113c5a1,
+    0x113c6a3,0x113c7a1,0x113cba3,0x113cca1,0x113d6a3,0x113d7a1,0x113d9a3,0x113e1a1,0x113e3a3,0x1140067,
+    0x1145ca3,0x1145d67,0x11462a3,0x114809e,0x114c8a3,0x114d09e,0x114daa3,0x1158086,0x115b6a3,0x115b886,
+    0x115dea3,0x116005e,0x11645a3,0x116505e,0x1165aa3,0x116605f,0x1166da3,0x1168095,0x116baa3,0x116c095,
+    0x116caa3,0x116d062,0x116e4a3,0x1170001,0x1171ba3,0x1171d01,0x1172ca3,0x1173001,0x11747a3,0x1180021,
+    0x1183ca3,0x118a0a7,0x118f3a3,0x118ffa7,0x1190020,0x11907a3,0x1190920,0x1190aa3,0x1190c20,0x11914a3,
+    0x1191520,0x11917a3,0x1191820,0x11936a3,0x1193720,0x11939a3,0x1193b20,0x11947a3,0x1195020,0x1195aa3,
+    0x119a065,0x119a8a3,0x119aa65,0x119d8a3,0x119da65,0x119e5a3,0x11a00aa,0x11a48a3,0x11a508b,0x11aa3a3,
+    0x11ab011,0x11ac07c,0x11af9a3,0x11b001f,0x11b0aa3,0x11bc08d,0x11be2a3,0x11bf08d,0x11bfaa3,0x11c000b,
+    0x11c09a3,0x11c0a0b,0x11c37a3,0x11c380b,0x11c46a3,0x11c500b,0x11c6da3,0x11c7056,0x11c90a3,0x11c9256,
+    0x11ca8a3,0x11ca956,0x11cb7a3,0x11d0057,0x11d07a3,0x11d0857,0x11d0aa3,0x11d0b57,0x11d37a3,0x11d3a57,
+    0x11d3ba3,0x11d3c57,0x11d3ea3,0x11d3f57,0x11d48a3,0x11d5057,0x11d5aa3,0x11d602e,0x11d66a3,0x11d672e,
+    0x11d69a3,0x11d6a2e,0x11d8fa3,0x11d902e,0x11d92a3,0x11d932e,0x11d99a3,0x11da02e,0x11daaa3,0x11ee052,
+    0x11ef9a3,0x11f0040,0x11f11a3,0x11f1240,0x11f3ba3,0x11f3e40,0x11f5ba3,0x11fb04e,0x11fb1a3,0x11fc096,
+    0x11ff2a3,0x11fff96,0x120001a,0x1239aa3,0x124001a,0x1246fa3,0x124701a,0x12475a3,0x124801a,0x12544a3,
+    0x12f901c,0x12ff3a3,0x1300023,0x13456a3,0x1346023,0x143fba3,0x1440002,0x14647a3,0x1610030,0x1613aa3,
+    0x1680007,0x16a39a3,0x16a4060,0x16a5fa3,0x16a6060,0x16a6aa3,0x16a6e60,0x16a7097,0x16abfa3,0x16ac097,
+    0x16acaa3,0x16ad008,0x16aeea3,0x16af008,0x16af6a3,0x16b007a,0x16b46a3,0x16b507a,0x16b5aa3,0x16b5b7a,
+    0x16b62a3,0x16b637a,0x16b78a3,0x16b7d7a,0x16b90a3,0x16d4047,0x16d7aa3,0x16e4058,0x16e9ba3,0x16f005d,
+    0x16f4ba3,0x16f4f5d,0x16f88a3,0x16f8f5d,0x16fa0a3,0x16fe098,0x16fe169,0x16fe231,0x16fe443,0x16fe5a3,
+    0x16ff031,0x16ff2a3,0x1700098,0x187f8a3,0x1880098,0x18b0043,0x18cd6a3,0x18cff43,0x18d0098,0x18d09a3,
+    0x1aff03f,0x1aff4a3,0x1aff53f,0x1affca3,0x1affd3f,0x1afffa3,0x1b0003f,0x1b00137,0x1b1203f,0x1b123a3,
+    0x1b13237,0x1b133a3,0x1b15037,0x1b153a3,0x1b1553f,0x1b156a3,0x1b1643f,0x1b168a3,0x1b17069,0x1b2fca3,
+    0x1bc0022,0x1bc6ba3,0x1bc7022,0x1bc7da3,0x1bc8022,0x1bc89a3,0x1bc9022,0x1bc9aa3,0x1bc9c22,0x1bca018,
+    0x1bca4a3,0x1cc0018,0x1ccfaa3,0x1cd0018,0x1ceb4a3,0x1cf0039,0x1cf2ea3,0x1cf3039,0x1cf47a3,0x1cf5018,
+    0x1cfc4a3,0x1d00018,0x1d0f6a3,0x1d10018,0x1d127a3,0x1d12918,0x1d16739,0x1d16a18,0x1d17b39,0x1d18318,
+    0x1d18539,0x1d18c18,0x1d1aa39,0x1d1ae18,0x1d1eba3,0x1d2002c,0x1d246a3,0x1d2c018,0x1d2d4a3,0x1d2e018,
+    0x1d2f4a3,0x1d30018,0x1d357a3,0x1d36018,0x1d379a3,0x1d40018,0x1d455a3,0x1d45618,0x1d49da3,0x1d49e18,
+    0x1d4a0a3,0x1d4a218,0x1d4a3a3,0x1d4a518,0x1d4a7a3,0x1d4a918,0x1d4ada3,0x1d4ae18,0x1d4baa3,0x1d4bb18,
+    0x1d4bca3,0x1d4bd18,0x1d4c4a3,0x1d4c518,0x1d506a3,0x1d50718,0x1d50ba3,0x1d50d18,0x1d515a3,0x1d51618,
+    0x1d51da3,0x1d51e18,0x1d53aa3,0x1d53b18,0x1d53fa3,0x1d54018,0x1d545a3,0x1d54618,0x1d547a3,0x1d54a18,
+    0x1d551a3,0x1d55218,0x1d6a6a3,0x1d6a818,0x1d7cca3,0x1d7ce18,0x1d80087,0x1da8ca3,0x1da9b87,0x1daa0a3,
+    0x1daa187,0x1dab0a3,0x1df0049,0x1df1fa3,0x1df2549,0x1df2ba3,0x1e00029,0x1e007a3,0x1e00829,0x1e019a3,
+    0x1e01b29,0x1e022a3,0x1e02329,0x1e025a3,0x1e02629,0x1e02ba3,0x1e0301d,0x1e06ea3,0x1e08f1d,0x1e090a3,
+    0x1e1006a,0x1e12da3,0x1e1306a,0x1e13ea3,0x1e1406a,0x1e14aa3,0x1e14e6a,0x1e150a3,0x1e290a0,0x1e2afa3,
+    0x1e2c0a6,0x1e2faa3,0x1e2ffa6,0x1e300a3,0x1e4d064,0x1e4faa3,0x1e5d06d,0x1e5fba3,0x1e5ff6d,0x1e600a3,
+    0x1e7e026,0x1e7e7a3,0x1e7e826,0x1e7eca3,0x1e7ed26,0x1e7efa3,0x1e7f026,0x1e7ffa3,0x1e8005a,0x1e8c5a3,
+    0x1e8c75a,0x1e8d7a3,0x1e90000,0x1e94ca3,0x1e95000,0x1e95aa3,0x1e95e00,0x1e960a3,0x1ec7118,0x1ecb5a3,
+    0x1ed0118,0x1ed3ea3,0x1ee0003,0x1ee04a3,0x1ee0503,0x1ee20a3,0x1ee2103,0x1ee23a3,0x1ee2403,0x1ee25a3,
+    0x1ee2703,0x1ee28a3,0x1ee2903,0x1ee33a3,0x1ee3403,0x1ee38a3,0x1ee3903,0x1ee3aa3,0x1ee3b03,0x1ee3ca3,
+    0x1ee4203,0x1ee43a3,0x1ee4703,0x1ee48a3,0x1ee4903,0x1ee4aa3,0x1ee4b03,0x1ee4ca3,0x1ee4d03,0x1ee50a3,
+    0x1ee5103,0x1ee53a3,0x1ee5403,0x1ee55a3,0x1ee5703,0x1ee58a3,0x1ee5903,0x1ee5aa3,0x1ee5b03,0x1ee5ca3,
+    0x1ee5d03,0x1ee5ea3,0x1ee5f03,0x1ee60a3,0x1ee6103,0x1ee63a3,0x1ee6403,0x1ee65a3,0x1ee6703,0x1ee6ba3,
+    0x1ee6c03,0x1ee73a3,0x1ee7403,0x1ee78a3,0x1ee7903,0x1ee7da3,0x1ee7e03,0x1ee7fa3,0x1ee8003,0x1ee8aa3,
+    0x1ee8b03,0x1ee9ca3,0x1eea103,0x1eea4a3,0x1eea503,0x1eeaaa3,0x1eeab03,0x1eebca3,0x1eef003,0x1eef2a3,
+    0x1f00018,0x1f02ca3,0x1f03018,0x1f094a3,0x1f0a018,0x1f0afa3,0x1f0b118,0x1f0c0a3,0x1f0c118,0x1f0d0a3,
+    0x1f0d118,0x1f0f6a3,0x1f10018,0x1f1aea3,0x1f1e618,0x1f20037,0x1f20118,0x1f203a3,0x1f21018,0x1f23ca3,
+    0x1f24018,0x1f249a3,0x1f25018,0x1f252a3,0x1f26018,0x1f266a3,0x1f30018,0x1f6d8a3,0x1f6dc18,0x1f6eda3,
+    0x1f6f018,0x1f6fda3,0x1f70018,0x1f777a3,0x1f77b18,0x1f7daa3,0x1f7e018,0x1f7eca3,0x1f7f018,0x1f7f1a3,
+    0x1f80018,0x1f80ca3,0x1f81018,0x1f848a3,0x1f85018,0x1f85aa3,0x1f86018,0x1f888a3,0x1f89018,0x1f8aea3,
+    0x1f8b018,0x1f8bca3,0x1f8c018,0x1f8c2a3,0x1f90018,0x1fa54a3,0x1fa6018,0x1fa6ea3,0x1fa7018,0x1fa7da3,
+    0x1fa8018,0x1fa8aa3,0x1fa8f18,0x1fac7a3,0x1face18,0x1fadda3,0x1fadf18,0x1faeaa3,0x1faf018,0x1faf9a3,
+    0x1fb0018,0x1fb93a3,0x1fb9418,0x1fbfaa3,0x2000031,0x2a6e0a3,0x2a70031,0x2b73aa3,0x2b74031,0x2b81ea3,
+    0x2b82031,0x2cea2a3,0x2ceb031,0x2ebe1a3,0x2ebf031,0x2ee5ea3,0x2f80031,0x2fa1ea3,0x3000031,0x3134ba3,
+    0x3135031,0x323b0a3,0xe000118,0xe0002a3,0xe002018,0xe0080a3,0xe010039,0xe01f0a3,
+};
+static const char *const pr_script_names[171] = {
+    "Adlam|Adlm","Ahom|Ahom","Anatolian_Hieroglyphs|Hluw","Arabic|Arab",
+    "Armenian|Armn","Avestan|Avst","Balinese|Bali","Bamum|Bamu",
+    "Bassa_Vah|Bass","Batak|Batk","Bengali|Beng","Bhaiksuki|Bhks",
+    "Bopomofo|Bopo","Brahmi|Brah","Braille|Brai","Buginese|Bugi",
+    "Buhid|Buhd","Canadian_Aboriginal|Cans","Carian|Cari","Caucasian_Albanian|Aghb",
+    "Chakma|Cakm","Cham|Cham","Cherokee|Cher","Chorasmian|Chrs",
+    "Common|Zyyy","Coptic|Copt|Qaac","Cuneiform|Xsux","Cypriot|Cprt",
+    "Cypro_Minoan|Cpmn","Cyrillic|Cyrl","Deseret|Dsrt","Devanagari|Deva",
+    "Dives_Akuru|Diak","Dogra|Dogr","Duployan|Dupl","Egyptian_Hieroglyphs|Egyp",
+    "Elbasan|Elba","Elymaic|Elym","Ethiopic|Ethi","Garay|Gara",
+    "Georgian|Geor","Glagolitic|Glag","Gothic|Goth","Grantha|Gran",
+    "Greek|Grek","Gujarati|Gujr","Gunjala_Gondi|Gong","Gurmukhi|Guru",
+    "Gurung_Khema|Gukh","Han|Hani","Hangul|Hang","Hanifi_Rohingya|Rohg",
+    "Hanunoo|Hano","Hatran|Hatr","Hebrew|Hebr","Hiragana|Hira",
+    "Imperial_Aramaic|Armi","Inherited|Zinh|Qaai","Inscriptional_Pahlavi|Phli","Inscriptional_Parthian|Prti",
+    "Javanese|Java","Kaithi|Kthi","Kannada|Knda","Katakana|Kana",
+    "Kawi|Kawi","Kayah_Li|Kali","Kharoshthi|Khar","Khitan_Small_Script|Kits",
+    "Khmer|Khmr","Khojki|Khoj","Khudawadi|Sind","Kirat_Rai|Krai",
+    "Lao|Laoo","Latin|Latn","Lepcha|Lepc","Limbu|Limb",
+    "Linear_A|Lina","Linear_B|Linb","Lisu|Lisu","Lycian|Lyci",
+    "Lydian|Lydi","Mahajani|Mahj","Makasar|Maka","Malayalam|Mlym",
+    "Mandaic|Mand","Manichaean|Mani","Marchen|Marc","Masaram_Gondi|Gonm",
+    "Medefaidrin|Medf","Meetei_Mayek|Mtei","Mende_Kikakui|Mend","Meroitic_Cursive|Merc",
+    "Meroitic_Hieroglyphs|Mero","Miao|Plrd","Modi|Modi","Mongolian|Mong",
+    "Mro|Mroo","Multani|Mult","Myanmar|Mymr","Nabataean|Nbat",
+    "Nag_Mundari|Nagm","Nandinagari|Nand","New_Tai_Lue|Talu","Newa|Newa",
+    "Nko|Nkoo","Nushu|Nshu","Nyiakeng_Puachue_Hmong|Hmnp","Ogham|Ogam",
+    "Ol_Chiki|Olck","Ol_Onal|Onao","Old_Hungarian|Hung","Old_Italic|Ital",
+    "Old_North_Arabian|Narb","Old_Permic|Perm","Old_Persian|Xpeo","Old_Sogdian|Sogo",
+    "Old_South_Arabian|Sarb","Old_Turkic|Orkh","Old_Uyghur|Ougr","Oriya|Orya",
+    "Osage|Osge","Osmanya|Osma","Pahawh_Hmong|Hmng","Palmyrene|Palm",
+    "Pau_Cin_Hau|Pauc","Phags_Pa|Phag","Phoenician|Phnx","Psalter_Pahlavi|Phlp",
+    "Rejang|Rjng","Runic|Runr","Samaritan|Samr","Saurashtra|Saur",
+    "Sharada|Shrd","Shavian|Shaw","Siddham|Sidd","SignWriting|Sgnw",
+    "Sinhala|Sinh","Sogdian|Sogd","Sora_Sompeng|Sora","Soyombo|Soyo",
+    "Sundanese|Sund","Sunuwar|Sunu","Syloti_Nagri|Sylo","Syriac|Syrc",
+    "Tagalog|Tglg","Tagbanwa|Tagb","Tai_Le|Tale","Tai_Tham|Lana",
+    "Tai_Viet|Tavt","Takri|Takr","Tamil|Taml","Tangsa|Tnsa",
+    "Tangut|Tang","Telugu|Telu","Thaana|Thaa","Thai|Thai",
+    "Tibetan|Tibt","Tifinagh|Tfng","Tirhuta|Tirh","Todhri|Todr",
+    "Toto|Toto","Tulu_Tigalari|Tutg","Ugaritic|Ugar","Unknown|Zzzz",
+    "Vai|Vaii","Vithkuqi|Vith","Wancho|Wcho","Warang_Citi|Wara",
+    "Yezidi|Yezi","Yi|Yiii","Zanabazar_Square|Zanb",
+};
+#endif
+/* the other case: from, to, step (0: Aa Bb Cc...), how far it is */
+static const int32_t pr_cases[328][4] = {
+    {65,74,1,32},{76,82,1,32},{84,90,1,32},{97,106,1,-32},{108,114,1,-32},{116,122,1,-32},
+    {192,196,1,32},{198,214,1,32},{216,222,1,32},{223,223,1,7615},{224,228,1,-32},{230,246,1,-32},
+    {248,254,1,-32},{255,255,1,121},{256,303,0,1},{306,311,0,1},{313,328,0,1},{330,375,0,1},
+    {376,376,1,-121},{377,382,0,1},{384,384,1,195},{385,385,1,210},{386,389,0,1},{390,390,1,206},
+    {391,392,0,1},{393,394,1,205},{395,396,0,1},{398,398,1,79},{399,399,1,202},{400,400,1,203},
+    {401,402,0,1},{403,403,1,205},{404,404,1,207},{405,405,1,97},{406,406,1,211},{407,407,1,209},
+    {408,409,0,1},{410,410,1,163},{411,411,1,42561},{412,412,1,211},{413,413,1,213},{414,414,1,130},
+    {415,415,1,214},{416,421,0,1},{422,422,1,218},{423,424,0,1},{425,425,1,218},{428,429,0,1},
+    {430,430,1,218},{431,432,0,1},{433,434,1,217},{435,438,0,1},{439,439,1,219},{440,441,0,1},
+    {444,445,0,1},{447,447,1,56},{461,476,0,1},{477,477,1,-79},{478,495,0,1},{500,501,0,1},
+    {502,502,1,-97},{503,503,1,-56},{504,543,0,1},{544,544,1,-130},{546,563,0,1},{570,570,1,10795},
+    {571,572,0,1},{573,573,1,-163},{574,574,1,10792},{575,576,1,10815},{577,578,0,1},{579,579,1,-195},
+    {580,580,1,69},{581,581,1,71},{582,591,0,1},{592,592,1,10783},{593,593,1,10780},{594,594,1,10782},
+    {595,595,1,-210},{596,596,1,-206},{598,599,1,-205},{601,601,1,-202},{603,603,1,-203},{604,604,1,42319},
+    {608,608,1,-205},{609,609,1,42315},{611,611,1,-207},{612,612,1,42343},{613,613,1,42280},{614,614,1,42308},
+    {616,616,1,-209},{617,617,1,-211},{618,618,1,42308},{619,619,1,10743},{620,620,1,42305},{623,623,1,-211},
+    {625,625,1,10749},{626,626,1,-213},{629,629,1,-214},{637,637,1,10727},{640,640,1,-218},{642,642,1,42307},
+    {643,643,1,-218},{647,647,1,42282},{648,648,1,-218},{649,649,1,-69},{650,651,1,-217},{652,652,1,-71},
+    {658,658,1,-219},{669,669,1,42261},{670,670,1,42258},{880,883,0,1},{886,887,0,1},{891,893,1,130},
+    {895,895,1,116},{902,902,1,38},{904,906,1,37},{908,908,1,64},{910,911,1,63},{912,912,1,7235},
+    {913,915,2,32},{916,918,2,32},{919,919,1,32},{923,925,2,32},{926,927,1,32},{932,933,1,32},
+    {935,936,1,32},{938,939,1,32},{940,940,1,-38},{941,943,1,-37},{944,944,1,7219},{945,947,2,-32},
+    {948,950,2,-32},{951,951,1,-32},{955,957,2,-32},{958,959,1,-32},{964,965,1,-32},{967,968,1,-32},
+    {970,971,1,-32},{972,972,1,-64},{973,974,1,-63},{975,975,1,8},{983,983,1,-8},{984,1007,0,1},
+    {1010,1010,1,7},{1011,1011,1,-116},{1015,1016,0,1},{1017,1017,1,-7},{1018,1019,0,1},{1021,1023,1,-130},
+    {1024,1039,1,80},{1040,1041,1,32},{1043,1045,2,32},{1046,1053,1,32},{1055,1056,1,32},{1059,1065,1,32},
+    {1067,1071,1,32},{1072,1073,1,-32},{1075,1077,2,-32},{1078,1085,1,-32},{1087,1088,1,-32},{1091,1097,1,-32},
+    {1099,1103,1,-32},{1104,1119,1,-80},{1120,1121,0,1},{1124,1153,0,1},{1162,1215,0,1},{1216,1216,1,15},
+    {1217,1230,0,1},{1231,1231,1,-15},{1232,1327,0,1},{1329,1366,1,48},{1377,1414,1,-48},{4256,4293,1,7264},
+    {4295,4295,1,7264},{4301,4301,1,7264},{4304,4346,1,3008},{4349,4351,1,3008},{5024,5103,1,38864},{5104,5109,1,8},
+    {5112,5117,1,-8},{7305,7306,0,1},{7312,7354,1,-3008},{7357,7359,1,-3008},{7545,7545,1,35332},{7549,7549,1,3814},
+    {7566,7566,1,35384},{7680,7775,0,1},{7778,7829,0,1},{7838,7838,1,-7615},{7840,7935,0,1},{7936,7943,1,8},
+    {7944,7951,1,-8},{7952,7957,1,8},{7960,7965,1,-8},{7968,7975,1,8},{7976,7983,1,-8},{7984,7991,1,8},
+    {7992,7999,1,-8},{8000,8005,1,8},{8008,8013,1,-8},{8017,8023,2,8},{8025,8031,2,-8},{8032,8039,1,8},
+    {8040,8047,1,-8},{8048,8049,1,74},{8050,8053,1,86},{8054,8055,1,100},{8056,8057,1,128},{8058,8059,1,112},
+    {8060,8061,1,126},{8064,8071,1,8},{8072,8079,1,-8},{8080,8087,1,8},{8088,8095,1,-8},{8096,8103,1,8},
+    {8104,8111,1,-8},{8112,8113,1,8},{8115,8115,1,9},{8120,8121,1,-8},{8122,8123,1,-74},{8124,8124,1,-9},
+    {8131,8131,1,9},{8136,8139,1,-86},{8140,8140,1,-9},{8144,8145,1,8},{8147,8147,1,-7235},{8152,8153,1,-8},
+    {8154,8155,1,-100},{8160,8161,1,8},{8163,8163,1,-7219},{8165,8165,1,7},{8168,8169,1,-8},{8170,8171,1,-112},
+    {8172,8172,1,-7},{8179,8179,1,9},{8184,8185,1,-128},{8186,8187,1,-126},{8188,8188,1,-9},{8498,8498,1,28},
+    {8526,8526,1,-28},{8544,8559,1,16},{8560,8575,1,-16},{8579,8580,0,1},{9398,9423,1,26},{9424,9449,1,-26},
+    {11264,11311,1,48},{11312,11359,1,-48},{11360,11361,0,1},{11362,11362,1,-10743},{11363,11363,1,-3814},{11364,11364,1,-10727},
+    {11365,11365,1,-10795},{11366,11366,1,-10792},{11367,11372,0,1},{11373,11373,1,-10780},{11374,11374,1,-10749},{11375,11375,1,-10783},
+    {11376,11376,1,-10782},{11378,11379,0,1},{11381,11382,0,1},{11390,11391,1,-10815},{11392,11491,0,1},{11499,11502,0,1},
+    {11506,11507,0,1},{11520,11557,1,-7264},{11559,11559,1,-7264},{11565,11565,1,-7264},{42560,42569,0,1},{42572,42605,0,1},
+    {42624,42651,0,1},{42786,42799,0,1},{42802,42863,0,1},{42873,42876,0,1},{42877,42877,1,-35332},{42878,42887,0,1},
+    {42891,42892,0,1},{42893,42893,1,-42280},{42896,42899,0,1},{42900,42900,1,48},{42902,42921,0,1},{42922,42922,1,-42308},
+    {42923,42923,1,-42319},{42924,42924,1,-42315},{42925,42925,1,-42305},{42926,42926,1,-42308},{42928,42928,1,-42258},{42929,42929,1,-42282},
+    {42930,42930,1,-42261},{42931,42931,1,928},{42932,42947,0,1},{42948,42948,1,-48},{42949,42949,1,-42307},{42950,42950,1,-35384},
+    {42951,42954,0,1},{42955,42955,1,-42343},{42956,42957,0,1},{42960,42961,0,1},{42966,42971,0,1},{42972,42972,1,-42561},
+    {42997,42998,0,1},{43859,43859,1,-928},{43888,43967,1,-38864},{64261,64262,0,1},{65313,65338,1,32},{65345,65370,1,-32},
+    {66560,66599,1,40},{66600,66639,1,-40},{66736,66771,1,40},{66776,66811,1,-40},{66928,66938,1,39},{66940,66954,1,39},
+    {66956,66962,1,39},{66964,66965,1,39},{66967,66977,1,-39},{66979,66993,1,-39},{66995,67001,1,-39},{67003,67004,1,-39},
+    {68736,68786,1,64},{68800,68850,1,-64},{68944,68965,1,32},{68976,68997,1,-32},{71840,71871,1,32},{71872,71903,1,-32},
+    {93760,93791,1,32},{93792,93823,1,-32},{125184,125217,1,34},{125218,125251,1,-34},
+};
+/* ...& those with more than one */
+static const uint32_t pr_case_sets[27][4] = {
+    {75,107,8490,0},{83,115,383,0},{181,924,956,0},{197,229,8491,0},{452,453,454,0},
+    {455,456,457,0},{458,459,460,0},{497,498,499,0},{837,921,953,8126},{914,946,976,0},
+    {917,949,1013,0},{920,952,977,1012},{922,954,1008,0},{928,960,982,0},{929,961,1009,0},
+    {931,962,963,0},{934,966,981,0},{937,969,8486,0},{1042,1074,7296,0},{1044,1076,7297,0},
+    {1054,1086,7298,0},{1057,1089,7299,0},{1058,1090,7300,7301},{1066,1098,7302,0},{1122,1123,7303,0},
+    {7304,42570,42571,0},{7776,7777,7835,0},
+};
+/* <<< generated */
+
+#define PR_COUNT(t) ((int)(sizeof(t) / sizeof *(t)))
+enum { PR_Cc, PR_Cf, PR_Cn, PR_Co, PR_Cs, PR_Ll, PR_Lm, PR_Lo, PR_Lt, PR_Lu, PR_Mc, PR_Me, PR_Mn, PR_Nd, PR_Nl,
+       PR_No, PR_Pc, PR_Pd, PR_Pe, PR_Pf, PR_Pi, PR_Po, PR_Ps, PR_Sc, PR_Sk, PR_Sm, PR_So, PR_Zl, PR_Zp, PR_Zs };
+#define PR_BIT(x) ((uint32_t)1 << (x))
+#define PR_LETTER (PR_BIT(PR_Ll) | PR_BIT(PR_Lm) | PR_BIT(PR_Lo) | PR_BIT(PR_Lt) | PR_BIT(PR_Lu))
+#define PR_NUMBER (PR_BIT(PR_Nd) | PR_BIT(PR_Nl) | PR_BIT(PR_No))
+#define PR_PUNCTUATION (PR_BIT(PR_Pc) | PR_BIT(PR_Pd) | PR_BIT(PR_Pe) | PR_BIT(PR_Pf) | PR_BIT(PR_Pi) | PR_BIT(PR_Po) | PR_BIT(PR_Ps))
+#define PR_SPACE  (PR_BIT(PR_Zl) | PR_BIT(PR_Zp) | PR_BIT(PR_Zs))
+#define PR_CASED  (PR_BIT(PR_Ll) | PR_BIT(PR_Lt) | PR_BIT(PR_Lu))
+#define PR_TOP    0x10FFFF
+
+/* ---- characters ---- */
+
+/* the one at `at` (< n): how many bytes - a byte that isn't UTF-8 is one of its
+ * own, past Unicode's last: nothing but . & [^...] matches it */
+static int pr_get(const char *s, size_t n, size_t at, uint32_t *c) {
+    const unsigned char *p = (const unsigned char *)s + at;
+    uint32_t a = p[0];
+    if (a < 0x80) { *c = a; return 1; }
+    if (a >= 0xC2 && a < 0xE0) {
+        if (n - at > 1 && (p[1] & 0xC0) == 0x80) { *c = (a & 31) << 6 | (p[1] & 63); return 2; }
+    } else if (a >= 0xE0 && a < 0xF0) {
+        if (n - at > 2 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80) {
+            uint32_t v = (a & 15) << 12 | (uint32_t)(p[1] & 63) << 6 | (p[2] & 63);
+            if (v >= 0x800 && (v < 0xD800 || v > 0xDFFF)) { *c = v; return 3; }
+        }
+    } else if (a >= 0xF0 && a < 0xF5) {
+        if (n - at > 3 && (p[1] & 0xC0) == 0x80 && (p[2] & 0xC0) == 0x80 && (p[3] & 0xC0) == 0x80) {
+            uint32_t v = (a & 7) << 18 | (uint32_t)(p[1] & 63) << 12 | (uint32_t)(p[2] & 63) << 6 | (p[3] & 63);
+            if (v >= 0x10000 && v <= PR_TOP) { *c = v; return 4; }
+        }
+    }
+    *c = PR_TOP + 1 + a;
+    return 1;
+}
+static int pr_put(char *to, uint32_t c) {
+    if (c < 0x80) { to[0] = (char)c; return 1; }
+    if (c < 0x800) { to[0] = (char)(0xC0 | c >> 6); to[1] = (char)(0x80 | (c & 63)); return 2; }
+    if (c < 0x10000) { to[0] = (char)(0xE0 | c >> 12); to[1] = (char)(0x80 | (c >> 6 & 63)); to[2] = (char)(0x80 | (c & 63)); return 3; }
+    to[0] = (char)(0xF0 | c >> 18); to[1] = (char)(0x80 | (c >> 12 & 63)); to[2] = (char)(0x80 | (c >> 6 & 63)); to[3] = (char)(0x80 | (c & 63));
+    return 4;
+}
+/* where the one before `at` (> 0) starts */
+static size_t pr_back(const char *s, size_t at, int bytes) {
+    size_t p = at - 1;
+    int i;
+    uint32_t c;
+    if (bytes || (unsigned char)s[p] < 0x80) return p;
+    for (i = 0; i < 3 && p > 0 && ((unsigned char)s[p] & 0xC0) == 0x80; i++) p--;
+    return p + (size_t)pr_get(s, at, p, &c) == at ? p : at - 1;
+}
+
+static int pr_lookup(const uint32_t *table, int n, uint32_t c) {
+    int lo = 0, hi = n - 1;
+    while (lo < hi) {
+        int mid = (lo + hi + 1) / 2;
+        if (table[mid] >> 8 <= c) lo = mid; else hi = mid - 1;
+    }
+    return (int)(table[lo] & 255);
+}
+static uint32_t pr_category(uint32_t c) {
+    return PR_BIT(c > PR_TOP ? PR_Cn : pr_lookup(pr_categories, PR_COUNT(pr_categories), c));
+}
+
+/* (in that run: the other one - or itself, if it has none) */
+static int32_t pr_other(const int32_t *r, int32_t c) {
+    if (!r[2]) return (c - r[0]) & 1 ? c - 1 : c + 1;           /* (Aa Bb Cc...) */
+    return (c - r[0]) % r[2] ? c : c + r[3];
+}
+/* the same character, in its other case(s): how many (up to 3) */
+static int pr_others(uint32_t c, int bytes, uint32_t out[3]) {
+    int lo = 0, hi = PR_COUNT(pr_cases) - 1, i, j, n = 0;
+    if (bytes) {
+        if ((c | 32) < 'a' || (c | 32) > 'z') return 0;
+        out[0] = c ^ 32;
+        return 1;
+    }
+    for (i = 0; i < PR_COUNT(pr_case_sets); i++)
+        for (j = 0; j < 4; j++)
+            if (pr_case_sets[i][j] == c && c) {
+                for (j = 0; j < 4; j++) if (pr_case_sets[i][j] && pr_case_sets[i][j] != c) out[n++] = pr_case_sets[i][j];
+                return n;
+            }
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        const int32_t *r = pr_cases[mid];
+        if ((int32_t)c < r[0]) hi = mid - 1;
+        else if ((int32_t)c > r[1]) lo = mid + 1;
+        else {
+            out[0] = (uint32_t)pr_other(r, (int32_t)c);
+            return out[0] != c;
+        }
+    }
+    return 0;
+}
+static int pr_same(uint32_t a, uint32_t b, int bytes) {
+    uint32_t o[3];
+    int n;
+    if (a == b) return 1;
+    for (n = pr_others(a, bytes, o); n-- > 0; ) if (o[n] == b) return 1;
+    return 0;
+}
+
+/* ---- classes: [...] ---- */
+
+typedef struct { uint32_t lo, hi; } pr_range;
+typedef struct { uint32_t categories; int script, negated; uint32_t from; } pr_property;     /* (script -1: it's about categories - from: just from there on) */
+typedef struct {
+    uint64_t map[4];            /* the first 256: all we need, mostly        */
+    pr_range *ranges; int n, room;
+    pr_property *props; int prop_count, prop_room;
+    int negated;
+} pr_class;
+
+static int pr_class_slow(const pr_class *k, uint32_t c) {
+    int lo = 0, hi = k->n - 1, i;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (c < k->ranges[mid].lo) hi = mid - 1;
+        else if (c > k->ranges[mid].hi) lo = mid + 1;
+        else return !k->negated;
+    }
+    for (i = 0; i < k->prop_count; i++) {
+        const pr_property *p = &k->props[i];
+        int in;
+        if (c < p->from) continue;
+#ifndef PR_NO_SCRIPTS
+        if (p->script >= 0) in = c <= PR_TOP && pr_lookup(pr_scripts, PR_COUNT(pr_scripts), c) == p->script;
+        else
+#endif
+        in = (pr_category(c) & p->categories) != 0;
+        if (in != p->negated) return !k->negated;
+    }
+    return k->negated;
+}
+static int pr_class_has(const pr_class *k, uint32_t c) {
+    return c < 256 ? (int)(k->map[c >> 6] >> (c & 63) & 1) : pr_class_slow(k, c);
+}
+
+/* ---- what a pattern becomes ---- */
+
+enum { PR_OP_BYTE, PR_OP_BYTE2, PR_OP_CHAR, PR_OP_ANY, PR_OP_ALL, PR_OP_SET,      /* (one character: these) */
+       PR_OP_TEXT, PR_OP_RUN, PR_OP_SPLIT, PR_OP_JUMP, PR_OP_OPEN, PR_OP_CLOSE, PR_OP_KEEP,
+       PR_OP_START, PR_OP_END, PR_OP_VERY_END, PR_OP_LINE_START, PR_OP_LINE_END, PR_OP_FROM, PR_OP_EDGE, PR_OP_NOT_EDGE,
+       PR_OP_BACK, PR_OP_BACK_NAME, PR_OP_LOOK, PR_OP_ATOMIC, PR_OP_MARK, PR_OP_MOVED, PR_OP_CALL,
+       PR_OP_IF_GROUP, PR_OP_IF_NAME, PR_OP_IF_CALL, PR_OP_STOP, PR_OP_FAIL, PR_OP_DONE, PR_OP_MATCH };
+enum { PR_GREEDY, PR_LAZY, PR_POSSESSIVE };
+enum { PR_NEGATIVE = 1, PR_BEHIND = 2 };
+enum { PR_STOP_HERE = 1, PR_STOP_ALL, PR_STOP_SKIP };
+
+typedef struct {
+    uint8_t op, how, fold, ucp;
+    int32_t x, y;           /* a character, where to, which one...           */
+    int32_t min, max;       /* how many times - or, how far back             */
+} pr_op;
+
+typedef struct { int name, group; } pr_named;               /* (name: where it is, in pool) */
+/* what may come first, somewhere (bytes) - any: whatever, or nothing at all */
+typedef struct { uint64_t map[4]; int any; } pr_first;
+
+struct pr_regex {
+    pr_op *code; int n, room;
+    pr_class *sets; int set_count, set_room;
+    pr_first *firsts; int first_count, first_room;
+    char *pool; int pool_size, pool_room;
+    pr_named *names; int name_count, name_room;
+    int *starts;            /* each group's first instruction                */
+    int groups, marks;
+    unsigned flags;
+    int plain;              /* nothing in there that looks around, or back   */
+    int calls;
+    int anchor;             /* PR_OP_START, PR_OP_LINE_START - or 0          */
+    int byte;               /* the one every match starts with - or -1       */
+    int text, text_len, rare;       /* ...or a whole text (in pool), & the one in there we look for */
+    int lead;               /* the X+ it starts with (-1: it doesn't): see pr_match */
+    pr_first first;
+};
+
+/* ---- reading a pattern: a tree ---- */
+
+enum { PR_N_EMPTY, PR_N_ONE, PR_N_SEQUENCE, PR_N_EITHER, PR_N_GROUP, PR_N_REPEAT, PR_N_LOOK, PR_N_ATOMIC, PR_N_IF };
+typedef struct pr_node {
+    int kind;
+    pr_op op;                               /* ONE; IF: the condition       */
+    struct pr_node *child, *last;           /* what's in it...              */
+    struct pr_node *next, *prev;            /* ...& those next to it        */
+    int min, max, how, group;
+    int height;                             /* (how deep it goes)          */
+} pr_node;
+#define PR_CHUNK 128
+typedef struct pr_chunk { struct pr_chunk *next; int used; pr_node nodes[PR_CHUNK]; } pr_chunk;
+
+typedef struct {
+    const char *s; size_t n, i;
+    unsigned flags;
+    int depth, quoting;
+    const char *wrong; size_t where;
+    pr_regex *re;
+    pr_chunk *chunks;
+} pr_reader;
+
+static void *pr_wrong(pr_reader *r, const char *msg) {
+    if (!r->wrong) { r->wrong = msg; r->where = r->i < r->n ? r->i : r->n; }
+    return NULL;
+}
+/* (room for one more in a growing array - 0: no memory) */
+/* (items: where the pointer is - whatever it points to) */
+static int pr_grow(void *items, int count, int *room, size_t size) {
+    void *more;
+    int want;
+    if (count < *room) return 1;
+    want = *room ? *room * 2 : 8;
+    memcpy(&more, items, sizeof more);
+    more = PR_REALLOC(more, (size_t)want * size);
+    if (!more) return 0;
+    memcpy(items, &more, sizeof more);
+    *room = want;
+    return 1;
+}
+static const char PR_NO_MEMORY[] = "out of memory";
+static pr_node pr_nowhere;      /* (never written to: just not NULL) */
+
+static pr_node *pr_new(pr_reader *r, int kind) {
+    pr_node *t;
+    if (!r->chunks || r->chunks->used == PR_CHUNK) {
+        pr_chunk *k = (pr_chunk *)PR_MALLOC(sizeof *k);
+        if (!k) return (pr_node *)pr_wrong(r, PR_NO_MEMORY);
+        k->next = r->chunks;
+        k->used = 0;
+        r->chunks = k;
+    }
+    t = &r->chunks->nodes[r->chunks->used++];
+    memset(t, 0, sizeof *t);
+    t->kind = kind;
+    return t;
+}
+static void pr_append(pr_node *to, pr_node *t) {
+    t->prev = to->last;
+    t->next = NULL;
+    if (to->last) to->last->next = t; else to->child = t;
+    to->last = t;
+    if (to->height <= t->height) to->height = t->height + 1;
+}
+static pr_node *pr_one(pr_reader *r, int op, int32_t x) {
+    pr_node *t = pr_new(r, PR_N_ONE);
+    if (!t) return NULL;
+    t->op.op = (uint8_t)op;
+    t->op.x = x;
+    t->op.fold = (r->flags & PR_CASELESS) != 0;
+    t->op.ucp = (r->flags & PR_UCP) != 0;
+    return t;
+}
+
+static void pr_add(pr_reader *r, pr_class *k, uint32_t lo, uint32_t hi) {
+    if (!pr_grow(&k->ranges, k->n, &k->room, sizeof *k->ranges)) { pr_wrong(r, PR_NO_MEMORY); return; }
+    k->ranges[k->n].lo = lo;
+    k->ranges[k->n++].hi = hi;
+}
+/* (& in every other case, if it doesn't matter) */
+static void pr_add_cased(pr_reader *r, pr_class *k, uint32_t lo, uint32_t hi) {
+    int bytes = (r->flags & PR_BYTES) != 0, i, j;
+    uint32_t c, o[3];
+    pr_add(r, k, lo, hi);
+    if (!(r->flags & PR_CASELESS)) return;
+    if (bytes || hi - lo < 64) {
+        for (c = lo; c <= hi; c++)
+            for (i = pr_others(c, bytes, o); i-- > 0; ) if (o[i] < lo || o[i] > hi) pr_add(r, k, o[i], o[i]);
+        return;
+    }
+    for (i = 0; i < PR_COUNT(pr_cases); i++) {
+        const int32_t *p = pr_cases[i];
+        for (j = p[0]; j <= p[1]; j++) {
+            c = (uint32_t)pr_other(p, j);
+            if ((uint32_t)j >= lo && (uint32_t)j <= hi && (c < lo || c > hi)) pr_add(r, k, c, c);
+        }
+    }
+    for (i = 0; i < PR_COUNT(pr_case_sets); i++) {
+        int in = 0;
+        for (j = 0; j < 4; j++) { c = pr_case_sets[i][j]; if (c && c >= lo && c <= hi) in = 1; }
+        for (j = 0; j < 4; j++) { c = pr_case_sets[i][j]; if (c && in) pr_add(r, k, c, c); }
+    }
+}
+static void pr_add_property(pr_reader *r, pr_class *k, uint32_t categories, int script, int negated) {
+    pr_property *p;
+    if (!pr_grow(&k->props, k->prop_count, &k->prop_room, sizeof *k->props)) { pr_wrong(r, PR_NO_MEMORY); return; }
+    p = &k->props[k->prop_count++];
+    p->categories = categories;
+    p->script = script;
+    p->negated = negated;
+    p->from = 0;
+}
+/* these ranges (in order, one after the other) - or, everything but them */
+static void pr_add_list(pr_reader *r, pr_class *k, const uint32_t *list, int n, int negated) {
+    uint32_t from = 0;
+    int i;
+    for (i = 0; i < n; i += 2) {
+        if (!negated) pr_add(r, k, list[i], list[i + 1]);
+        else if (list[i] > from) pr_add(r, k, from, list[i] - 1);
+        from = list[i + 1] + 1;
+    }
+    if (negated) pr_add(r, k, from, UINT32_MAX);
+}
+
+/* \d \w \s \h \v \N - & \D...: 0, if it's none of them */
+static int pr_shorthand(pr_reader *r, pr_class *k, int c) {
+    static const uint32_t digits[] = {'0','9'}, words[] = {'0','9','A','Z','_','_','a','z'}, spaces[] = {9,13,32,32},
+        uspaces[] = {9,13,32,32,0x85,0x85,0xA0,0xA0,0x1680,0x1680,0x2000,0x200A,0x2028,0x2029,0x202F,0x202F,0x205F,0x205F,0x3000,0x3000},
+        across[] = {9,9,32,32,0xA0,0xA0,0x1680,0x1680,0x180E,0x180E,0x2000,0x200A,0x202F,0x202F,0x205F,0x205F,0x3000,0x3000},
+        down[] = {10,13,0x85,0x85,0x2028,0x2029};
+    int ucp = (r->flags & PR_UCP) != 0, negated = c < 'a';
+    switch (c | 32) {
+        case 'd':
+            if (ucp) pr_add_property(r, k, PR_BIT(PR_Nd), -1, negated);
+            else pr_add_list(r, k, digits, PR_COUNT(digits), negated);
+            return 1;
+        case 'w':
+            if (ucp) pr_add_property(r, k, PR_LETTER | PR_NUMBER | PR_BIT(PR_Mn) | PR_BIT(PR_Pc), -1, negated);
+            else pr_add_list(r, k, words, PR_COUNT(words), negated);
+            return 1;
+        case 's':
+            if (ucp) pr_add_list(r, k, uspaces, PR_COUNT(uspaces), negated);
+            else pr_add_list(r, k, spaces, PR_COUNT(spaces), negated);
+            return 1;
+        case 'h': pr_add_list(r, k, across, PR_COUNT(across), negated); return 1;
+        case 'v': pr_add_list(r, k, down, PR_COUNT(down), negated); return 1;
+    }
+    return 0;
+}
+
+static int pr_loose(const char *a, size_t n, const char *b, size_t m) {
+    size_t i = 0, j = 0;
+    for (;;) {
+        while (i < n && (a[i] == ' ' || a[i] == '_' || a[i] == '-')) i++;
+        while (j < m && (b[j] == ' ' || b[j] == '_' || b[j] == '-')) j++;
+        if (i == n || j == m) return i == n && j == m;
+        if ((a[i] >= 'A' && a[i] <= 'Z' ? a[i] + 32 : a[i]) != (b[j] >= 'A' && b[j] <= 'Z' ? b[j] + 32 : b[j])) return 0;
+        i++; j++;
+    }
+}
+/* \p{...} (r->i: after the p) */
+static void pr_property_named(pr_reader *r, pr_class *k, int negated) {
+    const char *name = r->s + r->i;
+    size_t n = 1, i;
+    uint32_t mask = 0;
+    static const uint32_t wide[] = {9,13,32,32,0x85,0x85,0xA0,0xA0,0x1680,0x1680,0x2000,0x200A,0x2028,0x2029,0x202F,0x202F,0x205F,0x205F,0x3000,0x3000};
+    if (r->i >= r->n) { pr_wrong(r, "\\p: which one? e.g. \\p{L}"); return; }
+    if (*name == '{') {
+        const char *end = (const char *)memchr(name, '}', r->n - r->i);
+        if (!end) { pr_wrong(r, "\\p{ that's never closed"); return; }
+        r->i = (size_t)(end - r->s) + 1;
+        name++;
+        n = (size_t)(end - name);
+        while (n && *name == ' ') name++, n--;
+        if (n && *name == '^') negated = !negated, name++, n--;
+    } else r->i++;
+    for (i = 0; i < n; i++) {       /* (\p{sc=Greek}, \p{gc:Lu}) */
+        if (name[i] != '=' && name[i] != ':') continue;
+        if (!pr_loose(name, i, "sc", 2) && !pr_loose(name, i, "script", 6) && !pr_loose(name, i, "gc", 2) && !pr_loose(name, i, "generalcategory", 15)) break;
+        name += i + 1; n -= i + 1;
+        break;
+    }
+    if (pr_loose(name, n, "Any", 3)) { if (!negated) pr_add(r, k, 0, PR_TOP); return; }
+    if (pr_loose(name, n, "L&", 2) || pr_loose(name, n, "LC", 2)) mask = PR_CASED;
+    if (pr_loose(name, n, "Xan", 3)) mask = PR_LETTER | PR_NUMBER;
+    if (pr_loose(name, n, "Xwd", 3)) mask = PR_LETTER | PR_NUMBER | PR_BIT(PR_Mn) | PR_BIT(PR_Pc);
+    if (pr_loose(name, n, "Xsp", 3) || pr_loose(name, n, "Xps", 3)) { pr_add_list(r, k, wide, PR_COUNT(wide), negated); return; }
+    for (i = 0; i < 30; i++)
+        if (pr_loose(name, n, pr_category_names[i], n < 2 ? 1 : 2)) mask |= PR_BIT(i);
+    if (mask) {
+        if (r->flags & PR_CASELESS && n == 2 && mask & PR_CASED) mask |= PR_CASED;
+        pr_add_property(r, k, mask, -1, negated);
+        return;
+    }
+#ifndef PR_NO_SCRIPTS
+    for (i = 0; i < (size_t)PR_COUNT(pr_script_names); i++) {
+        const char *one = pr_script_names[i];
+        for (;;) {      /* (its names: Greek|Grek) */
+            const char *end = strchr(one, '|');
+            size_t size = end ? (size_t)(end - one) : strlen(one);
+            if (size && pr_loose(name, n, one, size)) { pr_add_property(r, k, 0, (int)i, negated); return; }
+            if (!end) break;
+            one = end + 1;
+        }
+    }
+#endif
+    r->i = (size_t)(name - r->s);
+    pr_wrong(r, "\\p{...}: there's no such property");
+}
+
+static int pr_new_set(pr_reader *r) {
+    pr_regex *re = r->re;
+    if (!pr_grow(&re->sets, re->set_count, &re->set_room, sizeof *re->sets)) { pr_wrong(r, PR_NO_MEMORY); return -1; }
+    memset(&re->sets[re->set_count], 0, sizeof *re->sets);
+    return re->set_count++;
+}
+static int pr_by_start(const void *a, const void *b) {
+    uint32_t x = ((const pr_range *)a)->lo, y = ((const pr_range *)b)->lo;
+    return x < y ? -1 : x > y;
+}
+/* (it's all in there: in order, & the first 256 one by one) */
+static void pr_settle(pr_class *k) {
+    int i, n = 0;
+    if (k->n) {
+        qsort(k->ranges, (size_t)k->n, sizeof *k->ranges, pr_by_start);
+        for (i = 1; i < k->n; i++) {
+            if (k->ranges[n].hi == UINT32_MAX || k->ranges[i].lo <= k->ranges[n].hi + 1) {
+                if (k->ranges[i].hi > k->ranges[n].hi) k->ranges[n].hi = k->ranges[i].hi;
+            } else k->ranges[++n] = k->ranges[i];
+        }
+        k->n = n + 1;
+    }
+    for (i = 0; i < 256; i++) if (pr_class_slow(k, (uint32_t)i)) k->map[i >> 6] |= (uint64_t)1 << (i & 63);
+}
+static pr_node *pr_set_node(pr_reader *r, int which) {
+    if (r->wrong) return NULL;
+    pr_settle(&r->re->sets[which]);
+    return pr_one(r, PR_OP_SET, which);
+}
+
+static int pr_hex(int c) {
+    return c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1;
+}
+static uint32_t pr_take(pr_reader *r) {
+    uint32_t c;
+    if (r->flags & PR_BYTES) return (unsigned char)r->s[r->i++];
+    r->i += (size_t)pr_get(r->s, r->n, r->i, &c);
+    return c;
+}
+/* (digits, up to the } - r->i: after the {) */
+static uint32_t pr_digits(pr_reader *r, int base) {
+    uint32_t v = 0;
+    int any = 0;
+    while (r->i < r->n && r->s[r->i] != '}') {
+        int h = pr_hex(r->s[r->i]);
+        if (h < 0 || h >= base) { pr_wrong(r, "that's not a digit"); return 0; }
+        v = v * (uint32_t)base + (uint32_t)h;
+        if (v > PR_TOP) { pr_wrong(r, "there's no such character"); return 0; }
+        any = 1;
+        r->i++;
+    }
+    if (r->i >= r->n || !any) { pr_wrong(r, "a character's code, in {}"); return 0; }
+    r->i++;
+    return v;
+}
+/* after a \: a character - \n, \x41, \. ... */
+static uint32_t pr_escaped(pr_reader *r) {
+    uint32_t c = pr_take(r), v = 0;
+    int i;
+    switch (c) {
+        case 'n': return 10;
+        case 't': return 9;
+        case 'r': return 13;
+        case 'f': return 12;
+        case 'e': return 27;
+        case 'a': return 7;
+        case 'c':
+            if (r->i >= r->n || (unsigned char)r->s[r->i] > 126 || r->s[r->i] < 32) { pr_wrong(r, "\\c: which one?"); return 0; }
+            c = (unsigned char)r->s[r->i++];
+            return (c >= 'a' && c <= 'z' ? c - 32 : c) ^ 64;
+        case 'o':
+            if (r->i >= r->n || r->s[r->i] != '{') { pr_wrong(r, "\\o: e.g. \\o{101}"); return 0; }
+            r->i++;
+            return pr_digits(r, 8);
+        case 'x':
+            if (r->i < r->n && r->s[r->i] == '{') { r->i++; return pr_digits(r, 16); }
+            for (i = 0; i < 2 && r->i < r->n && pr_hex(r->s[r->i]) >= 0; i++) v = v * 16 + (uint32_t)pr_hex(r->s[r->i++]);
+            return v;
+    }
+    if (c >= '0' && c <= '7') {
+        v = c - '0';
+        for (i = 0; i < 2 && r->i < r->n && r->s[r->i] >= '0' && r->s[r->i] <= '7'; i++) v = v * 8 + (uint32_t)(r->s[r->i++] - '0');
+        return v;
+    }
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) { r->i--; pr_wrong(r, "a \\, & then a letter that means nothing there"); }
+    return c;
+}
+
+/* [:alpha:] & co. - 0: there's no such thing */
+static int pr_posix(pr_reader *r, pr_class *k, const char *name, size_t n) {
+    static const struct { const char *name; const char *what; uint32_t categories; } known[] = {
+        {"alpha", "AZaz", PR_LETTER}, {"digit", "09", PR_BIT(PR_Nd)}, {"alnum", "09AZaz", PR_LETTER | PR_NUMBER},
+        {"upper", "AZ", PR_BIT(PR_Lu)}, {"lower", "az", PR_BIT(PR_Ll)}, {"space", "\t\r  ", 0}, {"blank", "\t\t  ", 0},
+        {"punct", "!/:@[`{~", 0}, {"xdigit", "09AFaf", 0}, {"word", "09AZ__az", 1}, {"cntrl", "\1\37\177\177", 0},
+        {"print", " ~", 0}, {"graph", "!~", 0}, {"ascii", "\1\177", 0} };
+    uint32_t list[10];
+    size_t i, j;
+    int negated = n > 0 && *name == '^';
+    if (negated) name++, n--;
+    for (i = 0; i < sizeof known / sizeof *known; i++) {
+        if (strlen(known[i].name) != n || memcmp(known[i].name, name, n)) continue;
+        if (r->flags & PR_UCP) {
+            uint32_t mask = known[i].categories;
+            if (mask == 1) return pr_shorthand(r, k, negated ? 'W' : 'w');
+            /* (ASCII's: as they are, below) */
+            if (!strcmp(known[i].name, "punct")) mask = PR_PUNCTUATION;
+            if (!strcmp(known[i].name, "graph")) mask = ~(PR_SPACE | PR_BIT(PR_Cc) | PR_BIT(PR_Cs) | PR_BIT(PR_Cn));
+            if (!strcmp(known[i].name, "print")) mask = ~(PR_BIT(PR_Zl) | PR_BIT(PR_Zp) | PR_BIT(PR_Cc) | PR_BIT(PR_Cs) | PR_BIT(PR_Cn));
+            if (!strcmp(known[i].name, "cntrl")) mask = PR_BIT(PR_Cc);
+            if (mask && !known[i].categories) {
+                pr_add_property(r, k, mask, -1, negated);
+                if (!r->wrong) k->props[k->prop_count - 1].from = 128;
+                for (j = 0; known[i].what[j]; j++) list[j] = (unsigned char)known[i].what[j];
+                if (list[0] == 1) list[0] = 0;
+                if (!negated) { pr_add_list(r, k, list, (int)j, 0); return 1; }
+                for (n = 0; n < 128; n++) {
+                    size_t at;
+                    for (at = 0; at < j; at += 2) if (n >= list[at] && n <= list[at + 1]) break;
+                    if (at >= j) pr_add(r, k, (uint32_t)n, (uint32_t)n);
+                }
+                return 1;
+            }
+            if (!strcmp(known[i].name, "space")) return pr_shorthand(r, k, negated ? 'S' : 's');
+            if (!strcmp(known[i].name, "blank")) return pr_shorthand(r, k, negated ? 'H' : 'h');
+            if (mask) {
+                if (r->flags & PR_CASELESS && mask & PR_CASED && !(mask & PR_BIT(PR_Lo))) mask = PR_CASED;
+                pr_add_property(r, k, mask, -1, negated);
+                return 1;
+            }
+        }
+        for (j = 0; known[i].what[j]; j++) list[j] = (unsigned char)known[i].what[j];
+        if (list[0] == 1) list[0] = 0;
+        if (r->flags & PR_CASELESS && n == 5 && (*name == 'u' || *name == 'l') && list[1] - list[0] == 25) {
+            list[0] = 'A'; list[1] = 'Z'; list[2] = 'a'; list[3] = 'z'; j = 4;
+        }
+        pr_add_list(r, k, list, (int)j, negated);
+        return 1;
+    }
+    return 0;
+}
+
+/* (in a [...]: \E, \Q\E - & spaces, with (?xx): nothing) */
+static void pr_skip_in_set(pr_reader *r, int *quoting) {
+    while (r->i < r->n) {
+        char c = r->s[r->i], d = r->i + 1 < r->n ? r->s[r->i + 1] : 0;
+        if (c == '\\' && d == 'E') { *quoting = 0; r->i += 2; continue; }
+        if (*quoting) return;
+        if (c == '\\' && d == 'Q') { *quoting = 1; r->i += 2; continue; }
+        if (r->flags & PR_EXTENDED_MORE && (c == ' ' || c == '\t')) { r->i++; continue; }
+        return;
+    }
+}
+/* [...] (r->i: after the [) */
+static pr_node *pr_set(pr_reader *r) {
+    int which = pr_new_set(r), start = 1, quoting = 0;
+    size_t open = r->i - 1;
+    pr_class *k;
+    if (which < 0) return NULL;
+    k = &r->re->sets[which];
+    if (r->i < r->n && r->s[r->i] == '^') k->negated = 1, r->i++;
+    for (;; start = 0) {
+        uint32_t lo, hi;
+        char c;
+        size_t back;
+        pr_skip_in_set(r, &quoting);
+        if (r->wrong) return NULL;
+        if (r->i >= r->n) { r->i = open; return (pr_node *)pr_wrong(r, "a [ that's never closed"); }
+        c = r->s[r->i];
+        if (quoting) lo = pr_take(r);
+        else {
+            if (c == ']' && !start) { r->i++; break; }
+            if (c == '[' && r->i + 1 < r->n && strchr(":.=", r->s[r->i + 1]) && r->s[r->i + 1]) {
+                size_t j = r->i + 2;
+                char kind = r->s[r->i + 1];
+                while (j + 1 < r->n && !(r->s[j] == kind && r->s[j + 1] == ']') && r->s[j] != ']' && r->s[j] != '\\' && !(r->s[j] == '[' && r->s[j + 1] == kind)) j++;
+                if (j + 1 < r->n && r->s[j] == kind && r->s[j + 1] == ']') {
+                    if (kind != ':') return (pr_node *)pr_wrong(r, "[. .] & [= =]: not supported");
+                    if (!pr_posix(r, k, r->s + r->i + 2, j - r->i - 2)) return (pr_node *)pr_wrong(r, "[:...:]: there's no such class");
+                    r->i = j + 2;
+                    continue;
+                }
+            }
+            if (c == '\\' && r->i + 1 < r->n) {
+                c = r->s[++r->i];
+                if (c == 'p' || c == 'P') { r->i++; pr_property_named(r, k, c == 'P'); continue; }
+                if (c == 'N' || c == 'R' || c == 'X' || c == 'B') return (pr_node *)pr_wrong(r, "that \\ doesn't mean anything in a [...]");
+                if (pr_shorthand(r, k, c)) { r->i++; continue; }
+                if (c == 'b') lo = 8, r->i++;
+                else lo = pr_escaped(r);
+            } else lo = pr_take(r);
+        }
+        hi = lo;
+        /* (a-z: up to where?) */
+        pr_skip_in_set(r, &quoting);
+        back = r->i;
+        if (!quoting && r->i < r->n && r->s[r->i] == '-') {
+            r->i++;
+            pr_skip_in_set(r, &quoting);
+            c = r->i < r->n ? r->s[r->i] : ']';
+            if (quoting && r->i < r->n) hi = pr_take(r);
+            else if (c == ']' || (c == '[' && r->i + 1 < r->n && r->s[r->i + 1] == ':')) pr_add(r, k, '-', '-');
+            else if (c == '\\' && r->i + 1 < r->n) {
+                c = r->s[++r->i];
+                if (strchr("dwshvDWSHVpP", c)) { r->i--; pr_add(r, k, '-', '-'); }     /* (a - \d: just a -) */
+                else if (c == 'b') hi = 8, r->i++;
+                else hi = pr_escaped(r);
+            } else hi = pr_take(r);
+            if (r->wrong) return NULL;
+            if (hi < lo) { r->i = back; return (pr_node *)pr_wrong(r, "a range that goes backwards"); }
+        }
+        pr_add_cased(r, k, lo, hi);
+    }
+    return pr_set_node(r, which);
+}
+
+static pr_node *pr_alternatives(pr_reader *r, int reset);
+
+/* a character - in all of its cases */
+static pr_node *pr_letter(pr_reader *r, uint32_t c) {
+    uint32_t o[3];
+    int bytes = (r->flags & PR_BYTES) != 0, n = r->flags & PR_CASELESS ? pr_others(c, bytes, o) : 0;
+    pr_node *t;
+    if (bytes && c > 255) return (pr_node *)pr_wrong(r, "there's no such character (with PR_BYTES)");
+    if (n > 1) {
+        int which = pr_new_set(r);
+        if (which < 0) return NULL;
+        pr_add_cased(r, &r->re->sets[which], c, c);
+        return pr_set_node(r, which);
+    }
+    t = pr_one(r, bytes || c < 128 ? PR_OP_BYTE : PR_OP_CHAR, (int32_t)c);
+    if (t) {
+        t->op.y = (int32_t)c;
+        if (n) {
+            t->op.y = (int32_t)o[0];
+            if (t->op.op == PR_OP_BYTE) t->op.op = PR_OP_BYTE2;
+        }
+    }
+    return t;
+}
+
+static int pr_name_char(char c, int first) {
+    return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (unsigned char)c >= 128 || (!first && c >= '0' && c <= '9');
+}
+/* a name, up to `close` (r->i: where it starts) - its place in pool: -1, if there's something wrong */
+static int pr_read_name(pr_reader *r, char close) {
+    pr_regex *re = r->re;
+    size_t from = r->i, size;
+    int at;
+    while (r->i < r->n && pr_name_char(r->s[r->i], r->i == from)) r->i++;
+    if (r->i == from || r->i >= r->n || r->s[r->i] != close) { pr_wrong(r, "a name: letters, digits & _"); return -1; }
+    size = r->i++ - from;
+    while (re->pool_room < re->pool_size + (int)size + 1)
+        if (!pr_grow(&re->pool, re->pool_room, &re->pool_room, 1)) { pr_wrong(r, PR_NO_MEMORY); return -1; }
+    at = re->pool_size;
+    memcpy(re->pool + at, r->s + from, size);
+    re->pool[at + (int)size] = 0;
+    re->pool_size += (int)size + 1;
+    return at;
+}
+static int pr_number(pr_reader *r) {
+    int v = 0;
+    while (r->i < r->n && r->s[r->i] >= '0' && r->s[r->i] <= '9') {
+        if (v > 100000) { pr_wrong(r, "that number is too big"); return 0; }
+        v = v * 10 + r->s[r->i++] - '0';
+    }
+    return v;
+}
+static pr_node *pr_closed(pr_reader *r, pr_node *t) {
+    if (r->wrong) return NULL;
+    if (r->i >= r->n || r->s[r->i] != ')') return (pr_node *)pr_wrong(r, "a ( that's never closed");
+    r->i++;
+    return t;
+}
+static pr_node *pr_call(pr_reader *r, int group, int name) {
+    pr_node *t = pr_one(r, PR_OP_CALL, group);
+    if (t) { t->op.y = name; r->re->calls = 1; }
+    return t;
+}
+static pr_node *pr_inside(pr_reader *r, int kind, int how) {
+    pr_node *t = pr_new(r, kind), *in = pr_alternatives(r, 0);
+    if (!t || !in) return NULL;
+    t->how = how;
+    pr_append(t, in);
+    return t;
+}
+static pr_node *pr_capture(pr_reader *r, int name) {
+    pr_regex *re = r->re;
+    pr_node *t = pr_new(r, PR_N_GROUP), *in;
+    int group = ++re->groups, i;
+    if (!t) return NULL;
+    if (group > 30000) return (pr_node *)pr_wrong(r, "too many groups");
+    t->group = group;
+    if (name >= 0) {
+        for (i = 0; i < re->name_count; i++)
+            if (!strcmp(re->pool + re->names[i].name, re->pool + name) && re->names[i].group != group && !(r->flags & PR_DUPNAMES))
+                return (pr_node *)pr_wrong(r, "there's another group with that name");
+        if (!pr_grow(&re->names, re->name_count, &re->name_room, sizeof *re->names)) return (pr_node *)pr_wrong(r, PR_NO_MEMORY);
+        re->names[re->name_count].name = name;
+        re->names[re->name_count++].group = group;
+    }
+    in = pr_alternatives(r, 0);
+    if (!in) return NULL;
+    pr_append(t, in);
+    return t;
+}
+
+/* (?(...)yes|no) - r->i: after the second ( */
+static pr_node *pr_conditional(pr_reader *r) {
+    pr_node *t = pr_new(r, PR_N_IF), *in, *look = NULL;
+    char c = r->i < r->n ? r->s[r->i] : 0;
+    int never = 0;
+    if (!t) return NULL;
+    if (c == '?') {
+        size_t j = r->i + 1;
+        if (!(j < r->n && (r->s[j] == '=' || r->s[j] == '!' || (r->s[j] == '<' && j + 1 < r->n && (r->s[j + 1] == '=' || r->s[j + 1] == '!')))))
+            return (pr_node *)pr_wrong(r, "(?(...)...): a condition can be a group, or a lookaround");
+        t->op.how = 0;
+        if (r->s[j] == '<') t->op.how |= PR_BEHIND, j++;
+        if (r->s[j] == '!') t->op.how |= PR_NEGATIVE;
+        r->i = j + 1;
+        look = pr_inside(r, PR_N_LOOK, t->op.how);
+        if (!pr_closed(r, look)) return NULL;
+        t->op.op = PR_OP_LOOK;
+    } else {
+        int sign = c == '+' ? 1 : c == '-' ? -1 : 0;
+        if (sign || (c >= '0' && c <= '9')) {
+            if (sign) r->i++;
+            t->op.op = PR_OP_IF_GROUP;
+            t->op.y = pr_number(r);
+            if (sign) t->op.y = sign > 0 ? r->re->groups + t->op.y : r->re->groups + 1 - t->op.y;
+            if (t->op.y < 1) return (pr_node *)pr_wrong(r, "there's no such group");
+            if (r->i >= r->n || r->s[r->i++] != ')') return (pr_node *)pr_wrong(r, "a ( that's never closed");
+        } else if (c == '<' || c == '\'') {
+            r->i++;
+            t->op.op = PR_OP_IF_NAME;
+            t->op.y = pr_read_name(r, c == '<' ? '>' : '\'');
+            if (r->wrong || r->i >= r->n || r->s[r->i++] != ')') return (pr_node *)pr_wrong(r, "a ( that's never closed");
+        } else if (c == 'R' && r->i + 1 < r->n && (r->s[r->i + 1] == ')' || (r->s[r->i + 1] >= '0' && r->s[r->i + 1] <= '9') || r->s[r->i + 1] == '&')) {
+            r->i++;
+            t->op.op = PR_OP_IF_CALL;
+            t->op.y = -1;       /* (any of them) */
+            t->op.x = -1;
+            if (r->s[r->i] == '&') { r->i++; t->op.x = pr_read_name(r, ')'); if (r->wrong) return NULL; }
+            else {
+                if (r->s[r->i] != ')') t->op.y = pr_number(r);
+                if (r->i >= r->n || r->s[r->i++] != ')') return (pr_node *)pr_wrong(r, "a ( that's never closed");
+            }
+        } else {
+            int name = pr_read_name(r, ')');
+            if (name < 0) return NULL;
+            t->op.op = PR_OP_IF_NAME;
+            t->op.y = name;
+            if (!strcmp(r->re->pool + name, "DEFINE")) never = 1;
+        }
+    }
+    in = pr_alternatives(r, 0);
+    if (!in) return NULL;
+    /* (yes, & no: at most those two) */
+    if (in->kind == PR_N_EITHER) {
+        if (in->child != in->last->prev) return (pr_node *)pr_wrong(r, "(?(...)...): more than two alternatives");
+    }
+    if (never) {
+        if (in->kind == PR_N_EITHER) return (pr_node *)pr_wrong(r, "(?(DEFINE)...): just one alternative");
+        t->op.op = PR_OP_FAIL;
+    }
+    if (look) pr_append(t, look);
+    pr_append(t, in);
+    return t;
+}
+
+/* after a "(" */
+static pr_node *pr_paren(pr_reader *r) {
+    unsigned flags = r->flags;
+    pr_node *t;
+    char c, d;
+    if (r->i < r->n && r->s[r->i] == '*') {
+        static const struct { const char *name; int op, how; } verbs[] = { {"FAIL", PR_OP_FAIL, 0}, {"F", PR_OP_FAIL, 0},
+            {"COMMIT", PR_OP_STOP, PR_STOP_ALL}, {"PRUNE", PR_OP_STOP, PR_STOP_HERE}, {"SKIP", PR_OP_STOP, PR_STOP_SKIP} };
+        size_t from = r->i + 1, k;
+        while (r->i < r->n && r->s[r->i] != ')') r->i++;
+        for (k = 0; r->i < r->n && k < sizeof verbs / sizeof *verbs; k++)
+            if (strlen(verbs[k].name) == r->i - from && !memcmp(verbs[k].name, r->s + from, r->i - from)) {
+                r->i++;
+                return pr_one(r, verbs[k].op, verbs[k].how);
+            }
+        r->i = from;
+        return (pr_node *)pr_wrong(r, "(*...): that one isn't supported");
+    }
+    if (!(r->i < r->n && r->s[r->i] == '?')) {
+        t = r->flags & PR_NO_CAPTURE ? pr_alternatives(r, 0) : pr_capture(r, -1);
+        r->flags = flags;
+        return pr_closed(r, t);
+    }
+    r->i++;
+    c = r->i < r->n ? r->s[r->i++] : 0;
+    d = r->i < r->n ? r->s[r->i] : 0;
+    switch (c) {
+        case ':': t = pr_alternatives(r, 0); break;
+        case '|': t = pr_alternatives(r, 1); break;
+        case '>': t = pr_inside(r, PR_N_ATOMIC, 0); break;
+        case '=': t = pr_inside(r, PR_N_LOOK, 0); break;
+        case '!': t = pr_inside(r, PR_N_LOOK, PR_NEGATIVE); break;
+        case '(': t = pr_conditional(r); break;
+        case '<':
+            if (d == '=' || d == '!') { r->i++; t = pr_inside(r, PR_N_LOOK, PR_BEHIND | (d == '!' ? PR_NEGATIVE : 0)); break; }
+            /* fall through */
+        case '\'': {
+            int name = pr_read_name(r, c == '<' ? '>' : '\'');
+            t = name < 0 ? NULL : pr_capture(r, name);
+            break;
+        }
+        case 'P': {
+            int name;
+            r->i++;
+            if (d == '<') { name = pr_read_name(r, '>'); t = name < 0 ? NULL : pr_capture(r, name); break; }
+            if (d != '=' && d != '>') return (pr_node *)pr_wrong(r, "(?P: only (?P<name>...), (?P=name) & (?P>name)");
+            name = pr_read_name(r, ')');
+            if (name < 0) return NULL;
+            return d == '=' ? pr_one(r, PR_OP_BACK_NAME, name) : pr_call(r, -1, name);
+        }
+        case '&': {
+            int name = pr_read_name(r, ')');
+            return name < 0 ? NULL : pr_call(r, -1, name);
+        }
+        case 'R': return pr_closed(r, pr_call(r, 0, -1));
+        default: {
+            int on = 1, sign = c == '+' ? 1 : c == '-' && d >= '0' && d <= '9' ? -1 : 0;
+            if (sign || (c >= '0' && c <= '9')) {       /* (?1), (?-1), (?+1) */
+                int g;
+                if (!sign) r->i--;
+                g = pr_number(r);
+                if (sign) g = sign > 0 ? r->re->groups + g : r->re->groups + 1 - g;
+                if (g < 0 || (sign && g < 1)) return (pr_node *)pr_wrong(r, "there's no such group");
+                return pr_closed(r, pr_call(r, g, -1));
+            }
+            /* (?i), (?i-m:...), (?^x) */
+            r->i--;
+            if (c == '^') { r->i++; r->flags &= ~(unsigned)(PR_CASELESS | PR_MULTILINE | PR_DOTALL | PR_EXTENDED | PR_EXTENDED_MORE | PR_NO_CAPTURE); }
+            for (; r->i < r->n && r->s[r->i] != ')' && r->s[r->i] != ':'; r->i++) {
+                unsigned f = 0;
+                switch (r->s[r->i]) {
+                    case '-': on = 0; continue;
+                    case 'i': f = PR_CASELESS; break;
+                    case 'm': f = PR_MULTILINE; break;
+                    case 's': f = PR_DOTALL; break;
+                    case 'x': f = PR_EXTENDED | PR_EXTENDED_MORE;
+                        if (on && !(r->i + 1 < r->n && r->s[r->i + 1] == 'x')) { f = PR_EXTENDED; r->flags &= ~(unsigned)PR_EXTENDED_MORE; }
+                        while (r->i + 1 < r->n && r->s[r->i + 1] == 'x') r->i++;
+                        break;
+                    case 'n': f = PR_NO_CAPTURE; break;
+                    case 'U': f = PR_UNGREEDY; break;
+                    case 'J': f = PR_DUPNAMES; break;
+                    default: return (pr_node *)pr_wrong(r, "(?...: what's that?");
+                }
+                r->flags = on ? r->flags | f : r->flags & ~f;
+            }
+            if (r->i >= r->n) return (pr_node *)pr_wrong(r, "a ( that's never closed");
+            /* (from here on, up to the end of the group we're in) */
+            if (r->s[r->i++] == ')') return pr_new(r, PR_N_EMPTY);
+            t = pr_alternatives(r, 0);
+        }
+    }
+    r->flags = flags;
+    return pr_closed(r, t);
+}
+
+/* \1, \g{-1}, \k<name>... - r->i: after the letter */
+static pr_node *pr_reference(pr_reader *r, char c) {
+    char d = r->i < r->n ? r->s[r->i] : 0, close = d == '{' ? '}' : d == '<' ? '>' : d == '\'' ? '\'' : 0;
+    int g, sign = 0, name;
+    if (c == 'k' && !close) return (pr_node *)pr_wrong(r, "\\k: e.g. \\k<name>");
+    if (close) r->i++;
+    d = r->i < r->n ? r->s[r->i] : 0;
+    if (c == 'g') {
+        if (d == '-' || d == '+') { sign = d == '-' ? -1 : 1; r->i++; d = r->i < r->n ? r->s[r->i] : 0; }
+        if (d >= '0' && d <= '9') {
+            g = pr_number(r);
+            if (sign) g = sign > 0 ? r->re->groups + g : r->re->groups + 1 - g;
+            if (close && (r->i >= r->n || r->s[r->i++] != close)) return (pr_node *)pr_wrong(r, "\\g: e.g. \\g{1}");
+            if (close == '>' || close == '\'') return g < 0 ? (pr_node *)pr_wrong(r, "there's no such group") : pr_call(r, g, -1);
+            if (g < 1) return (pr_node *)pr_wrong(r, "there's no such group");
+            return pr_one(r, PR_OP_BACK, g);
+        }
+        if (!close || sign) return (pr_node *)pr_wrong(r, "\\g: e.g. \\g{1}");
+    }
+    name = pr_read_name(r, close);
+    if (name < 0) return NULL;
+    return c == 'g' && close != '}' ? pr_call(r, -1, name) : pr_one(r, PR_OP_BACK_NAME, name);
+}
+
+static pr_node *pr_atom(pr_reader *r) {
+    uint32_t c = pr_take(r);
+    int which;
+    if (r->quoting || r->flags & PR_LITERAL) return pr_letter(r, c);
+    switch (c) {
+        case '(': return pr_paren(r);
+        case '[': return pr_set(r);
+        case '.': return pr_one(r, r->flags & PR_DOTALL ? PR_OP_ALL : PR_OP_ANY, 0);
+        case '^': return pr_one(r, r->flags & PR_MULTILINE ? PR_OP_LINE_START : PR_OP_START, 0);
+        case '$': return pr_one(r, r->flags & PR_MULTILINE ? PR_OP_LINE_END : r->flags & PR_DOLLAR_END ? PR_OP_VERY_END : PR_OP_END, 1);
+        case '*': case '+': case '?': r->i--; return (pr_node *)pr_wrong(r, "there's nothing to repeat");
+        case '\\': break;
+        default: return pr_letter(r, c);
+    }
+    if (r->i >= r->n) return (pr_node *)pr_wrong(r, "a \\, with nothing after it");
+    c = (unsigned char)r->s[r->i];
+    if (c >= '1' && c <= '9') {
+        /* (\10: the 10th group - if there have been as many, already. Or else, \x08) */
+        size_t from = r->i;
+        int v = 0;
+        while (r->i < r->n && r->s[r->i] >= '0' && r->s[r->i] <= '9') { if (v < 100000) v = v * 10 + r->s[r->i] - '0'; r->i++; }
+        if (v < 10 || c > '7' || v <= r->re->groups) return pr_one(r, PR_OP_BACK, v);
+        r->i = from;
+        return pr_letter(r, pr_escaped(r));
+    }
+    r->i++;
+    switch (c) {
+        case 'b': return pr_one(r, PR_OP_EDGE, 0);
+        case 'B': return pr_one(r, PR_OP_NOT_EDGE, 0);
+        case 'A': return pr_one(r, PR_OP_START, 0);
+        case 'Z': return pr_one(r, PR_OP_END, 0);
+        case 'z': return pr_one(r, PR_OP_VERY_END, 0);
+        case 'G': return pr_one(r, PR_OP_FROM, 0);
+        case 'K': return pr_one(r, PR_OP_KEEP, 0);
+        case 'N':
+            if (r->i + 1 < r->n && r->s[r->i] == '{' && r->s[r->i + 1] == 'U') {
+                r->i += 2;
+                if (r->i >= r->n || r->s[r->i++] != '+') return (pr_node *)pr_wrong(r, "\\N{...}: e.g. \\N{U+41}");
+                return pr_letter(r, pr_digits(r, 16));
+            }
+            return pr_one(r, PR_OP_ANY, 0);
+        case 'R': {     /* (?>\r\n|\v) */
+            pr_node *t = pr_new(r, PR_N_ATOMIC), *either = pr_new(r, PR_N_EITHER), *both = pr_new(r, PR_N_SEQUENCE), *a, *b, *one;
+            which = pr_new_set(r);
+            if (r->wrong) return NULL;
+            pr_shorthand(r, &r->re->sets[which], 'v');
+            a = pr_one(r, PR_OP_BYTE, 13);
+            b = pr_one(r, PR_OP_BYTE, 10);
+            one = pr_set_node(r, which);
+            if (r->wrong) return NULL;
+            pr_append(both, a); pr_append(both, b);
+            pr_append(either, both); pr_append(either, one);
+            pr_append(t, either);
+            return t;
+        }
+        case 'g': case 'k': return pr_reference(r, (char)c);
+        case 'p': case 'P':
+            which = pr_new_set(r);
+            if (which < 0) return NULL;
+            pr_property_named(r, &r->re->sets[which], c == 'P');
+            return pr_set_node(r, which);
+        case 'X': case 'C': case 'L': case 'l': case 'U': case 'u':
+            r->i--;
+            return (pr_node *)pr_wrong(r, "that \\ isn't supported");
+    }
+    if (c < 128 && strchr("dwshvDWSHV", (int)c) && c) {
+        which = pr_new_set(r);
+        if (which < 0) return NULL;
+        pr_shorthand(r, &r->re->sets[which], (int)c);
+        return pr_set_node(r, which);
+    }
+    r->i--;
+    c = pr_escaped(r);
+    return r->wrong ? NULL : pr_letter(r, c);
+}
+
+/* what means nothing: \E, comments - & spaces, with (?x) */
+static void pr_skip(pr_reader *r) {
+    if (r->flags & PR_LITERAL) return;
+    while (r->i < r->n) {
+        char c = r->s[r->i];
+        if (c == '\\' && r->i + 1 < r->n && r->s[r->i + 1] == 'E') { r->quoting = 0; r->i += 2; continue; }
+        if (r->quoting) return;
+        if (c == '\\' && r->i + 1 < r->n && r->s[r->i + 1] == 'Q') { r->quoting = 1; r->i += 2; continue; }
+        if (c == '(' && r->i + 2 < r->n && r->s[r->i + 1] == '?' && r->s[r->i + 2] == '#') {
+            size_t from = r->i;
+            while (r->i < r->n && r->s[r->i] != ')') r->i++;
+            if (r->i >= r->n) { r->i = from; pr_wrong(r, "a comment that's never closed"); return; }
+            r->i++;
+            continue;
+        }
+        if (r->flags & PR_EXTENDED) {
+            if (c == ' ' || (c >= 9 && c <= 13)) { r->i++; continue; }
+            if ((unsigned char)c >= 0x80 && !(r->flags & PR_BYTES)) {      /* (Unicode's own) */
+                uint32_t u;
+                int size = pr_get(r->s, r->n, r->i, &u);
+                if (u == 0x85 || u == 0x200E || u == 0x200F || u == 0x2028 || u == 0x2029) { r->i += (size_t)size; continue; }
+            }
+            if (c == '#') { while (r->i < r->n && r->s[r->i] != '\n') r->i++; continue; }
+        }
+        return;
+    }
+}
+/* *, +, ?, {n}, {n,}, {n,m}: is there one here? */
+static int pr_times(pr_reader *r, int *min, int *max) {
+    size_t j;
+    int a = 0, b, digits = 0;
+    if (r->i >= r->n || r->quoting || r->flags & PR_LITERAL) return 0;
+    switch (r->s[r->i]) {
+        case '*': *min = 0; *max = -1; r->i++; return 1;
+        case '+': *min = 1; *max = -1; r->i++; return 1;
+        case '?': *min = 0; *max = 1; r->i++; return 1;
+        case '{': break;
+        default: return 0;
+    }
+    for (j = r->i + 1; j < r->n && r->s[j] >= '0' && r->s[j] <= '9'; j++, digits++) if (a < 100000) a = a * 10 + r->s[j] - '0';
+    if (!digits) return 0;
+    b = a;
+    if (j < r->n && r->s[j] == ',') {
+        b = -1;
+        j++;
+        if (j < r->n && r->s[j] != '}')
+            for (b = 0; j < r->n && r->s[j] >= '0' && r->s[j] <= '9'; j++) if (b < 100000) b = b * 10 + r->s[j] - '0';
+    }
+    if (j >= r->n || r->s[j] != '}') return 0;          /* (then, it's just a {) */
+    if (a > 65535 || b > 65535) { pr_wrong(r, "{n,m}: too many times"); return 0; }
+    if (b >= 0 && b < a) { pr_wrong(r, "{n,m}: n is bigger than m"); return 0; }
+    *min = a; *max = b;
+    r->i = j + 1;
+    return 1;
+}
+
+static pr_node *pr_alternatives(pr_reader *r, int reset) {
+    pr_node *all = NULL, *now = pr_new(r, PR_N_SEQUENCE);
+    int before = r->re->groups, most = before;
+    if (++r->depth > PR_MAX_NESTING) return (pr_node *)pr_wrong(r, "too many groups, one inside another");
+    for (;;) {
+        pr_node *t;
+        int min, max;
+        pr_skip(r);
+        if (r->wrong) return NULL;
+        if (r->i >= r->n) break;
+        if (!r->quoting && !(r->flags & PR_LITERAL)) {
+            if (r->s[r->i] == ')') break;
+            if (r->s[r->i] == '|') {
+                r->i++;
+                if (!all) all = pr_new(r, PR_N_EITHER);
+                if (r->wrong) return NULL;
+                pr_append(all, now);
+                now = pr_new(r, PR_N_SEQUENCE);
+                if (reset) { if (r->re->groups > most) most = r->re->groups; r->re->groups = before; }
+                continue;
+            }
+        }
+        t = pr_atom(r);
+        if (r->wrong || !t) return NULL;
+        pr_skip(r);
+        while (!r->wrong && pr_times(r, &min, &max)) {
+            pr_node *again = pr_new(r, PR_N_REPEAT);
+            char c = r->i < r->n ? r->s[r->i] : 0;
+            if (!again) return NULL;
+            again->min = min;
+            again->max = max;
+            again->how = r->flags & PR_UNGREEDY ? PR_LAZY : PR_GREEDY;
+            if (c == '?') again->how = again->how == PR_LAZY ? PR_GREEDY : PR_LAZY, r->i++;
+            else if (c == '+') again->how = PR_POSSESSIVE, r->i++;
+            pr_append(again, t);
+            t = again;
+            /* (a{1}{1}{1}...: each of them, one level more - no deeper than groups can get) */
+            if (t->height > 4 * PR_MAX_NESTING) return (pr_node *)pr_wrong(r, "too many repetitions, one inside another");
+            pr_skip(r);
+        }
+        if (r->wrong) return NULL;
+        pr_append(now, t);
+    }
+    r->depth--;
+    if (reset && most > r->re->groups) r->re->groups = most;
+    if (!all) return now;
+    pr_append(all, now);
+    return all;
+}
+
+/* ---- what may come first ---- */
+
+static void pr_first_byte(pr_first *f, int b) { f->map[b >> 6] |= (uint64_t)1 << (b & 63); }
+static void pr_first_char(pr_first *f, uint32_t c, int bytes) {
+    char b[4];
+    if (!bytes) pr_put(b, c); else b[0] = (char)c;
+    pr_first_byte(f, (unsigned char)b[0]);
+}
+static void pr_first_op(const pr_regex *re, const pr_op *o, pr_first *f) {
+    int bytes = (re->flags & PR_BYTES) != 0, i;
+    memset(f, 0, sizeof *f);
+    switch (o->op) {
+        case PR_OP_BYTE: pr_first_byte(f, o->x); return;
+        case PR_OP_BYTE2: pr_first_byte(f, o->x); pr_first_byte(f, o->y); return;
+        case PR_OP_CHAR: pr_first_char(f, (uint32_t)o->x, bytes); pr_first_char(f, (uint32_t)o->y, bytes); return;
+        case PR_OP_SET:
+            memcpy(f->map, re->sets[o->x].map, sizeof f->map);
+            if (!bytes) f->map[2] = f->map[3] = ~(uint64_t)0;           /* (those from 128 on: maybe) */
+            return;
+        case PR_OP_ANY: case PR_OP_ALL:
+            for (i = 0; i < 4; i++) f->map[i] = ~(uint64_t)0;
+            if (o->op == PR_OP_ANY) f->map[0] &= ~((uint64_t)1 << '\n');
+            return;
+        case PR_OP_FAIL: return;
+    }
+    f->any = 1;
+}
+/* node, & then `after` */
+static void pr_first_of(const pr_regex *re, const pr_node *t, const pr_first *after, pr_first *out) {
+    pr_first one, now;
+    const pr_node *c;
+    int i;
+    switch (t->kind) {
+        case PR_N_ONE:
+            switch (t->op.op) {
+                case PR_OP_KEEP: case PR_OP_START: case PR_OP_END: case PR_OP_VERY_END: case PR_OP_LINE_START:
+                case PR_OP_LINE_END: case PR_OP_FROM: case PR_OP_EDGE: case PR_OP_NOT_EDGE: *out = *after; return;
+                /* (going back past one of these isn't just another failure) */
+                case PR_OP_STOP: memset(out, 0, sizeof *out); out->any = 1; return;
+            }
+            pr_first_op(re, &t->op, out);
+            return;
+        case PR_N_SEQUENCE:
+            now = *after;
+            for (c = t->last; c; c = c->prev) { pr_first_of(re, c, &now, &one); now = one; }
+            *out = now;
+            return;
+        case PR_N_EITHER:
+            memset(&now, 0, sizeof now);
+            for (c = t->child; c; c = c->next) {
+                pr_first_of(re, c, after, &one);
+                for (i = 0; i < 4; i++) now.map[i] |= one.map[i];
+                now.any |= one.any;
+            }
+            *out = now;
+            return;
+        case PR_N_GROUP: case PR_N_ATOMIC: pr_first_of(re, t->child, after, out); return;
+        case PR_N_REPEAT:
+            if (t->max == 0) { *out = *after; return; }
+            pr_first_of(re, t->child, after, &now);
+            if (t->min == 0) {
+                for (i = 0; i < 4; i++) now.map[i] |= after->map[i];
+                now.any |= after->any;
+            }
+            *out = now;
+            return;
+        case PR_N_IF:
+            memset(out, 0, sizeof *out);
+            out->any = 1;
+            return;
+        default: *out = *after; return;             /* EMPTY, LOOK */
+    }
+}
+/* could it be there, without anything being there? */
+static int pr_hollow(const pr_regex *re, const pr_node *t) {
+    pr_first nothing, f;
+    memset(&nothing, 0, sizeof nothing);
+    nothing.any = 1;
+    pr_first_of(re, t, &nothing, &f);
+    return f.any;
+}
+/* how many characters it takes: from *min to *max (-1: no idea) */
+static void pr_width(const pr_node *t, int *min, int *max) {
+    const pr_node *c;
+    int a, b;
+    *min = *max = 0;
+    switch (t->kind) {
+        case PR_N_ONE:
+            if (t->op.op <= PR_OP_SET) *min = *max = 1;
+            else if (t->op.op == PR_OP_BACK || t->op.op == PR_OP_BACK_NAME || t->op.op == PR_OP_CALL) *max = -1;
+            return;
+        case PR_N_SEQUENCE: case PR_N_GROUP: case PR_N_ATOMIC:
+            for (c = t->child; c; c = c->next) {
+                pr_width(c, &a, &b);
+                *min = *min > 1000000 - a ? 1000000 : *min + a;
+                *max = *max < 0 || b < 0 || *max > 1000000 - b ? -1 : *max + b;
+            }
+            return;
+        case PR_N_IF: *max = -1; return;
+        case PR_N_EITHER:
+            *min = INT_MAX;
+            for (c = t->child; c; c = c->next) {
+                pr_width(c, &a, &b);
+                if (a < *min) *min = a;
+                if (*max >= 0) *max = b < 0 ? -1 : b > *max ? b : *max;
+            }
+            return;
+        case PR_N_REPEAT:
+            pr_width(t->child, &a, &b);
+            *min = a && t->min > 1000000 / a ? 1000000 : a * t->min;
+            *max = b == 0 ? 0 : b < 0 || t->max < 0 || t->max > 1000000 / b ? -1 : b * t->max;
+            return;
+    }
+}
+
+/* ---- writing it: instructions ---- */
+
+static int pr_emit(pr_reader *r, const pr_op *op) {
+    pr_regex *re = r->re;
+    if (r->wrong) return 0;
+    if (re->n >= PR_MAX_CODE) { pr_wrong(r, "it's too big"); return 0; }
+    if (!pr_grow(&re->code, re->n, &re->room, sizeof *re->code)) { pr_wrong(r, PR_NO_MEMORY); return 0; }
+    re->code[re->n] = *op;
+    return re->n++;
+}
+static int pr_plain_op(pr_reader *r, int op, int x, int y) {
+    pr_op o;
+    memset(&o, 0, sizeof o);
+    o.op = (uint8_t)op;
+    o.x = x;
+    o.y = y;
+    return pr_emit(r, &o);
+}
+/* (-1: it could be anything - no need to look) */
+static int pr_keep_first(pr_reader *r, const pr_first *f) {
+    pr_regex *re = r->re;
+    int i;
+    if (f->any || !(~f->map[0] | ~f->map[1] | ~f->map[2] | ~f->map[3])) return -1;
+    for (i = re->first_count; i-- > 0 && i > re->first_count - 8; ) if (!memcmp(&re->firsts[i], f, sizeof *f)) return i;
+    if (!pr_grow(&re->firsts, re->first_count, &re->first_room, sizeof *re->firsts)) { pr_wrong(r, PR_NO_MEMORY); return -1; }
+    re->firsts[re->first_count] = *f;
+    return re->first_count++;
+}
+/* do this - or that. Which one: often, the next byte says */
+static int pr_split(pr_reader *r, const pr_first *a, const pr_first *b) {
+    pr_op o;
+    memset(&o, 0, sizeof o);
+    o.op = PR_OP_SPLIT;
+    o.min = pr_keep_first(r, a);
+    o.max = pr_keep_first(r, b);
+    return pr_emit(r, &o);
+}
+static int pr_is_named(const pr_regex *re, int i, int name) { return !strcmp(re->pool + re->names[i].name, re->pool + name); }
+static int pr_find_name(pr_reader *r, int name) {
+    int i;
+    for (i = 0; i < r->re->name_count; i++) if (pr_is_named(r->re, i, name)) return r->re->names[i].group;
+    pr_wrong(r, "there's no group with that name");
+    return 0;
+}
+
+static void pr_write(pr_reader *r, pr_node *t, const pr_first *after);
+
+static void pr_write_sequence(pr_reader *r, pr_node *t, const pr_first *after) {
+    pr_regex *re = r->re;
+    pr_node *c;
+    pr_first few[8], *then = few;
+    int n = 0, i;
+    for (c = t->child; c; c = c->next) n++;
+    if (n > 8) then = (pr_first *)PR_MALLOC((size_t)n * sizeof *then);
+    if (!then) { pr_wrong(r, PR_NO_MEMORY); return; }
+    /* (what comes after each one) */
+    if (n) then[n - 1] = *after;
+    for (c = t->last, i = n - 1; i > 0; c = c->prev, i--) pr_first_of(re, c, &then[i], &then[i - 1]);
+    for (c = t->child, i = 0; c && !r->wrong; c = c->next, i++) {
+        /* (more than one plain character: a text) */
+        pr_node *e = c;
+        int count = 0, size = 0;
+        while (e && e->kind == PR_N_ONE && (e->op.op == PR_OP_BYTE || e->op.op == PR_OP_CHAR) && e->op.x == e->op.y) { e = e->next; count++; }
+        if (count > 1) {
+            int at = re->pool_size;
+            if (c->min) {       /* (already there: this one's repeated) */
+                pr_plain_op(r, PR_OP_TEXT, c->min - 1, c->max);
+                for (i += count - 1; --count; ) c = c->next;
+                continue;
+            }
+            while (re->pool_room < re->pool_size + count * 4)
+                if (!pr_grow(&re->pool, re->pool_room, &re->pool_room, 1)) { pr_wrong(r, PR_NO_MEMORY); break; }
+            if (r->wrong) break;
+            t = c;
+            for (e = c; count--; e = e->next, i++) {
+                if (e->op.op == PR_OP_BYTE) re->pool[at + size++] = (char)e->op.x;
+                else size += pr_put(re->pool + at + size, (uint32_t)e->op.x);
+                c = e;
+            }
+            i--;
+            re->pool_size += size;
+            t->min = at + 1;
+            t->max = size;
+            pr_plain_op(r, PR_OP_TEXT, at, size);
+            continue;
+        }
+        pr_write(r, c, &then[i]);
+    }
+    if (then != few) PR_FREE(then);
+}
+
+static void pr_write_repeat(pr_reader *r, pr_node *t, const pr_first *after) {
+    pr_regex *re = r->re;
+    pr_node *body = t->child;
+    pr_first any, first;
+    int i, lazy = t->how == PR_LAZY, outer = -1, hollow, split;
+    memset(&any, 0, sizeof any);
+    any.any = 1;
+    /* ({0}: never - but it may still be called) */
+    if (t->max == 0) {
+        i = pr_plain_op(r, PR_OP_JUMP, 0, 0);
+        pr_write(r, body, &any);
+        if (!r->wrong) re->code[i].x = re->n;
+        return;
+    }
+    /* one character, over & over: a single instruction, then that character */
+    while (body->kind == PR_N_SEQUENCE && body->child && body->child == body->last) body = body->child;
+    if (body->kind == PR_N_ONE && body->op.op <= PR_OP_SET) {
+        pr_op o;
+        if (t->min == 1 && t->max == 1) { pr_emit(r, &body->op); return; }
+        memset(&o, 0, sizeof o);
+        o.op = PR_OP_RUN;
+        o.min = t->min;
+        o.max = t->max;
+        o.how = (uint8_t)t->how;
+        o.x = pr_keep_first(r, after);
+        /* (nothing that comes next could be one of these? Then, there's no point in giving any back) */
+        if (o.how == PR_GREEDY && !after->any) {
+            pr_first_op(re, &body->op, &first);
+            if (!((first.map[0] & after->map[0]) | (first.map[1] & after->map[1]) | (first.map[2] & after->map[2]) | (first.map[3] & after->map[3])))
+                o.how = PR_POSSESSIVE;
+        }
+        pr_emit(r, &o);
+        pr_emit(r, &body->op);
+        return;
+    }
+    body = t->child;
+    if (t->how == PR_POSSESSIVE) { outer = pr_plain_op(r, PR_OP_ATOMIC, 0, 0); after = &any; }
+    /* (what comes after one of them: another one, or what comes after them all) */
+    pr_first_of(re, body, &any, &first);
+    {
+        pr_first next = first;
+        for (i = 0; i < 4; i++) next.map[i] |= after->map[i];
+        next.any |= after->any;
+        for (i = t->max < 0 && t->min ? 1 : 0; i < t->min && !r->wrong; i++) {
+            int had = re->n;
+            pr_write(r, body, t->max < 0 || i + 1 < t->min || t->max > t->min ? &next : after);
+            if (re->n == had) break;        /* (nothing in it: once or a million times, it's the same) */
+        }
+        if (t->max < 0) {
+            /* (each time, further than the last: or there'd be no end to it) */
+            int mark = 0, from;
+            hollow = pr_hollow(re, body);
+            if (hollow) mark = re->marks++;
+            split = t->min ? -1 : pr_split(r, lazy ? after : &first, lazy ? &first : after);
+            from = re->n;
+            if (hollow) pr_plain_op(r, PR_OP_MARK, mark, 0);
+            pr_write(r, body, &next);
+            if (hollow) pr_plain_op(r, PR_OP_MOVED, mark, 0);
+            if (t->min) split = pr_split(r, lazy ? after : &first, lazy ? &first : after);
+            else pr_plain_op(r, PR_OP_JUMP, split, 0);
+            if (!r->wrong) {
+                re->code[split].x = lazy ? re->n : from;
+                re->code[split].y = lazy ? from : re->n;
+            }
+        } else if (t->max > t->min) {
+            /* (each of them: one more, or the end) */
+            int *splits = (int *)PR_MALLOC((size_t)(t->max - t->min) * sizeof *splits), n = 0;
+            if (!splits) { pr_wrong(r, PR_NO_MEMORY); return; }
+            for (i = t->min; i < t->max && !r->wrong; i++) {
+                splits[n++] = pr_split(r, lazy ? after : &first, lazy ? &first : after);
+                pr_write(r, body, i + 1 < t->max ? &next : after);
+            }
+            for (i = 0; i < n && !r->wrong; i++) {
+                re->code[splits[i]].x = lazy ? re->n : splits[i] + 1;
+                re->code[splits[i]].y = lazy ? splits[i] + 1 : re->n;
+            }
+            PR_FREE(splits);
+        }
+    }
+    if (outer >= 0) { pr_plain_op(r, PR_OP_DONE, 0, 0); if (!r->wrong) re->code[outer].x = re->n; }
+}
+
+/* after: what may come next, right after it */
+static void pr_write(pr_reader *r, pr_node *t, const pr_first *after) {
+    pr_regex *re = r->re;
+    pr_node *c;
+    pr_first any;
+    pr_op o;
+    int i, jump;
+    if (r->wrong) return;
+    memset(&any, 0, sizeof any);
+    any.any = 1;
+    switch (t->kind) {
+        case PR_N_EMPTY: return;
+        case PR_N_SEQUENCE: pr_write_sequence(r, t, after); return;
+        case PR_N_REPEAT: pr_write_repeat(r, t, after); return;
+        case PR_N_ONE:
+            o = t->op;
+            if (o.op == PR_OP_BACK_NAME) {
+                /* (more than one with that name: the first one that's there) */
+                int count = 0;
+                for (i = 0; i < re->name_count; i++) count += pr_is_named(re, i, o.x);
+                if (count < 2) { o.x = pr_find_name(r, o.x); o.op = PR_OP_BACK; }
+            }
+            if (o.op == PR_OP_CALL && o.y >= 0) o.x = pr_find_name(r, o.y);
+            if ((o.op == PR_OP_BACK || o.op == PR_OP_CALL) && o.x > re->groups) { pr_wrong(r, "there's no such group"); return; }
+            pr_emit(r, &o);
+            return;
+        case PR_N_EITHER: {
+            int count = 0, k, w;
+            pr_first *rest;             /* (what each one starts with - & then: it, or any after it) */
+            for (c = t->child; c; c = c->next) count++;
+            rest = (pr_first *)PR_MALLOC((size_t)count * 2 * sizeof *rest);
+            if (!rest) { pr_wrong(r, PR_NO_MEMORY); return; }
+            for (c = t->last, k = count - 1; c; c = c->prev, k--) {
+                pr_first_of(re, c, after, &rest[k]);
+                rest[count + k] = rest[k];
+                if (!c->next) continue;
+                for (w = 0; w < 4; w++) rest[count + k].map[w] |= rest[count + k + 1].map[w];
+                rest[count + k].any |= rest[count + k + 1].any;
+            }
+            i = -1;
+            for (c = t->child, k = 0; c->next && !r->wrong; c = c->next, k++) {
+                int split = pr_split(r, &rest[k], &rest[count + k + 1]);
+                pr_write(r, c, after);
+                jump = pr_plain_op(r, PR_OP_JUMP, -1, i);       /* (where they all end: a chain, for now) */
+                if (r->wrong) break;
+                re->code[split].x = split + 1;
+                re->code[split].y = re->n;
+                i = jump;
+            }
+            PR_FREE(rest);
+            pr_write(r, c, after);
+            if (r->wrong) return;
+            for (; i >= 0; i = jump) { jump = re->code[i].y; re->code[i].x = re->n; }
+            return;
+        }
+        case PR_N_GROUP:
+            /* (called from elsewhere, it may be followed by something else) */
+            if (re->calls) after = &any;
+            i = pr_plain_op(r, PR_OP_OPEN, t->group, 0);
+            if (r->wrong) return;
+            if (re->starts[t->group] < 0) re->starts[t->group] = i;
+            pr_write(r, t->child, after);
+            pr_plain_op(r, PR_OP_CLOSE, t->group, 0);
+            return;
+        case PR_N_LOOK: case PR_N_ATOMIC:
+            memset(&o, 0, sizeof o);
+            o.op = t->kind == PR_N_LOOK ? PR_OP_LOOK : PR_OP_ATOMIC;
+            o.how = (uint8_t)t->how;
+            o.y = -1;
+            if (t->kind == PR_N_LOOK && t->how & PR_BEHIND) pr_width(t->child, &o.min, &o.max);
+            i = pr_emit(r, &o);
+            pr_write(r, t->child, &any);
+            pr_plain_op(r, PR_OP_DONE, 0, 0);
+            if (!r->wrong) re->code[i].x = re->n;
+            return;
+        case PR_N_IF: {
+            pr_node *yes = t->last, *no = NULL;
+            if (yes->kind == PR_N_EITHER) { no = yes->last; yes = yes->child; }
+            if (t->op.op == PR_OP_LOOK) { i = re->n; pr_write(r, t->child, &any); }
+            else {
+                o = t->op;
+                if (o.op == PR_OP_IF_NAME) {
+                    int g = 0, k;
+                    for (k = 0; k < re->name_count && !g; k++) if (pr_is_named(re, k, o.y)) g = 1;
+                    if (!g) { pr_wrong(r, "there's no group with that name"); return; }
+                }
+                if (o.op == PR_OP_IF_CALL && o.x >= 0) o.y = pr_find_name(r, o.x);
+                if (o.op == PR_OP_IF_GROUP && o.y > re->groups) { pr_wrong(r, "there's no such group"); return; }
+                if (o.op == PR_OP_FAIL) o.op = PR_OP_JUMP;          /* (DEFINE) */
+                i = pr_emit(r, &o);
+            }
+            pr_write(r, yes, after);
+            jump = no ? pr_plain_op(r, PR_OP_JUMP, 0, 0) : 0;
+            if (r->wrong) return;
+            if (t->op.op == PR_OP_LOOK) re->code[i].y = re->n; else re->code[i].x = re->n;
+            if (no) { pr_write(r, no, after); if (!r->wrong) re->code[jump].x = re->n; }
+            return;
+        }
+    }
+}
+
+/* does it only match at the start (of the text - or of a line)? */
+static int pr_anchor(const pr_node *t) {
+    const pr_node *c;
+    int a, b;
+    switch (t->kind) {
+        case PR_N_ONE: return t->op.op == PR_OP_START || t->op.op == PR_OP_LINE_START ? t->op.op : 0;
+        case PR_N_SEQUENCE:
+            for (c = t->child; c && c->kind == PR_N_EMPTY; c = c->next) ;
+            return c ? pr_anchor(c) : 0;
+        case PR_N_GROUP: case PR_N_ATOMIC: return pr_anchor(t->child);
+        case PR_N_REPEAT: return t->min > 0 ? pr_anchor(t->child) : 0;
+        case PR_N_EITHER:
+            a = pr_anchor(t->child);
+            for (c = t->child->next; c && a; c = c->next) {
+                b = pr_anchor(c);
+                a = !b ? 0 : a == b ? a : PR_OP_LINE_START;
+            }
+            return a;
+    }
+    return 0;
+}
+
+/* (how common a byte is, more or less) */
+static int pr_common(unsigned char c) {
+    static const char often[] = " etaoinsrhldcumfpgwybv";
+    const char *p = c ? strchr(often, c) : NULL;
+    if (p) return 60 - (int)(p - often);
+    if (c >= 'a' && c <= 'z') return 25;
+    if (c >= '0' && c <= '9') return 30;
+    if (c >= 0x80) return 28;
+    return c == '\n' || c == '.' || c == ',' || c == '"' || c == '=' ? 32 : 12;
+}
+
+PR_DEF void pr_free(pr_regex *re) {
+    int i;
+    if (!re) return;
+    for (i = 0; i < re->set_count; i++) { PR_FREE(re->sets[i].ranges); PR_FREE(re->sets[i].props); }
+    PR_FREE(re->sets); PR_FREE(re->names); PR_FREE(re->code); PR_FREE(re->firsts); PR_FREE(re->pool); PR_FREE(re->starts);
+    PR_FREE(re);
+}
+
+PR_DEF pr_regex *pr_compile(const char *pattern, size_t len, unsigned flags, pr_error *err) {
+    pr_reader r;
+    pr_regex *re = (pr_regex *)PR_MALLOC(sizeof *re);
+    pr_node *t = NULL;
+    pr_first after;
+    int i, bits = 0;
+    memset(&r, 0, sizeof r);
+    if (len == (size_t)-1) len = strlen(pattern);
+    if (err) { err->msg = NULL; err->offset = 0; }
+    if (!re) { if (err) err->msg = PR_NO_MEMORY; return NULL; }
+    memset(re, 0, sizeof *re);
+    r.s = pattern; r.n = len; r.re = re; r.flags = flags;
+    if (len > 100000000) pr_wrong(&r, "it's too big");
+    /* ((*UTF8), (*UCP): at the very start) */
+    while (!(flags & PR_LITERAL) && r.i + 2 < len && pattern[r.i] == '(' && pattern[r.i + 1] == '*') {
+        static const struct { const char *name; size_t n; unsigned flag; } verbs[] = { {"(*UTF8)", 7, 0}, {"(*UTF)", 6, 0}, {"(*UCP)", 6, PR_UCP} };
+        for (i = 0; i < 3; i++) if (len - r.i >= verbs[i].n && !memcmp(pattern + r.i, verbs[i].name, verbs[i].n)) break;
+        if (i == 3) break;
+        r.flags |= verbs[i].flag;
+        if (!verbs[i].flag) r.flags &= ~(unsigned)PR_BYTES;
+        r.i += verbs[i].n;
+    }
+    re->flags = r.flags;
+    if (!r.wrong) t = pr_alternatives(&r, 0);
+    if (!r.wrong && r.i < len) pr_wrong(&r, "a ) too many");
+    if (!r.wrong) {
+        re->starts = (int *)PR_MALLOC((size_t)(re->groups + 1) * sizeof *re->starts);
+        if (!re->starts) pr_wrong(&r, PR_NO_MEMORY);
+    }
+    if (!r.wrong) {
+        for (i = 0; i <= re->groups; i++) re->starts[i] = i ? -1 : 0;
+        memset(&after, 0, sizeof after);
+        after.any = 1;
+        pr_write(&r, t, &after);
+        pr_plain_op(&r, PR_OP_MATCH, 0, 0);
+    }
+    if (!r.wrong) {
+        re->plain = 1;
+        for (i = 0; i < re->n; i++) {
+            pr_op *o = &re->code[i];
+            if (o->op == PR_OP_CALL) o->y = re->starts[o->x];
+            if (o->op == PR_OP_BACK || o->op == PR_OP_BACK_NAME || o->op == PR_OP_LOOK || o->op == PR_OP_ATOMIC ||
+                (o->op >= PR_OP_CALL && o->op <= PR_OP_STOP)) re->plain = 0;
+        }
+        /* where to look for one */
+        re->anchor = pr_anchor(t);
+        pr_first_of(re, t, &after, &re->first);
+        re->byte = -1;
+        re->text = -1;
+        if (!re->first.any) {
+            for (i = 0; i < 256; i++) if (re->first.map[i >> 6] >> (i & 63) & 1) { bits++; re->byte = i; }
+            if (bits != 1) re->byte = -1;
+            if (bits == 256) re->first.any = 1;
+        }
+        re->lead = 0;
+        for (i = 0; i < re->n; i++) {
+            int op = re->code[i].op;
+            if (op == PR_OP_BACK || op == PR_OP_BACK_NAME || (op >= PR_OP_CALL && op <= PR_OP_STOP)) re->lead = -1;
+        }
+        if (!re->lead) {
+            for (i = 0; re->code[i].op == PR_OP_OPEN || (re->code[i].op >= PR_OP_START && re->code[i].op <= PR_OP_NOT_EDGE) ||
+                        (re->code[i].op == PR_OP_LOOK && re->code[i].y < 0); ) i = re->code[i].op == PR_OP_LOOK ? re->code[i].x : i + 1;
+            re->lead = re->code[i].op == PR_OP_RUN && re->code[i].max < 0 && re->code[i].how != PR_LAZY ? i : -1;
+        }
+        i = 0;
+        while (re->code[i].op == PR_OP_OPEN) i++;
+        if (re->code[i].op == PR_OP_TEXT) {
+            int k;
+            re->text = re->code[i].x;
+            re->text_len = re->code[i].y;
+            for (k = 1; k < re->text_len; k++)
+                if (pr_common((unsigned char)re->pool[re->text + k]) < pr_common((unsigned char)re->pool[re->text + re->rare])) re->rare = k;
+        }
+    }
+    while (r.chunks) { pr_chunk *next = r.chunks->next; PR_FREE(r.chunks); r.chunks = next; }
+    if (r.wrong) {
+        if (err) { err->msg = r.wrong; err->offset = r.where; }
+        pr_free(re);
+        return NULL;
+    }
+    return re;
+}
+
+/* ---- matching ---- */
+
+/* where it could've been otherwise - & what to put back, on the way there */
+enum { PR_B_GO, PR_B_SHORTER, PR_B_LONGER,                                  /* (somewhere to go) */
+       PR_B_STOP, PR_B_GROUP, PR_B_OPENED, PR_B_MARK, PR_B_KEEP, PR_B_CALL, PR_B_RETURN };
+typedef struct { int32_t kind, pc; ptrdiff_t at, x; } pr_choice;
+typedef struct { int group, back; int parent; ptrdiff_t at; size_t saved; } pr_frame;
+
+#define PR_FEW_CHOICES 128
+#define PR_FEW_PLACES  64
+typedef struct {
+    const pr_regex *re; const pr_op *code;
+    const char *s; size_t n, from;
+    unsigned flags;
+    int bytes, depth, error;
+    const pr_op *lead; size_t lead_end, began;                  /* (began: where this attempt did) */
+    int stop; size_t skip;          /* ((*COMMIT) & co.: no more, from here) */
+    ptrdiff_t *places;              /* each group's start, end, & where it was opened - then the marks, then \K */
+    size_t place_count;
+    pr_choice *choices; size_t count, room;
+    pr_frame *frames; int frame, frame_count, frame_room;       /* the calls we're in: (?1) */
+    ptrdiff_t *saved; size_t saved_count, saved_room;
+    uint64_t steps, patience;
+    uint8_t *seen; int no_seen;
+    pr_choice few[PR_FEW_CHOICES];
+} pr_run;
+
+static int pr_push(pr_run *m, int kind, int pc, ptrdiff_t at, ptrdiff_t x) {
+    pr_choice *b;
+    if (m->count == m->room) {
+        size_t room = m->room * 2;
+        pr_choice *more = room > ((size_t)1 << 25) ? NULL : (pr_choice *)PR_REALLOC(m->choices == m->few ? NULL : m->choices, room * sizeof *more);
+        if (!more) { m->error = room > ((size_t)1 << 25) ? PR_ELIMIT : PR_ENOMEM; return 0; }
+        if (m->choices == m->few) memcpy(more, m->few, sizeof m->few);
+        m->choices = more;
+        m->room = room;
+    }
+    b = &m->choices[m->count++];
+    b->kind = kind; b->pc = pc; b->at = at; b->x = x;
+    return 1;
+}
+/* back there, with that instruction: have we been, before? Then it didn't work, &
+ * it won't now. (There, & also: which of the loops we're in haven't moved, since
+ * their last turn - they'd stop) */
+#define PR_MAX_MARKS 4
+static int pr_seen(pr_run *m, int pc, size_t at) {
+    size_t bit;
+    int i, still = 0;
+    if (++m->steps < m->patience) return 0;
+    if (!m->seen && !m->no_seen) {
+        size_t states = (size_t)m->re->n << (m->re->marks < PR_MAX_MARKS ? m->re->marks : PR_MAX_MARKS);
+        if (m->re->plain && m->re->marks <= PR_MAX_MARKS && m->n + 1 <= ((size_t)1 << 31) / states) {
+            size_t size = (m->n + 1) * states / 8 + 1;
+            m->seen = (uint8_t *)PR_MALLOC(size);
+            if (m->seen) memset(m->seen, 0, size);
+        }
+        if (!m->seen) m->no_seen = 1;
+    }
+    if (!m->seen) {
+        if (m->steps > PR_STEP_LIMIT) m->error = PR_ELIMIT;
+        return 0;
+    }
+    for (i = 0; i < m->re->marks; i++) if (m->places[(m->re->groups + 1) * 3 + i] == (ptrdiff_t)at) still |= 1 << i;
+    bit = ((size_t)still * (size_t)m->re->n + (size_t)pc) * (m->n + 1) + at;
+    if (m->seen[bit >> 3] >> (bit & 7) & 1) return 1;
+    m->seen[bit >> 3] |= (uint8_t)(1 << (bit & 7));
+    return 0;
+}
+
+/* that one character, at `at` (< n): how many bytes it is - 0, if it's not there */
+static int pr_step(const pr_run *m, const pr_op *o, size_t at) {
+    unsigned char b = (unsigned char)m->s[at];
+    uint32_t c;
+    int size;
+    switch (o->op) {
+        case PR_OP_BYTE: return b == o->x;
+        case PR_OP_BYTE2: return b == o->x || b == o->y;
+        case PR_OP_CHAR: size = pr_get(m->s, m->n, at, &c); return c == (uint32_t)o->x || c == (uint32_t)o->y ? size : 0;
+        case PR_OP_ANY: if (b == '\n') return 0;
+            /* fall through */
+        case PR_OP_ALL: return b < 128 || m->bytes ? 1 : pr_get(m->s, m->n, at, &c);
+        default: {
+            const pr_class *k = &m->re->sets[o->x];
+            if (b < 128 || m->bytes) return (int)(k->map[b >> 6] >> (b & 63) & 1);
+            size = pr_get(m->s, m->n, at, &c);
+            return pr_class_has(k, c) ? size : 0;
+        }
+    }
+}
+/* as many of them as there are: where they end */
+static size_t pr_many(const pr_run *m, const pr_op *o, size_t at) {
+    const char *s = m->s;
+    size_t n = m->n;
+    int size;
+    switch (o->op) {
+        case PR_OP_BYTE: while (at < n && (unsigned char)s[at] == o->x) at++; return at;
+        case PR_OP_ALL: return n;
+        case PR_OP_ANY: { const char *p = (const char *)memchr(s + at, '\n', n - at); return p ? (size_t)(p - s) : n; }
+        case PR_OP_SET: {
+            const uint64_t *map = m->re->sets[o->x].map;
+            for (;;) {
+                while (at < n) {
+                    unsigned char b = (unsigned char)s[at];
+                    if ((b >= 128 && !m->bytes) || !(map[b >> 6] >> (b & 63) & 1)) break;
+                    at++;
+                }
+                if (at >= n || (unsigned char)s[at] < 128 || m->bytes || !(size = pr_step(m, o, at))) return at;
+                at += (size_t)size;
+            }
+        }
+    }
+    while (at < n && (size = pr_step(m, o, at)) != 0) at += (size_t)size;
+    return at;
+}
+static int pr_word_at(const pr_run *m, size_t at, int ucp) {
+    uint32_t c = (unsigned char)m->s[at];
+    if (c < 128 || m->bytes || !ucp) return (c >= '0' && c <= '9') || ((c | 32) >= 'a' && (c | 32) <= 'z') || c == '_';
+    pr_get(m->s, m->n, at, &c);
+    return (pr_category(c) & (PR_LETTER | PR_NUMBER | PR_BIT(PR_Mn) | PR_BIT(PR_Pc))) != 0;
+}
+#define PR_IN(f, b) (m->re->firsts[f].map[(b) >> 6] >> ((b) & 63) & 1)
+/* could what's at `at` be the start of that? */
+#define PR_MAYBE(f, at) ((f) < 0 || ((at) < n && PR_IN(f, (unsigned char)s[at])))
+
+static int pr_save_places(pr_run *m, size_t *where) {
+    if (m->saved_count + m->place_count > m->saved_room) {
+        size_t room = (m->saved_room + m->place_count) * 2;
+        ptrdiff_t *more = room > ((size_t)1 << 26) ? NULL : (ptrdiff_t *)PR_REALLOC(m->saved, room * sizeof *more);
+        if (!more) { m->error = PR_ELIMIT; return 0; }
+        m->saved = more;
+        m->saved_room = room;
+    }
+    *where = m->saved_count;
+    memcpy(m->saved + m->saved_count, m->places, m->place_count * sizeof *m->saved);
+    m->saved_count += m->place_count;
+    return 1;
+}
+
+/* from that instruction on, up to where it's done: where it ends, then - -1: it
+ * doesn't match, -2: an error. behind >= 0: it has to end right there */
+static ptrdiff_t pr_go(pr_run *m, int pc, size_t at, ptrdiff_t behind) {
+    const pr_op *code = m->code;
+    const char *s = m->s;
+    size_t n = m->n, base = m->count;
+    int top = m->depth == 0;
+    if (m->depth > 2000) { m->error = PR_ELIMIT; return -2; }
+    m->depth++;
+    for (;;) {
+        const pr_op *o = &code[pc];
+        int size, g;
+        switch (o->op) {
+            case PR_OP_BYTE: if (at >= n || (unsigned char)s[at] != o->x) goto fail; at++; pc++; continue;
+            case PR_OP_BYTE2: case PR_OP_CHAR: case PR_OP_ANY: case PR_OP_ALL: case PR_OP_SET:
+                if (at >= n || !(size = pr_step(m, o, at))) goto fail;
+                at += (size_t)size;
+                pc++;
+                continue;
+            case PR_OP_TEXT:
+                if (n - at < (size_t)o->y || s[at] != m->re->pool[o->x] || memcmp(m->re->pool + o->x, s + at, (size_t)o->y)) goto fail;
+                at += (size_t)o->y;
+                pc++;
+                continue;
+            case PR_OP_SPLIT:
+                if (!PR_MAYBE(o->min, at)) { if (!PR_MAYBE(o->max, at)) goto fail; pc = o->y; continue; }
+                if (PR_MAYBE(o->max, at) && !pr_push(m, PR_B_GO, o->y, (ptrdiff_t)at, 0)) goto error;
+                pc = o->x;
+                continue;
+            case PR_OP_JUMP: pc = o->x; continue;
+            case PR_OP_OPEN: {
+                ptrdiff_t *p = m->places + o->x * 3;
+                if (!(top && m->count == 0) && !pr_push(m, PR_B_OPENED, o->x, p[2], 0)) goto error;
+                p[2] = (ptrdiff_t)at;
+                pc++;
+                continue;
+            }
+            case PR_OP_CLOSE: {
+                ptrdiff_t *p = m->places + o->x * 3;
+                g = o->x;
+                if (m->frame >= 0 && m->frames[m->frame].group == g) goto returned;
+                if (!(top && m->count == 0) && !pr_push(m, PR_B_GROUP, g, p[0], p[1])) goto error;
+                p[0] = p[2];
+                p[1] = (ptrdiff_t)at;
+                pc++;
+                continue;
+            }
+            case PR_OP_KEEP:
+                if (!pr_push(m, PR_B_KEEP, 0, m->places[0], 0)) goto error;
+                m->places[0] = (ptrdiff_t)at;
+                pc++;
+                continue;
+            case PR_OP_MARK: {
+                ptrdiff_t *p = m->places + (m->re->groups + 1) * 3 + o->x;
+                if (!pr_push(m, PR_B_MARK, o->x, *p, 0)) goto error;
+                *p = (ptrdiff_t)at;
+                pc++;
+                continue;
+            }
+            /* (it matched nothing: that's enough of them) */
+            case PR_OP_MOVED: pc += m->places[(m->re->groups + 1) * 3 + o->x] == (ptrdiff_t)at ? 2 : 1; continue;
+            case PR_OP_START: if (at || m->flags & PR_NOT_BOL) goto fail; pc++; continue;
+            case PR_OP_FROM: if (at != m->from) goto fail; pc++; continue;
+            case PR_OP_VERY_END: if (at < n || (o->x && m->flags & PR_NOT_EOL)) goto fail; pc++; continue;
+            case PR_OP_END: if (!(at == n || (at == n - 1 && s[at] == '\n')) || (o->x && m->flags & PR_NOT_EOL)) goto fail; pc++; continue;
+            case PR_OP_LINE_START: if (at ? s[at - 1] != '\n' || at == n : m->flags & PR_NOT_BOL) goto fail; pc++; continue;
+            case PR_OP_LINE_END: if (at < n ? s[at] != '\n' : m->flags & PR_NOT_EOL) goto fail; pc++; continue;
+            case PR_OP_EDGE: case PR_OP_NOT_EDGE: {
+                int a = at > 0 && pr_word_at(m, pr_back(s, at, m->bytes), o->ucp), b = at < n && pr_word_at(m, at, o->ucp);
+                if ((a != b) != (o->op == PR_OP_EDGE)) goto fail;
+                pc++;
+                continue;
+            }
+            case PR_OP_RUN: {
+                const pr_op *one = o + 1;
+                /* (the lead, if it's in a loop: only the first time around) */
+                int times = 0, leads = o == m->lead && at == m->began;
+                while (times < o->min) {
+                    if (at >= n || !(size = pr_step(m, one, at))) { if (leads) m->lead_end = at; goto fail; }
+                    at += (size_t)size;
+                    times++;
+                }
+                pc += 2;
+                if (o->how == PR_LAZY) {
+                    ptrdiff_t left = o->max < 0 ? -1 : o->max - times;
+                    /* (straight to where what comes next could be) */
+                    if (o->x >= 0)
+                        while (left && at < n && !PR_IN(o->x, (unsigned char)s[at])) {
+                            if (!(size = pr_step(m, one, at))) goto fail;
+                            at += (size_t)size;
+                            if (left > 0) left--;
+                        }
+                    if (left && at < n && !pr_push(m, PR_B_LONGER, pc, (ptrdiff_t)at, left)) goto error;
+                    continue;
+                }
+                {
+                    size_t least = at;
+                    if (o->max < 0) { at = pr_many(m, one, at); if (leads) m->lead_end = at; }
+                    else while (times < o->max && at < n && (size = pr_step(m, one, at)) != 0) at += (size_t)size, times++;
+                    if (o->how == PR_GREEDY && at > least) {
+                        if (o->x >= 0) {
+                            while (at > least && !(at < n && PR_IN(o->x, (unsigned char)s[at]))) at = pr_back(s, at, m->bytes);
+                            if (at == least) continue;
+                        }
+                        if (!pr_push(m, PR_B_SHORTER, pc, (ptrdiff_t)at, (ptrdiff_t)least)) goto error;
+                    }
+                }
+                continue;
+            }
+            case PR_OP_BACK: case PR_OP_BACK_NAME: {
+                ptrdiff_t a, b;
+                g = o->x;
+                if (o->op == PR_OP_BACK_NAME) {
+                    int i;
+                    for (i = 0; i < m->re->name_count; i++) {
+                        g = m->re->names[i].group;
+                        if (pr_is_named(m->re, i, o->x) && m->places[g * 3 + 1] >= 0) break;
+                    }
+                    if (i == m->re->name_count) goto fail;
+                }
+                a = m->places[g * 3];
+                b = m->places[g * 3 + 1];
+                if (b < 0) goto fail;
+                if (!o->fold) {
+                    if (n - at < (size_t)(b - a) || memcmp(s + a, s + at, (size_t)(b - a))) goto fail;
+                    at += (size_t)(b - a);
+                } else while (a < b) {
+                    uint32_t c, d;
+                    if (at >= n) goto fail;
+                    if (m->bytes) { c = (unsigned char)s[a++]; d = (unsigned char)s[at++]; }
+                    else { a += pr_get(s, n, (size_t)a, &c); at += (size_t)pr_get(s, n, at, &d); }
+                    if (!pr_same(c, d, m->bytes)) goto fail;
+                }
+                pc++;
+                continue;
+            }
+            case PR_OP_ATOMIC: case PR_OP_LOOK: {
+                size_t mark = m->count, i, kept = mark;
+                ptrdiff_t end = -1;
+                if (o->op == PR_OP_LOOK && o->how & PR_BEHIND && o[1].op == PR_OP_TEXT && o[2].op == PR_OP_DONE)
+                    end = at >= (size_t)o[1].y && !memcmp(m->re->pool + o[1].x, s + at - o[1].y, (size_t)o[1].y) ? (ptrdiff_t)at : -1;
+                else if (o->op == PR_OP_LOOK && o->how & PR_BEHIND) {
+                    size_t p = at;
+                    int back = 0;
+                    while (back < o->min && p > 0) p = pr_back(s, p, m->bytes), back++;
+                    if (back == o->min) for (;;) {
+                        end = pr_go(m, pc + 1, p, (ptrdiff_t)at);
+                        if (end != -1 || p == 0 || back == o->max) break;
+                        p = pr_back(s, p, m->bytes);
+                        back++;
+                        if (++m->steps > PR_STEP_LIMIT) { m->error = PR_ELIMIT; goto error; }
+                    }
+                } else end = pr_go(m, pc + 1, at, -1);
+                if (end == -2) goto error;
+                if (o->op == PR_OP_LOOK && o->how & PR_NEGATIVE) m->stop = 0;        /* (it was just about that) */
+                /* (it's settled: what it could've been otherwise, forgotten - but not what to put back) */
+                for (i = mark; i < m->count; i++) if (m->choices[i].kind > PR_B_STOP) m->choices[kept++] = m->choices[i];
+                m->count = kept;
+                if (o->op == PR_OP_ATOMIC) { if (end < 0) goto fail; at = (size_t)end; }
+                else if ((end >= 0) == (o->how & PR_NEGATIVE)) { if (o->y < 0) goto fail; pc = o->y; continue; }
+                pc = o->x;
+                continue;
+            }
+            case PR_OP_CALL: {
+                pr_frame *f;
+                int i;
+                /* (the same one, right here? It'd never end) */
+                for (i = m->frame; i >= 0 && m->frames[i].at == (ptrdiff_t)at; i = m->frames[i].parent)
+                    if (m->frames[i].group == o->x) goto fail;
+                if (++m->steps > PR_STEP_LIMIT || m->frame_count > 1000000) { m->error = PR_ELIMIT; goto error; }
+                if (!pr_grow(&m->frames, m->frame_count, &m->frame_room, sizeof *m->frames)) { m->error = PR_ENOMEM; goto error; }
+                f = &m->frames[m->frame_count];
+                if (!pr_save_places(m, &f->saved)) goto error;
+                if (!pr_push(m, PR_B_CALL, 0, 0, m->frame)) goto error;
+                f->group = o->x;
+                f->back = pc + 1;
+                f->parent = m->frame;
+                f->at = (ptrdiff_t)at;
+                m->frame = m->frame_count++;
+                pc = o->y;
+                continue;
+            }
+            case PR_OP_STOP: if (!pr_push(m, PR_B_STOP, o->x, (ptrdiff_t)at, 0)) goto error; pc++; continue;
+            case PR_OP_IF_GROUP: pc = m->places[o->y * 3 + 1] >= 0 ? pc + 1 : o->x; continue;
+            case PR_OP_IF_NAME: {
+                int i, yes = 0;
+                for (i = 0; i < m->re->name_count; i++)
+                    if (pr_is_named(m->re, i, o->y) && m->places[m->re->names[i].group * 3 + 1] >= 0) yes = 1;
+                pc = yes ? pc + 1 : o->x;
+                continue;
+            }
+            case PR_OP_IF_CALL: pc = m->frame >= 0 && (o->y < 0 || m->frames[m->frame].group == o->y) ? pc + 1 : o->x; continue;
+            case PR_OP_DONE:
+                if (behind >= 0 && (ptrdiff_t)at != behind) goto fail;
+                m->depth--;
+                return (ptrdiff_t)at;
+            case PR_OP_MATCH:
+                if (m->frame >= 0) goto returned;
+                if (m->flags & (PR_NOT_EMPTY | PR_NOT_EMPTY_AT_START) &&
+                    (m->flags & PR_NOT_EMPTY ? (ptrdiff_t)at == m->places[0] :
+                     (ptrdiff_t)at >= m->places[0] && at == m->from)) goto fail;    /* (>: a \K in a lookbehind) */
+                m->depth--;
+                return (ptrdiff_t)at;
+            default: goto fail;
+        }
+
+    returned: {     /* (from a call: the groups are what they were, before it) */
+            int was = m->frame;
+            size_t now;
+            pr_frame *f;
+            if (!pr_save_places(m, &now)) goto error;
+            if (!pr_push(m, PR_B_RETURN, was, (ptrdiff_t)now, 0)) goto error;
+            f = &m->frames[was];
+            m->saved[f->saved] = m->places[0];          /* (but for a \K) */
+            memcpy(m->places, m->saved + f->saved, m->place_count * sizeof *m->places);
+            pc = f->back;
+            m->frame = f->parent;
+            continue;
+        }
+
+    fail:           /* back to the last place where it could've been otherwise */
+        for (;;) {
+            pr_choice *b;
+            size_t p;
+            if (m->count == base) { m->depth--; return -1; }
+            b = &m->choices[m->count - 1];
+            pc = b->pc;
+            if (m->stop && b->kind < PR_B_STOP) { m->count--; continue; }
+            switch (b->kind) {
+                case PR_B_STOP: if (!m->stop) { m->stop = pc; m->skip = (size_t)b->at; } m->count--; continue;
+                case PR_B_GO: at = (size_t)b->at; m->count--; break;
+                case PR_B_SHORTER: {
+                    int f = code[pc - 2].x;
+                    p = (size_t)b->at;
+                    if (m->seen) {      /* (where we've been: 64 at a time) */
+                        size_t bit = (size_t)pc * (n + 1) + p;
+                        while (!(bit & 7) && p > (size_t)b->x + 72) {
+                            uint64_t w;
+                            memcpy(&w, m->seen + (bit >> 3) - 8, 8);
+                            if (~w) break;
+                            p -= 64;
+                            bit -= 64;
+                        }
+                    }
+                    do p = pr_back(s, p, m->bytes);
+                    while (f >= 0 && p > (size_t)b->x && !PR_IN(f, (unsigned char)s[p]));
+                    at = p;
+                    b->at = (ptrdiff_t)p;
+                    if (p <= (size_t)b->x) m->count--;
+                    break;
+                }
+                case PR_B_LONGER: {
+                    int f = code[pc - 2].x, size2;
+                    p = (size_t)b->at;
+                    for (;;) {
+                        size2 = p < n ? pr_step(m, &code[pc - 1], p) : 0;
+                        if (!size2) break;
+                        p += (size_t)size2;
+                        if (b->x > 0) b->x--;
+                        if (f < 0 || !b->x || p >= n || PR_IN(f, (unsigned char)s[p])) break;
+                    }
+                    if (!size2) { m->count--; continue; }
+                    at = p;
+                    b->at = (ptrdiff_t)p;
+                    if (!b->x) m->count--;
+                    break;
+                }
+                case PR_B_GROUP: m->places[pc * 3] = b->at; m->places[pc * 3 + 1] = b->x; m->count--; continue;
+                case PR_B_OPENED: m->places[pc * 3 + 2] = b->at; m->count--; continue;
+                case PR_B_MARK: m->places[(m->re->groups + 1) * 3 + pc] = b->at; m->count--; continue;
+                case PR_B_KEEP: m->places[0] = b->at; m->count--; continue;
+                case PR_B_CALL: m->stop = 0; m->frame = (int)b->x; m->frame_count--; m->saved_count = m->frames[m->frame_count].saved; m->count--; continue;
+                case PR_B_RETURN:
+                    memcpy(m->places, m->saved + b->at, m->place_count * sizeof *m->places);
+                    m->saved_count = (size_t)b->at;
+                    m->frame = pc;
+                    m->count--;
+                    continue;
+            }
+            if (pr_seen(m, pc, at)) continue;
+            if (m->error) goto error;
+            break;
+        }
+    }
+error:
+    m->depth--;
+    return -2;
+}
+
+/* the next place, from i on, where one could start - len + 1: nowhere */
+static size_t pr_candidate(const pr_regex *re, const char *s, size_t len, size_t i) {
+    const char *p;
+    if (re->anchor == PR_OP_LINE_START) {
+        if (i == 0 || s[i - 1] == '\n') return i;
+        p = i < len ? (const char *)memchr(s + i, '\n', len - i) : NULL;
+        return p ? (size_t)(p - s) + 1 : len + 1;
+    }
+    if (re->text >= 0) {
+        const char *text = re->pool + re->text;
+        size_t size = (size_t)re->text_len, rare = (size_t)re->rare;
+        while (len - i >= size) {
+            p = (const char *)memchr(s + i + rare, text[rare], len - i - size + 1);
+            if (!p) break;
+            i = (size_t)(p - s) - rare;
+            if (!memcmp(s + i, text, size)) return i;
+            i++;
+        }
+        return len + 1;
+    }
+    if (re->byte >= 0) {
+        p = i < len ? (const char *)memchr(s + i, re->byte, len - i) : NULL;
+        return p ? (size_t)(p - s) : len + 1;
+    }
+    if (!re->first.any) {
+        const uint64_t *map = re->first.map;
+        for (; i < len; i++) {
+            unsigned char b = (unsigned char)s[i];
+            if (map[b >> 6] >> (b & 63) & 1) return i;
+        }
+        return len + 1;
+    }
+    return i;
+}
+
+PR_DEF int pr_match(const pr_regex *re, const char *text, size_t len, size_t from, pr_span *spans, int max, unsigned flags) {
+    pr_run m;
+    ptrdiff_t few[PR_FEW_PLACES], end = -1;
+    size_t i, j;
+    int found = PR_NONE, only = (flags & PR_AT_START) || (re->flags & PR_ANCHORED);
+    if (len == (size_t)-1) len = strlen(text);
+    if (from > len) return PR_NONE;
+    if (re->anchor == PR_OP_START) { if (from > 0) return PR_NONE; only = 1; }
+    i = only ? from : pr_candidate(re, text, len, from);
+    if (i > len) return PR_NONE;
+    m.re = re; m.code = re->code; m.s = text; m.n = len; m.from = from; m.flags = flags;
+    m.bytes = (re->flags & PR_BYTES) != 0;
+    m.depth = m.error = m.stop = 0;
+    m.lead = re->lead < 0 ? NULL : re->code + re->lead;
+    m.skip = 0;
+    m.place_count = (size_t)(re->groups + 1) * 3 + (size_t)re->marks;
+    m.places = few;
+    m.choices = m.few; m.count = 0; m.room = PR_FEW_CHOICES;
+    m.frames = NULL; m.frame = -1; m.frame_count = m.frame_room = 0;
+    m.saved = NULL; m.saved_count = m.saved_room = 0;
+    m.steps = 0; m.seen = NULL; m.no_seen = 0;
+    if (m.place_count > PR_FEW_PLACES) {
+        m.places = (ptrdiff_t *)PR_MALLOC(m.place_count * sizeof *m.places);
+        if (!m.places) return PR_ENOMEM;
+    }
+    for (;;) {
+        for (j = 0; j < m.place_count; j++) m.places[j] = -1;
+        m.places[0] = (ptrdiff_t)i;
+        m.count = 0;
+        m.lead_end = 0;
+        m.began = i;
+        m.frame = -1; m.frame_count = 0; m.saved_count = 0;
+        m.patience = PR_PATIENCE ? PR_PATIENCE + 32 * (uint64_t)(i - from) : 0;
+        end = pr_go(&m, 0, i, -1);
+        if (end != -1 || only || i >= len) break;
+        if (m.stop) {
+            int stop = m.stop;
+            m.stop = 0;
+            if (stop == PR_STOP_ALL) break;
+            if (stop == PR_STOP_SKIP && m.skip > i) {
+                i = pr_candidate(re, text, len, m.skip);
+                if (i > len) break;
+                continue;
+            }
+        }
+        /* (X+Y: Y wasn't there, after any of these Xs - so, starting from the second
+         * one, it won't be, either: on to where they end) */
+        if (m.lead_end > i) i = m.lead_end;
+        else if (m.bytes || (unsigned char)text[i] < 128) i++;
+        else { uint32_t c; i += (size_t)pr_get(text, len, i, &c); }
+        i = pr_candidate(re, text, len, i);
+        if (i > len) break;
+    }
+    if (end == -2) found = m.error;
+    else if (end >= 0) {
+        int g;
+        found = re->groups + 1;
+        m.places[1] = end;
+        for (g = 0; g < max && g < found; g++) {
+            spans[g].start = m.places[g * 3 + 1] < 0 ? -1 : m.places[g * 3];
+            spans[g].end = m.places[g * 3 + 1];
+        }
+    }
+    if (m.choices != m.few) PR_FREE(m.choices);
+    if (m.places != few) PR_FREE(m.places);
+    PR_FREE(m.frames); PR_FREE(m.saved); PR_FREE(m.seen);
+    return found;
+}
+
+PR_DEF int pr_test(const pr_regex *re, const char *text, size_t len) {
+    int n = pr_match(re, text, len, 0, NULL, 0, 0);
+    return n > 0 ? 1 : n;
+}
+
+PR_DEF pr_iter pr_begin(const pr_regex *re, const char *text, size_t len) {
+    pr_iter it;
+    it.re = re;
+    it.text = text;
+    it.len = len == (size_t)-1 ? strlen(text) : len;
+    it.from = 0;
+    it.empty = 0;
+    return it;
+}
+PR_DEF int pr_next(pr_iter *it, pr_span *spans, int max) {
+    pr_span one;
+    ptrdiff_t last = (ptrdiff_t)it->from;
+    int n;
+    if (it->from > it->len) return PR_NONE;
+    if (max < 1) { spans = &one; max = 1; }
+again:
+    if (it->empty) {        /* (something else, right there - or, further on) */
+        n = pr_match(it->re, it->text, it->len, it->from, spans, max, PR_AT_START | PR_NOT_EMPTY_AT_START);
+        if (n) goto found;
+        if (it->from >= it->len) { it->from = it->len + 1; return PR_NONE; }
+        if (it->re->flags & PR_BYTES) it->from++;
+        else { uint32_t c; it->from += (size_t)pr_get(it->text, it->len, it->from, &c); }
+    }
+    n = pr_match(it->re, it->text, it->len, it->from, spans, max, 0);
+found:
+    if (n <= 0) { it->from = it->len + 1; return n; }
+    /* (with a \K in a lookbehind, it may be the last one, once more: further on) */
+    if (spans[0].start < last && spans[0].end <= last) { it->empty = 1; goto again; }
+    it->empty = spans[0].end <= spans[0].start;
+    /* (with a \K in a lookahead, it may even end before it starts) */
+    it->from = (size_t)(spans[0].end > spans[0].start ? spans[0].end : spans[0].start);
+    return n;
+}
+
+PR_DEF int pr_group_count(const pr_regex *re) { return re->groups; }
+PR_DEF int pr_name_count(const pr_regex *re) { return re->name_count; }
+PR_DEF const char *pr_name(const pr_regex *re, int i, int *group) {
+    if (i < 0 || i >= re->name_count) return NULL;
+    if (group) *group = re->names[i].group;
+    return re->pool + re->names[i].name;
+}
+PR_DEF int pr_group(const pr_regex *re, const char *name, size_t len) {
+    int i;
+    if (len == (size_t)-1) len = strlen(name);
+    for (i = 0; i < re->name_count; i++)
+        if (!strncmp(re->pool + re->names[i].name, name, len) && !re->pool[re->names[i].name + (int)len]) return re->names[i].group;
+    return -1;
+}
+
+/* ---- replacing ---- */
+
+typedef struct { char *s; size_t n, room; int bad; } pr_buffer;
+static void pr_write_text(pr_buffer *b, const char *s, size_t n) {
+    if (b->bad) return;
+    if (b->room - b->n <= n) {
+        size_t room = (b->n + n) * 2 + 64;
+        char *more = (char *)PR_REALLOC(b->s, room);
+        if (!more) { b->bad = 1; return; }
+        b->s = more;
+        b->room = room;
+    }
+    if (n) memcpy(b->s + b->n, s, n);
+    b->n += n;
+}
+PR_DEF char *pr_replace(const pr_regex *re, const char *text, size_t len, const char *with, size_t wlen, unsigned flags, size_t *out) {
+    pr_buffer b;
+    pr_span few[16], *m = few;
+    pr_iter it = pr_begin(re, text, len);
+    size_t done = 0, i;
+    int n, max = 16;
+    memset(&b, 0, sizeof b);
+    if (wlen == (size_t)-1) wlen = strlen(with);
+    if (re->groups + 1 > max) {
+        max = re->groups + 1;
+        m = (pr_span *)PR_MALLOC((size_t)max * sizeof *m);
+        if (!m) { if (out) *out = (size_t)PR_ENOMEM; return NULL; }
+    }
+    while ((n = pr_next(&it, m, max)) > 0) {
+        if (m[0].start > (ptrdiff_t)done) pr_write_text(&b, text + done, (size_t)m[0].start - done);
+        for (i = 0; i < wlen; ) {
+            const char *p = flags & PR_VERBATIM ? NULL : (const char *)memchr(with + i, '$', wlen - i);
+            size_t to = p ? (size_t)(p - with) : wlen, from, end;
+            int g = -1, brace;
+            pr_write_text(&b, with + i, to - i);
+            i = to;
+            if (i >= wlen) break;
+            if (i + 1 < wlen && with[i + 1] == '$') { pr_write_text(&b, "$", 1); i += 2; continue; }
+            if (i + 1 < wlen && with[i + 1] == '&') { g = 0; end = i + 2; }
+            else {
+                brace = i + 1 < wlen && with[i + 1] == '{';
+                from = end = i + 1 + (size_t)brace;
+                while (end < wlen && with[end] >= '0' && with[end] <= '9' && end - from < 6) end++;
+                if (end > from) { size_t k; for (g = 0, k = from; k < end; k++) g = g * 10 + with[k] - '0'; }
+                else {
+                    while (end < wlen && pr_name_char(with[end], end == from)) end++;
+                    if (end > from) g = pr_group(re, with + from, end - from);
+                }
+                if (brace) { if (end < wlen && with[end] == '}') end++; else g = -1; }
+            }
+            /* (not one of ours: just a $) */
+            if (g < 0 || g > re->groups) { pr_write_text(&b, "$", 1); i++; continue; }
+            if (m[g].start >= 0 && m[g].end > m[g].start) pr_write_text(&b, text + m[g].start, (size_t)(m[g].end - m[g].start));
+            i = end;
+        }
+        if (m[0].end > (ptrdiff_t)done) done = (size_t)m[0].end;
+        if (flags & PR_ONCE) break;
+    }
+    if (m != few) PR_FREE(m);
+    pr_write_text(&b, text + done, it.len - done);
+    pr_write_text(&b, "", 1);
+    if (n < 0 || b.bad) {
+        PR_FREE(b.s);
+        if (out) *out = (size_t)(n < 0 ? n : PR_ENOMEM);
+        return NULL;
+    }
+    if (out) *out = b.n - 1;
+    return b.s;
+}
+
+PR_DEF char *pr_escape(const char *text, size_t len, size_t *out) {
+    size_t i, n = 0;
+    char *s;
+    if (len == (size_t)-1) len = strlen(text);
+    s = (char *)PR_MALLOC(len * 4 + 1);
+    if (!s) return NULL;
+    for (i = 0; i < len; i++) {
+        char c = text[i];
+        if (!c) { memcpy(s + n, "\\x00", 4); n += 4; continue; }
+        if (strchr("\\^$.[]|()?*+{}# -\t\n\v\f\r", c)) s[n++] = '\\';
+        s[n++] = c;
+    }
+    s[n] = 0;
+    if (out) *out = n;
+    return s;
+}
+
+#endif /* PR_IMPLEMENTATION */

@@ -1,0 +1,50 @@
+﻿<UserControl x:Class="PocketRegexPlugin.UCOptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PocketRegexPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="337.6" d:DesignWidth="349.642" 
+             Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <Label Content="Compiling Options" Style="{StaticResource SectionTitle}"/>
+
+        <ui:CheckboxWithNote Prop="PR_CASELESS" Note="(?i) A is a, É is é"/>
+        <ui:CheckboxWithNote Prop="PR_MULTILINE" Note="(?m) ^ &amp; $: at every line"/>
+        <ui:CheckboxWithNote Prop="PR_DOTALL" Note="(?s) . is a newline, too"/>
+        <ui:CheckboxWithNote Prop="PR_EXTENDED" Note="(?x) spaces &amp; # comments: ignored"/>
+        <ui:CheckboxWithNote Prop="PR_EXTENDED_MORE" Note="(?xx) PR_EXTENDED - &amp; spaces in [...], too"/>
+        <ui:CheckboxWithNote Prop="PR_NO_CAPTURE" Note="(?n) (...) is just (?:...) - but not (?&lt;x&gt;...)"/>
+        <ui:CheckboxWithNote Prop="PR_UNGREEDY" Note="(?U) * is lazy, *? isn't"/>
+        <ui:CheckboxWithNote Prop="PR_DUPNAMES" Note="(?J) groups may have the same name"/>
+        <ui:CheckboxWithNote Prop="PR_UCP" Note="\w, \d, \s, \b, [:alpha:]...: Unicode's"/>
+        <ui:CheckboxWithNote Prop="PR_BYTES" Note="not UTF-8: every byte is a character"/>
+        <ui:CheckboxWithNote Prop="PR_ANCHORED" Note="only where we start looking"/>
+        <ui:CheckboxWithNote Prop="PR_DOLLAR_END" Note="$: only at the very end, not before a last \n"/>
+        <ui:CheckboxWithNote Prop="PR_LITERAL" Note="no syntax: just that text"/>
+
+        <Label Content="Matching Options" Style="{StaticResource SectionTitle}"/>
+
+        <ui:CheckboxWithNote Prop="PR_AT_START" Note="only right there, at `from`"/>
+        <ui:CheckboxWithNote Prop="PR_NOT_EMPTY" Note="an empty match doesn't count"/>
+        <ui:CheckboxWithNote Prop="PR_NOT_EMPTY_AT_START" Note="...unless it's further on"/>
+        <ui:CheckboxWithNote Prop="PR_NOT_BOL" Note="^: not at the start of the text"/>
+        <ui:CheckboxWithNote Prop="PR_NOT_EOL" Note="$: not at the end of it"/>
+    </StackPanel>
+
+</UserControl>

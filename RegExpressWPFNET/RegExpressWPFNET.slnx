@@ -98,6 +98,12 @@
   <Folder Name="/RegexEngines/Perl/">
     <Project Path="RegexEngines/Perl/PerlPlugin/PerlPlugin.csproj" />
   </Folder>
+  <Folder Name="/RegexEngines/PocketRegex/">
+    <Project Path="RegexEngines/PocketRegex/PocketRegexPlugin/PocketRegexPlugin.csproj" Id="6d3fe654-de5e-467e-bde3-6a5ff49cad6e">
+      <BuildDependency Project="RegexEngines/PocketRegex/PocketRegexWorker/PocketRegexWorker.vcxproj" />
+    </Project>
+    <Project Path="RegexEngines/PocketRegex/PocketRegexWorker/PocketRegexWorker.vcxproj" Id="72913704-45fe-457d-b7f9-c987daffd707" />
+  </Folder>
   <Folder Name="/RegexEngines/Python/">
     <Project Path="RegexEngines/Python/PythonPlugin/PythonPlugin.csproj" />
   </Folder>
@@ -166,7 +172,7 @@
   </Folder>
   <Project Path="RegExpressCppLibrary/RegExpressCppLibrary.vcxproj" Id="0a96a479-5737-4d64-8f1a-2cc87ca675e2" />
   <Project Path="RegExpressLibrary/RegExpressLibrary.csproj" />
-  <Project Path="RegExpressWPFNET/RegExpressWPFNET.csproj" DefaultStartup="true">
+  <Project Path="RegExpressWPFNET/RegExpressWPFNET.csproj" DefaultStartup="true">  
     <BuildDependency Project="SolutionEvents/SolutionEvents.vcxproj" />
   </Project>
   <Project Path="SolutionEvents/SolutionEvents.vcxproj" Id="886c3f35-3ef7-4cc7-9274-244d45a1ba5a">
@@ -204,6 +210,8 @@
     <BuildDependency Project="RegexEngines/PCRE2/PCRE2Plugin/PCRE2Plugin.csproj" />
     <BuildDependency Project="RegexEngines/PCRE2/PCRE2Worker/PCRE2Worker.vcxproj" />
     <BuildDependency Project="RegexEngines/Perl/PerlPlugin/PerlPlugin.csproj" />
+    <BuildDependency Project="RegexEngines/PocketRegex/PocketRegexPlugin/PocketRegexPlugin.csproj" />
+    <BuildDependency Project="RegexEngines/PocketRegex/PocketRegexWorker/PocketRegexWorker.vcxproj" />
     <BuildDependency Project="RegexEngines/Python/PythonPlugin/PythonPlugin.csproj" />
     <BuildDependency Project="RegexEngines/Qt/QtPlugin/QtPlugin.csproj" />
     <BuildDependency Project="RegexEngines/RE2/RE2Plugin/RE2Plugin.csproj" />

@@ -341,6 +341,13 @@ call :cpy "%BasePath%\RealPlugin\bin\%Configuration%\%TargetDir%\RealPlugin.dll"
 call :cpy "%BasePath%\RealWorker\bin\%Configuration%\%Platform%\RealWorker.exe" "%EnginesTargetPath%\REAL\*.bin"
 
 
+rem -- Pocket-Regex --
+
+set BasePath=%SolutionDir%\RegexEngines\PocketRegex
+call :cpy "%BasePath%\PocketRegexPlugin\bin\%Configuration%\%TargetDir%\PocketRegexPlugin.dll" "%EnginesTargetPath%\PocketRegex\*"
+call :cpy "%BasePath%\PocketRegexWorker\bin\%Configuration%\%Platform%\PocketRegexWorker.exe" "%EnginesTargetPath%\PocketRegex\*.bin"
+
+
 goto :eof
 :cpy
 xcopy /D /R /Y %*| findstr /v /r /c:"^0 File\(s\) copied"

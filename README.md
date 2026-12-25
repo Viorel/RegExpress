@@ -122,7 +122,8 @@ The following engines are included:
   * [_RegExp_](https://api.dart.dev/dart-core/RegExp-class.html),
   * [_oniguruma\_dart_](https://pub.dev/packages/oniguruma_dart) 1.0.1,
   * [_iregexp_](https://pub.dev/packages/iregexp) 0.3.0 (RFC 9485). 
-* [**REAL**](https://github.com/RECHE23/real-regex) 2026.11.0 (in C++).
+* [**REAL**](https://github.com/RECHE23/real-regex) 2026.11.0 (in C++),
+* [**PocketRegex**](https://github.com/pocket-libs/pocket-regex) 0.1.0 (in C).
 
 ## Running the playground
 

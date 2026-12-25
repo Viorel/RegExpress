@@ -83,6 +83,9 @@
     },
     {
       "path": "Engines\\REAL\\RealPlugin.dll"
-    }
+    },
+    {
+      "path": "Engines\\PocketRegex\\PocketRegexPlugin.dll"
+    },
   ]
 }
