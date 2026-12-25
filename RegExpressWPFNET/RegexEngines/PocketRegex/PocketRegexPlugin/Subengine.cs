@@ -5,16 +5,18 @@ using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 
 namespace PocketRegexPlugin;
 
-class Subengine( Options options ) : RegexSubengine
+sealed partial class Subengine( Options options ) : RegexSubengine
 {
     static readonly LazyData<(bool PR_BYTES, bool PR_UCP), FeatureMatrix> LazyFeatureMatrix = new( d => BuildFeatureMatrix( d.PR_BYTES, d.PR_UCP ) );
 
@@ -79,7 +81,7 @@ class Subengine( Options options ) : RegexSubengine
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;
 
-        if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
+        if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( AdjustErrorMessage( ph.Error, pattern ) );
 
         BinaryReader br = ph.BinaryReader;
 
@@ -159,6 +161,37 @@ class Subengine( Options options ) : RegexSubengine
         }
 
         return new RegexMatches( matches.Count, matches );
+    }
+
+    private static string? AdjustErrorMessage( string error, string pattern )
+    {
+        // try to show character offset based on offset, which appears in error message
+
+        Match m = RegexExtractNativeOffset( ).Match( error );
+
+        if( m.Success && int.TryParse( m.Groups[1].Value, out int native_offset ) )
+        {
+            try
+            {
+                byte[] utf8_bytes = Encoding.UTF8.GetBytes( pattern );
+                int char_offset = Encoding.UTF8.GetCharCount( utf8_bytes, 0, native_offset );
+
+                if( char_offset != native_offset )
+                {
+                    string new_message = $"{error.TrimEnd( )}{Environment.NewLine}at character index {char_offset}";
+
+                    return new_message;
+                }
+            }
+            catch
+            {
+                if( Debugger.IsAttached ) Debugger.Break( );
+
+                // ignore
+            }
+        }
+
+        return error;
     }
 
     static string GetWorkerExePath( )
@@ -394,4 +427,7 @@ class Subengine( Options options ) : RegexSubengine
             ßSS = false,
         };
     }
+
+    [GeneratedRegex( @"^Error at offset (\d+):" )]
+    private static partial Regex RegexExtractNativeOffset( );
 }
