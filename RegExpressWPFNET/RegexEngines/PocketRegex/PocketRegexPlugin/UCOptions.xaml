@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:PocketRegexPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="337.6" d:DesignWidth="349.642" 
+             d:DesignHeight="454.096" d:DesignWidth="349.642" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -45,6 +45,27 @@
         <ui:CheckboxWithNote Prop="PR_NOT_EMPTY_AT_START" Note="...unless it's further on"/>
         <ui:CheckboxWithNote Prop="PR_NOT_BOL" Note="^: not at the start of the text"/>
         <ui:CheckboxWithNote Prop="PR_NOT_EOL" Note="$: not at the end of it"/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="77"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="0" Content="PR__MAX__NESTING:" Target="{Binding ElementName=PR_MAX_NESTING}"/>
+            <TextBox x:Name="PR_MAX_NESTING" Grid.Column="1" Grid.Row="0" Text="{Binding PR_MAX_NESTING, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged" />
+            <TextBlock Grid.Column="2" Grid.Row="0" Text="– how deep groups may nest (default 250)" />
+
+            <Label Grid.Column="0" Grid.Row="1" Content="PR__STEP__LIMIT:" Target="{Binding ElementName=PR_STEP_LIMIT}"/>
+            <TextBox x:Name="PR_STEP_LIMIT" Grid.Column="1" Grid.Row="1" Text="{Binding PR_STEP_LIMIT, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged" />
+            <TextBlock Grid.Column="2" Grid.Row="1" Text="– how many times it may go back, before giving up (default 10,000,000)" />
+        </Grid>
+
     </StackPanel>
 
 </UserControl>

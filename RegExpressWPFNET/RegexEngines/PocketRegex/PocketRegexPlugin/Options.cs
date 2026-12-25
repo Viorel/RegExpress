@@ -27,7 +27,8 @@ sealed class Options
     public bool PR_NOT_BOL { get; set; }
     public bool PR_NOT_EOL { get; set; }
 
-    // TODO: PR_MAX_NESTING, PR_STEP_LIMIT
+    public string? PR_MAX_NESTING { get; set; } = null;
+    public string? PR_STEP_LIMIT { get; set; } = null;
 
 
     public Options Clone( )

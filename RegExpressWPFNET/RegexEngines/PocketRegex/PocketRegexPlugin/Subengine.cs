@@ -37,6 +37,9 @@ class Subengine( Options options ) : RegexSubengine
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
+        Int32? PR_MAX_NESTING = ValidationUtilities.ParseInt32( "PR_MAX_NESTING", options.PR_MAX_NESTING );
+        UInt64? PR_STEP_LIMIT = ValidationUtilities.ParseUInt64( "PR_STEP_LIMIT", options.PR_STEP_LIMIT );
+
         using ProcessHelper ph = new( GetWorkerExePath( ) );
 
         ph.AllEncoding = EncodingEnum.UTF8;
@@ -61,11 +64,15 @@ class Subengine( Options options ) : RegexSubengine
             bw.Write( Convert.ToByte( options.PR_ANCHORED ) );
             bw.Write( Convert.ToByte( options.PR_DOLLAR_END ) );
             bw.Write( Convert.ToByte( options.PR_LITERAL ) );
+
             bw.Write( Convert.ToByte( options.PR_AT_START ) );
             bw.Write( Convert.ToByte( options.PR_NOT_EMPTY ) );
             bw.Write( Convert.ToByte( options.PR_NOT_EMPTY_AT_START ) );
             bw.Write( Convert.ToByte( options.PR_NOT_BOL ) );
             bw.Write( Convert.ToByte( options.PR_NOT_EOL ) );
+
+            bw.WriteOptional( PR_MAX_NESTING );
+            bw.WriteOptional( PR_STEP_LIMIT );
 
             bw.Write( (byte)'e' );
         };

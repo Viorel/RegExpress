@@ -10,13 +10,23 @@
 #include "CheckedCast.h"
 #include "SEHFilter.h"
 
+static int32_t PR_MAX_NESTING_variable = 250;
+#define PR_MAX_NESTING ((const int32_t&)PR_MAX_NESTING_variable)
+
+static uint64_t PR_STEP_LIMIT_variable = 10000000;
+#define PR_STEP_LIMIT ((const uint64_t&)PR_STEP_LIMIT_variable)
+
+// `PR_PATIENCE` not documented
+//static uint64_t PR_PATIENCE_variable = 20000;
+//#define PR_PATIENCE ((const uint64_t&)PR_PATIENCE_variable)
+
 #define PR_IMPLEMENTATION
 #define PR_STATIC
 #include "./pocket-regex-min/pocketregex.h"
 
-static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std::string& text, int compiling_flags, int matching_flags )
+static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std::string& text, int compiling_flags, int matching_flags,
+	std::optional<int32_t> opt_PR_MAX_NESTING, std::optional<uint64_t> opt_PR_STEP_LIMIT )
 {
-
 	DWORD code;
 	char error_text[128] = "";
 
@@ -24,6 +34,16 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 	{
 		[&]( )
 			{
+				if( opt_PR_MAX_NESTING.has_value( ) )
+				{
+					PR_MAX_NESTING_variable = opt_PR_MAX_NESTING.value( );
+				}
+
+				if( opt_PR_STEP_LIMIT.has_value( ) )
+				{
+					PR_STEP_LIMIT_variable = opt_PR_STEP_LIMIT.value( );
+				}
+
 				pr_error err;
 
 				pr_regex* re = pr_compile( pattern.c_str( ), pattern.length( ), compiling_flags, &err );
@@ -162,9 +182,12 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 		if( inbr.ReadByte( ) ) matching_flags |= PR_NOT_BOL;
 		if( inbr.ReadByte( ) ) matching_flags |= PR_NOT_EOL;
 
+		std::optional<int32_t> opt_PR_MAX_NESTING = inbr.ReadOptional<int32_t>( );
+		std::optional<uint64_t> opt_PR_STEP_LIMIT = inbr.ReadOptional<uint64_t>( );
+
 		if( inbr.ReadByte( ) != 'e' ) throw std::runtime_error( "Invalid data [2]." );
 
-		DoMatch( outbw, pattern, text, compiling_flags, matching_flags );
+		DoMatch( outbw, pattern, text, compiling_flags, matching_flags, opt_PR_MAX_NESTING, opt_PR_STEP_LIMIT );
 
 		return 0;
 	}
