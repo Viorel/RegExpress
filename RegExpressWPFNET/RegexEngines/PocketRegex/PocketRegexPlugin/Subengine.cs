@@ -67,6 +67,7 @@ sealed partial class Subengine( Options options ) : RegexSubengine
             bw.Write( Convert.ToByte( options.PR_DOLLAR_END ) );
             bw.Write( Convert.ToByte( options.PR_LITERAL ) );
 
+            bw.Write( Convert.ToByte( options.use_matching_flags ) );
             bw.Write( Convert.ToByte( options.PR_AT_START ) );
             bw.Write( Convert.ToByte( options.PR_NOT_EMPTY ) );
             bw.Write( Convert.ToByte( options.PR_NOT_EMPTY_AT_START ) );

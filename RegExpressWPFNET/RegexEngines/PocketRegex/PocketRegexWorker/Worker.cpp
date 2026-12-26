@@ -24,7 +24,37 @@ static uint64_t PR_STEP_LIMIT_variable = 10000000;
 #define PR_STATIC
 #include "./pocket-regex-min/pocketregex.h"
 
-static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std::string& text, int compiling_flags, int matching_flags,
+
+static void ProcessGroups( BinaryWriterA& outbw, const std::vector<pr_span>& groups, int r )
+{
+	if( r < 0 )
+	{
+		switch( r )
+		{
+		case PR_ELIMIT:
+			throw std::exception( "Match failed: PR_ELIMIT" );
+		case PR_ENOMEM:
+			throw std::exception( "Match failed: PR_ENOMEM" );
+		default:
+			throw std::exception( std::format( "Match failed: {}", r ).c_str( ) );
+		}
+	}
+
+	int group_count = r;
+
+	outbw.WriteT<char>( 'm' );
+	outbw.WriteT<int32_t>( group_count );
+
+	for( int group_index = 0; group_index < group_count; ++group_index )
+	{
+		const pr_span& group = groups[group_index];
+
+		outbw.WriteT<int64_t>( group.start );
+		outbw.WriteT<int64_t>( group.end );
+	}
+}
+
+static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std::string& text, int compiling_flags, bool use_matching_flags, int matching_flags,
 	std::optional<int32_t> opt_PR_MAX_NESTING, std::optional<uint64_t> opt_PR_STEP_LIMIT )
 {
 	DWORD code;
@@ -53,52 +83,69 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 					throw std::exception( std::format( "Error at offset {}: {}.", err.offset, err.msg ).c_str( ) );
 				}
 
-				std::vector<pr_span> groups( 64 );
-
-				pr_iter it = pr_begin( re, text.c_str( ), text.length( ) );
-
 				outbw.WriteT<char>( 'b' );
 
-				int name_count = pr_name_count( re );
-
-				outbw.WriteT<char>( 'n' );
-				outbw.WriteT<int32_t>( name_count );
-				for( int i = 0; i < name_count; ++i )
 				{
-					int group_index = -1;
-					const char* name = pr_name( re, i, &group_index );
-					outbw.WriteT<int32_t>( group_index );
-					outbw.Write( name );
+					// names
+
+					int name_count = pr_name_count( re );
+					outbw.WriteT<char>( 'n' );
+					outbw.WriteT<int32_t>( name_count );
+					for( int i = 0; i < name_count; ++i )
+					{
+						int group_index = -1;
+						const char* name = pr_name( re, i, &group_index );
+						outbw.WriteT<int32_t>( group_index );
+						outbw.Write( name );
+					}
 				}
 
-				for( ;;)
+				std::vector<pr_span> groups( 64 );
+
+				if( !use_matching_flags )
 				{
-					int group_count = pr_next( &it, groups.data( ), CheckedCast( groups.size( ) ) );
+					pr_iter it = pr_begin( re, text.c_str( ), text.length( ) );
+					int old_from = -1;
 
-					if( group_count < 0 )
+					for( ;;)
 					{
-						switch( group_count )
-						{
-						case PR_ELIMIT:
-							throw std::exception( "Match failed: PR_ELIMIT" );
-						case PR_ENOMEM:
-							throw std::exception( "Match failed: PR_ENOMEM" );
-						default:
-							throw std::exception( std::format( "Match failed: {}", group_count ).c_str( ) );
-						}
+						int r = pr_next( &it, groups.data( ), CheckedCast( groups.size( ) ) );
+
+						if( r == PR_NONE ) break;
+
+						const pr_span& group0 = groups[0];
+						if( group0.start <= old_from ) throw std::exception( "No advance" );
+						old_from = group0.start;
+
+						ProcessGroups( outbw, groups, r );
 					}
-
-					if( group_count == PR_NONE ) break;
-
-					outbw.WriteT<char>( 'm' );
-					outbw.WriteT<int32_t>( group_count );
-
-					for( int group_index = 0; group_index < group_count; ++group_index )
+				}
+				else
+				{
+					for( int from = 0; from <= text.length( );)
 					{
-						const pr_span& group = groups[group_index];
+						int r = pr_match( re, text.c_str( ), text.length( ), from, groups.data( ), CheckedCast( groups.size( ) ), matching_flags );
 
-						outbw.WriteT<int64_t>( group.start );
-						outbw.WriteT<int64_t>( group.end );
+						if( r == PR_NONE ) break;
+
+						ProcessGroups( outbw, groups, r );
+
+						const pr_span& group0 = groups[0];
+						int old_from = from;
+
+						if( group0.start == group0.end )
+						{
+							// empty match
+
+							uint32_t c;
+							from = CheckedCast( group0.end + pr_get( text.c_str( ), text.length( ), group0.end, &c ) );
+						}
+						else
+						{
+							from = CheckedCast( group0.end );
+						}
+
+						if( from <= old_from ) throw std::exception( "No advance" );
 					}
 				}
 
@@ -175,6 +222,7 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 		if( inbr.ReadByte( ) ) compiling_flags |= PR_DOLLAR_END;
 		if( inbr.ReadByte( ) ) compiling_flags |= PR_LITERAL;
 
+		bool use_matching_flags = inbr.ReadByte( ) != 0;
 		int matching_flags = 0;
 		if( inbr.ReadByte( ) ) matching_flags |= PR_AT_START;
 		if( inbr.ReadByte( ) ) matching_flags |= PR_NOT_EMPTY;
@@ -187,7 +235,7 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 
 		if( inbr.ReadByte( ) != 'e' ) throw std::runtime_error( "Invalid data [2]." );
 
-		DoMatch( outbw, pattern, text, compiling_flags, matching_flags, opt_PR_MAX_NESTING, opt_PR_STEP_LIMIT );
+		DoMatch( outbw, pattern, text, compiling_flags, use_matching_flags, matching_flags, opt_PR_MAX_NESTING, opt_PR_STEP_LIMIT );
 
 		return 0;
 	}

@@ -21,6 +21,7 @@ sealed class Options
 
     // Matching
 
+    public bool use_matching_flags { get; set; }
     public bool PR_AT_START { get; set; }
     public bool PR_NOT_EMPTY { get; set; }
     public bool PR_NOT_EMPTY_AT_START { get; set; }

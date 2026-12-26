@@ -22,7 +22,7 @@
 
     <StackPanel Orientation="Vertical">
 
-        <Label Content="Compiling Options" Style="{StaticResource SectionTitle}"/>
+        <Label Content="Compiling flags" Style="{StaticResource SectionTitle}"/>
 
         <ui:CheckboxWithNote Prop="PR_CASELESS" Note="(?i) A is a, É is é"/>
         <ui:CheckboxWithNote Prop="PR_MULTILINE" Note="(?m) ^ &amp; $: at every line"/>
@@ -38,13 +38,17 @@
         <ui:CheckboxWithNote Prop="PR_DOLLAR_END" Note="$: only at the very end, not before a last \n"/>
         <ui:CheckboxWithNote Prop="PR_LITERAL" Note="no syntax: just that text"/>
 
-        <Label Content="Matching Options" Style="{StaticResource SectionTitle}"/>
+        <Label Style="{StaticResource SectionTitle}">
+            <CheckBox Content="Matching flags" IsChecked="{Binding use_matching_flags}" Checked="CheckBox_Changed" Unchecked="CheckBox_Changed"/>
+        </Label>
 
-        <ui:CheckboxWithNote Prop="PR_AT_START" Note="only right there, at `from`"/>
-        <ui:CheckboxWithNote Prop="PR_NOT_EMPTY" Note="an empty match doesn't count"/>
-        <ui:CheckboxWithNote Prop="PR_NOT_EMPTY_AT_START" Note="...unless it's further on"/>
-        <ui:CheckboxWithNote Prop="PR_NOT_BOL" Note="^: not at the start of the text"/>
-        <ui:CheckboxWithNote Prop="PR_NOT_EOL" Note="$: not at the end of it"/>
+        <StackPanel x:Name="pnlMatchingFlags" Orientation="Vertical" >
+            <ui:CheckboxWithNote Prop="PR_AT_START" Note="only right there, at `from`"/>
+            <ui:CheckboxWithNote Prop="PR_NOT_EMPTY" Note="an empty match doesn't count"/>
+            <ui:CheckboxWithNote Prop="PR_NOT_EMPTY_AT_START" Note="...unless it's further on"/>
+            <ui:CheckboxWithNote Prop="PR_NOT_BOL" Note="^: not at the start of the text"/>
+            <ui:CheckboxWithNote Prop="PR_NOT_EOL" Note="$: not at the end of it"/>
+        </StackPanel>
 
         <Grid Style="{StaticResource DetailsTable}">
             <Grid.ColumnDefinitions>

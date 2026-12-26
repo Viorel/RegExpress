@@ -41,6 +41,17 @@ namespace PocketRegexPlugin
             {
                 ++ChangeCounter;
 
+                pnlMatchingFlags.IsEnabled = Options.use_matching_flags;
+
+                if( !Options.use_matching_flags )
+                {
+                    pnlMatchingFlags.DataContext = new Options( ); // to show defaults (unchecked checkboxes)
+                }
+                else
+                {
+                    pnlMatchingFlags.DataContext = DataContext;
+                }
+
             }
             finally
             {
