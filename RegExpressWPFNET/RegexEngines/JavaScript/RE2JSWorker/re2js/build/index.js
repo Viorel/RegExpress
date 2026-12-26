@@ -2,7 +2,7 @@
 * re2js
 * RE2JS is the JavaScript port of RE2, a regular expression engine that provides linear time matching
 *
-* @version v2.13.0
+* @version v2.13.1
 * @author Oleksii Vasyliev
 * @homepage https://github.com/le0pard/re2js#readme
 * @repository git+https://github.com/le0pard/re2js.git
@@ -4284,8 +4284,12 @@ var CharClass = class CharClass {
 		cleanAtOfArray.set(array, this.cleanAt);
 		return array;
 	}
+	static isClean(r, len) {
+		for (let i = 2; i < len; i += 2) if (r[i] <= r[i - 2] || r[i] <= r[i - 1] + 1) return false;
+		return true;
+	}
 	cleanClass() {
-		if (this.len < 4) return this;
+		if (this.len < 4 || CharClass.isClean(this.r, this.len)) return this;
 		CharClass.sortRanges(this.r, this.len);
 		let w = 2;
 		for (let i = 2; i < this.len; i += 2) {
@@ -5013,7 +5017,7 @@ var Parser = class Parser {
 	}
 	cleanAlt(re) {
 		if (re.op === Regexp.Op.CHAR_CLASS) {
-			re.runes = new CharClass(Array.from(re.runes)).cleanClass().toArray();
+			if (!(re.runes instanceof Int32Array) || !CharClass.isClean(re.runes, re.runes.length)) re.runes = new CharClass(Array.from(re.runes)).cleanClass().toArray();
 			if (re.runes.length === 2 && re.runes[0] === 0 && re.runes[1] === Unicode.MAX_RUNE) {
 				re.runes = /* @__PURE__ */ new Int32Array(0);
 				re.op = Regexp.Op.ANY_CHAR;
@@ -5245,7 +5249,7 @@ var Parser = class Parser {
 						this.reuse(old);
 						break;
 					}
-					default: re.subs = re.subs.slice(1, re.subs.length);
+					default: re.subs.shift();
 				}
 			}
 			return re;
@@ -5261,7 +5265,7 @@ var Parser = class Parser {
 	removeLeadingRegexp(re, reuse) {
 		if (re.op === Regexp.Op.CONCAT && re.subs.length > 0) {
 			if (reuse) this.reuse(re.subs[0]);
-			re.subs = re.subs.slice(1, re.subs.length);
+			re.subs.shift();
 			switch (re.subs.length) {
 				case 0:
 					re.op = Regexp.Op.EMPTY_MATCH;
