@@ -203,6 +203,7 @@ class Engine : RegexEngine
     public override void SetStickyMode( bool yes )
     {
         Options.sticky = yes;
+        Options.Anchor = yes ? AnchorEnum.start : AnchorEnum.no;
         if( mOptionsControl.IsValueCreated ) mOptionsControl.Value.SetOptions( mOptions );
     }
 

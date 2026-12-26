@@ -363,7 +363,7 @@ class SubengineZigRegex( Options options ) : RegexSubengine
             KeepSurrogatePairs = unicode,
             FuzzyMatchingParams = false,
             // ReDoS protection also depends on IgnoreCase
-            TreatmentOfCatastrophicPatterns = ( ecmascript && !( unicode || unicode_sets ) ) ? FeatureMatrix.CatastrophicBacktrackingEnum.Accept : FeatureMatrix.CatastrophicBacktrackingEnum.Reject,
+            TreatmentOfCatastrophicPatterns = ( ecmascript && ( unicode || unicode_sets ) ) ? FeatureMatrix.CatastrophicBacktrackingEnum.Accept : FeatureMatrix.CatastrophicBacktrackingEnum.Reject,
             Σσς = true,
             ßSS = false,
 

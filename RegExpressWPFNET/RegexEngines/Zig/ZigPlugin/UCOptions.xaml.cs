@@ -56,6 +56,8 @@ namespace ZigPlugin
 
                 lblDialect.Display( is_spectra );
                 cbxDialect.Display( is_spectra );
+                lblAnchor.Display( is_spectra );
+                cbxAnchor.Display( is_spectra );
 
                 pnlZigRegexOptions.Display( is_ZigRegex );
                 pnlMvzrOptions.Display( is_Mvzr );
@@ -91,7 +93,7 @@ namespace ZigPlugin
             UpdateUI( );
         }
 
-        private void cbxLibrary_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
@@ -102,24 +104,9 @@ namespace ZigPlugin
             Notify( preferImmediateReaction: false );
         }
 
-        private void cb_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
-        }
-
         private void tb_TextChanged( object sender, TextChangedEventArgs e )
         {
             Notify( preferImmediateReaction: false );
-        }
-
-        private void opt_level_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxDialect_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
         }
     }
 }

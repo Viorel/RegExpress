@@ -30,10 +30,11 @@
             <Grid.RowDefinitions>
                 <RowDefinition/>
                 <RowDefinition/>
+                <RowDefinition/>
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Library:" Target="{Binding ElementName=cbxLibrary}" />
-            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigRegex'}" SelectionChanged="cbxLibrary_SelectionChanged">
+            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigRegex'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag="ZigRegex"      Text="zig-regex"        Version="{x:Static local:Versions.ZigRegex}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="Mvzr"          Text="mvzr"             Version="{x:Static local:Versions.Mvzr}" />
                 <ui:ComboBoxItemWithVersion Tag="Pzre"          Text="PZRE"             Version="{x:Static local:Versions.Pzre}" />
@@ -47,11 +48,17 @@
             </ComboBox>
 
             <Label x:Name="lblDialect" Grid.Column="0" Grid.Row="1" Content="Dialect:" Target="{Binding ElementName=cbxDialect}" />
-            <ComboBox x:Name="cbxDialect" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Dialect, FallbackValue='rust'}" SelectionChanged="cbxDialect_SelectionChanged">
+            <ComboBox x:Name="cbxDialect" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Dialect, FallbackValue='rust'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ComboBoxItem Tag="rust"            Content="rust" />
                 <ComboBoxItem Tag="ecmascript"      Content="ecmascript" />
             </ComboBox>
 
+            <Label x:Name="lblAnchor" Grid.Column="0" Grid.Row="2" Content="Anchor:" Target="{Binding ElementName=cbxAnchor}" />
+            <ComboBox x:Name="cbxAnchor" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding Anchor, FallbackValue='no'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag="no"      Content="no" />
+                <ComboBoxItem Tag="start"   Content="start" />
+                <ComboBoxItem Tag="both"    Content="both" />
+            </ComboBox>
         </Grid>
 
         <StackPanel x:Name="pnlZigRegexOptions" Orientation="Vertical">
@@ -96,7 +103,7 @@
                     </Grid.RowDefinitions>
 
                     <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=case_fold}" Content="case__fold:"/>
-                    <ComboBox x:Name="case_fold" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding case_fold, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="cb_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="case_fold" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding case_fold, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="none"       Content="none" />
                         <ComboBoxItem Tag ="simple"     Content="simple" />
@@ -109,7 +116,7 @@
                     <TextBlock Grid.Column="2" Grid.Row="1" Text="" />
 
                     <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=byte_engine}" Content="byte__engine:"/>
-                    <ComboBox x:Name="byte_engine" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding byte_engine, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="cb_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="byte_engine" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding byte_engine, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="auto"       Content="auto" />
                         <ComboBoxItem Tag ="enabled"    Content="enabled" />
@@ -118,7 +125,7 @@
                     <TextBlock Grid.Column="2" Grid.Row="2" Text="" />
 
                     <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=simd}" Content="simd:"/>
-                    <ComboBox x:Name="simd" Grid.Column="1" Grid.Row="3" SelectedValuePath="Tag" SelectedValue="{Binding simd, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="cb_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="simd" Grid.Column="1" Grid.Row="3" SelectedValuePath="Tag" SelectedValue="{Binding simd, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="auto"       Content="auto" />
                         <ComboBoxItem Tag ="off"        Content="off" />
