@@ -19,5 +19,5 @@ static class Versions
     public static string CorvusEcma262 { get; } = "1.0.15";
     public static string FuzzyRegex { get; } = "1.2.0";
     public static string? DotNet11 { get; } = LazyVersionDotNet11.Value;
-    public static string Regine { get; } = "0.2.0";
+    public static string Regine { get; } = "0.3.1";
 }
