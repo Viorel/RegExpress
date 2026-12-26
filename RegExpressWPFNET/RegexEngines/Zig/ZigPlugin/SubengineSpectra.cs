@@ -53,6 +53,7 @@ partial class SubengineSpectra( Options options ) : RegexSubengine
                 utf8 = options.utf8,
 
                 dialect = Enum.GetName( options.Dialect ),
+                anchor = Enum.GetName( options.Anchor ),
             },
         };
 
@@ -256,7 +257,7 @@ partial class SubengineSpectra( Options options ) : RegexSubengine
             Anchor_Z = FeatureMatrix.AnchorZModeEnum.None,
             Anchor_z = is_rust,
             Anchor_G = false,
-            Anchor_G_Option = false,
+            Anchor_G_Option = true,
             Anchor_bB = true,
             Anchor_bg = false,
             Anchor_bBBrace = is_rust,

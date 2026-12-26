@@ -15,6 +15,8 @@ const OPTIONS_TYPE = struct {
     ignore_whitespace: bool = false,
     unicode_sets: bool = false,
     utf8: bool = true,
+
+    anchor: ?[]u8 = null,
 };
 
 const INPUT_TYPE = struct {
@@ -77,10 +79,25 @@ pub fn main1(init: std.process.Init) !void {
     compile_options.syntax.unicode_sets = options.unicode_sets;
     compile_options.syntax.utf8 = options.utf8;
 
-    var diagnostic: spectra.Regex.Diagnostic = .{};
-    compile_options.diagnostic = &diagnostic;
+    var diagnostic: spectra.Regex.Diagnostics = .{};
+    compile_options.diagnostics = &diagnostic;
 
-    var regex = spectra.Regex.compile(allocator, .init(pattern), compile_options) catch |err|
+    var search_options: spectra.Regex.SearchOptions = .{};
+
+    if (options.anchor) |anchor| {
+        if (std.mem.eql(u8, anchor, "no")) {
+            search_options.anchored = .no;
+        } else if (std.mem.eql(u8, anchor, "start")) {
+            search_options.anchored = .start;
+        } else if (std.mem.eql(u8, anchor, "both")) {
+            search_options.anchored = .both;
+        } else {
+            std.debug.panic("Invalid anchor: '{s}'", .{anchor});
+            @panic("Invalid anchor");
+        }
+    }
+
+    var regex = spectra.Regex.compile(allocator, pattern, compile_options) catch |err|
         {
             const error_text = try std.fmt.allocPrint(allocator, "{s}: {s} at {any}\n", //
                 .{ @errorName(err), switch (diagnostic.reason) {
@@ -92,12 +109,11 @@ pub fn main1(init: std.process.Init) !void {
         };
 
     var cache = try regex.cache(allocator);
-    var iterator = regex.findAll(&cache, text);
-    const groups: []?spectra.Regex.Span = try allocator.alloc(?spectra.Regex.Span, regex.captureCount());
+    var iterator = regex.findAll(&cache, text, search_options);
 
     var matches_arr: std.ArrayList([]i32) = .empty;
 
-    while (try iterator.nextCaptures(groups)) {
+    while (try iterator.nextCaptures()) |groups| {
         var groups_arr: std.ArrayList(i32) = .empty;
 
         for (groups) |group| {

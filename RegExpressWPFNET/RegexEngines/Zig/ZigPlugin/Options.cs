@@ -47,6 +47,14 @@ enum DialectEnum
     ecmascript,
 }
 
+enum AnchorEnum
+{
+    None,
+    no,
+    start,
+    both,
+}
+
 class Options
 {
     public RegexLibraryEnum Library { get; set; } = RegexLibraryEnum.ZigRegex;
@@ -86,6 +94,7 @@ class Options
     public string? startOffset { get; set; }
 
     public DialectEnum Dialect { get; set; } = DialectEnum.rust;
+    public AnchorEnum Anchor { get; set; } = AnchorEnum.no;
     public bool utf8 { get; set; } = true;
 
     public string? storageSize { get; set; } = "1000";
