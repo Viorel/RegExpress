@@ -11,7 +11,7 @@ static class Versions
     public static string Anre { get; } = "3.0.0";
     public static string RealRegex { get; } = "2026.10.19";
     public static string JavaRegex { get; } = "0.1.0";
-    public static string Regexr { get; } = "0.7.0";
+    public static string Regexr { get; } = "0.7.1";
     public static string ReXile { get; } = "0.7.4";
     public static string IRegexpRs { get; } = "0.1.0";
     public static string Ferroni { get; } = "2.9.2";
