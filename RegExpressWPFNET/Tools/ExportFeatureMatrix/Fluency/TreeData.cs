@@ -713,7 +713,7 @@ static class TreeData
                     .Test( @"/\*(?~\*\/)\*\/", "/* abc */", null, "/* abc */" )
                 //.Flag( @"( ? … )", @"Allow spaces like '( ? < name >…)'", (e, fm) => fm.AllowSpacesInGroups ) // TODO
 
-                .Flag( @"(?<=(.+))", "Capture lookaround groups (fixed-, bounded- or variable-length)", context => context.Fm.CapturingLookaroundGroups )
+                .Flag( @"(?<=(…))", "Capture lookaround groups (fixed-, bounded- or variable-length)", context => context.Fm.CapturingLookaroundGroups )
                     .Test( context =>
                     {
                         RegexEngine e = context.Engine;
