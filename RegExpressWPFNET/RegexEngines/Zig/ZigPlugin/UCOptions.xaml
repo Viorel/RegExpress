@@ -5,8 +5,9 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:ZigPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             xmlns:ui2="clr-namespace:ZigPlugin.RegexDashZig"
              mc:Ignorable="d" 
-             d:DesignHeight="932.111" d:DesignWidth="460.336" 
+             d:DesignHeight="1014.221" d:DesignWidth="460.336" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -34,7 +35,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Library:" Target="{Binding ElementName=cbxLibrary}" />
-            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigRegex'}" SelectionChanged="ComboBox_SelectionChanged">
+            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigRegex'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ui:ComboBoxItemWithVersion Tag="ZigRegex"      Text="zig-regex"        Version="{x:Static local:Versions.ZigRegex}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="Mvzr"          Text="mvzr"             Version="{x:Static local:Versions.Mvzr}" />
                 <ui:ComboBoxItemWithVersion Tag="Pzre"          Text="PZRE"             Version="{x:Static local:Versions.Pzre}" />
@@ -42,19 +43,20 @@
                 <ui:ComboBoxItemWithVersion Tag="Zoptia0regex"  Text="zoptia0regex"     Version="{x:Static local:Versions.Zoptia0regex}" />
                 <ui:ComboBoxItemWithVersion Tag="Z_Regex"       Text="z-regex"          Version="{x:Static local:Versions.Z_Regex}" />
                 <ui:ComboBoxItemWithVersion Tag="ZRegex"        Text="zregex"           Version="{x:Static local:Versions.ZRegex}" />
-                <ui:ComboBoxItemWithVersion Tag="Regex_Zig"     Text="regex.zig"        Version="{x:Static local:Versions.Regex_Zig}" />
+                <ui:ComboBoxItemWithVersion Tag="RegexDotZig"   Text="regex.zig"        Version="{x:Static local:Versions.RegexDotZig}" />
                 <ui:ComboBoxItemWithVersion Tag="Spectra"       Text="spectra"          Version="{x:Static local:Versions.Spectra}" />
                 <ui:ComboBoxItemWithVersion Tag="StdxRegex"     Text="stdx.regex"       Version="{x:Static local:Versions.StdxRegex}" />
+                <ui:ComboBoxItemWithVersion Tag="RegexDashZig"  Text="regex-zig"        Version="{x:Static local:Versions.RegexDashZig}" />
             </ComboBox>
 
             <Label x:Name="lblDialect" Grid.Column="0" Grid.Row="1" Content="Dialect:" Target="{Binding ElementName=cbxDialect}" />
-            <ComboBox x:Name="cbxDialect" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Dialect, FallbackValue='rust'}" SelectionChanged="ComboBox_SelectionChanged">
+            <ComboBox x:Name="cbxDialect" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Dialect, FallbackValue='rust'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ComboBoxItem Tag="rust"            Content="rust" />
                 <ComboBoxItem Tag="ecmascript"      Content="ecmascript" />
             </ComboBox>
 
             <Label x:Name="lblAnchor" Grid.Column="0" Grid.Row="2" Content="Anchor:" Target="{Binding ElementName=cbxAnchor}" />
-            <ComboBox x:Name="cbxAnchor" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding Anchor, FallbackValue='no'}" SelectionChanged="ComboBox_SelectionChanged">
+            <ComboBox x:Name="cbxAnchor" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding Anchor, FallbackValue='no'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ComboBoxItem Tag="no"      Content="no" />
                 <ComboBoxItem Tag="start"   Content="start" />
                 <ComboBoxItem Tag="both"    Content="both" />
@@ -78,7 +80,6 @@
         </StackPanel>
 
         <StackPanel x:Name="pnlEziGexOptions" Orientation="Vertical">
-
             <!--
                 Cannot be set at runtime
                 
@@ -103,7 +104,7 @@
                     </Grid.RowDefinitions>
 
                     <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=case_fold}" Content="case__fold:"/>
-                    <ComboBox x:Name="case_fold" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding case_fold, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="case_fold" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding case_fold, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="none"       Content="none" />
                         <ComboBoxItem Tag ="simple"     Content="simple" />
@@ -116,7 +117,7 @@
                     <TextBlock Grid.Column="2" Grid.Row="1" Text="" />
 
                     <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=byte_engine}" Content="byte__engine:"/>
-                    <ComboBox x:Name="byte_engine" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding byte_engine, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="byte_engine" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding byte_engine, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="auto"       Content="auto" />
                         <ComboBoxItem Tag ="enabled"    Content="enabled" />
@@ -125,16 +126,14 @@
                     <TextBlock Grid.Column="2" Grid.Row="2" Text="" />
 
                     <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=simd}" Content="simd:"/>
-                    <ComboBox x:Name="simd" Grid.Column="1" Grid.Row="3" SelectedValuePath="Tag" SelectedValue="{Binding simd, FallbackValue='None'}" VerticalAlignment="Center" SelectionChanged="ComboBox_SelectionChanged" MinWidth="77">
+                    <ComboBox x:Name="simd" Grid.Column="1" Grid.Row="3" SelectedValuePath="Tag" SelectedValue="{Binding simd, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
                         <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
                         <ComboBoxItem Tag ="auto"       Content="auto" />
                         <ComboBoxItem Tag ="off"        Content="off" />
                     </ComboBox>
                     <TextBlock Grid.Column="2" Grid.Row="3" Text="" />
                 </Grid>
-
                 -->
-
         </StackPanel>
 
         <StackPanel x:Name="pnlZoptia0regex" Orientation="Vertical">
@@ -159,7 +158,7 @@
             <ui:CheckboxWithNote Prop="dot_all" Text="dot_all" Note="`.` also matches `\n`"/>
         </StackPanel>
 
-        <StackPanel x:Name="pnlRegex_Zig" Orientation="Vertical">
+        <StackPanel x:Name="pnlRegexDotZig" Orientation="Vertical">
             <ui:CheckboxWithNote Prop="case_insensitive" Text="caseInsensitive" Note="Case-insensitive matching ('i' flag)"/>
             <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="Multiline mode ('m' flag): '^' and '$' match at line boundaries ('\n')"/>
             <ui:CheckboxWithNote Prop="dot_all" Text="dotAll" Note="Dot-all mode ('s' flag): '.' matches any character including newline '\n'"/>
@@ -246,6 +245,8 @@
             </Grid>
 
         </StackPanel>
+
+        <ui2:UC_RegexDashZig x:Name="pnlRegexDashZig" Changed="Child_Changed"/>
 
     </StackPanel>
 </UserControl>

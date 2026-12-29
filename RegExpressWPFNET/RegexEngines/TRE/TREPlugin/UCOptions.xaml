@@ -21,9 +21,6 @@
             <Style TargetType="TextBox">
                 <EventSetter Event="TextChanged" Handler="TextBox_TextChanged"/>
             </Style>
-            <Style TargetType="ComboBox">
-                <EventSetter Event="SelectionChanged" Handler="ComboBox_SelectionChanged"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 

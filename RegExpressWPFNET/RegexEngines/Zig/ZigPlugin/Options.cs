@@ -12,9 +12,10 @@ enum RegexLibraryEnum
     Zoptia0regex,
     Z_Regex, // "z-regex"
     ZRegex,
-    Regex_Zig, // "regex.zig"
+    RegexDotZig, // "regex.zig"
     Spectra,
     StdxRegex,
+    RegexDashZig, // "regex-zig"
 }
 
 enum CaseFoldEnum
@@ -54,6 +55,35 @@ enum AnchorEnum
     start,
     both,
 }
+
+enum RegexDashZigDialectEnum
+{
+    None,
+    oniguruma,
+    pcre,
+    perl,
+    posix_bre,
+    posix_ere,
+    rust,
+}
+
+enum RegexDashZigEngineEnum
+{
+    None,
+    auto,
+    backtrack,
+    pike,
+    dfa,
+}
+
+enum RegexDashZigEnum
+{
+    None,
+    none,
+    word,
+    line
+}
+
 
 class Options
 {
@@ -99,6 +129,18 @@ class Options
 
     public string? storageSize { get; set; } = "1000";
 
+    public RegexDashZigDialectEnum RegexDashZigDialect { get; set; } = RegexDashZigDialectEnum.perl;
+    public RegexDashZigEngineEnum RegexDashZigEngine { get; set; } = RegexDashZigEngineEnum.auto;
+    public RegexDashZigEnum RegexDashZigWhole { get; set; } = RegexDashZigEnum.none;
+    public string? max_pattern_len { get; set; }
+    public string? max_depth { get; set; }
+    public string? max_repeat { get; set; }
+    public string? max_program_len { get; set; }
+    public string? max_capture_bytes { get; set; }
+    public string? max_steps { get; set; }
+    public string? max_stack { get; set; }
+    public string? max_dfa_cache { get; set; }
+    public bool dollar_endonly { get; set; }
 
     public Options Clone( )
     {

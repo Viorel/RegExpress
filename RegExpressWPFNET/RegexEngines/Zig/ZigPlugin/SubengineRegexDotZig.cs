@@ -11,7 +11,7 @@ using System.Text.Json;
 
 namespace ZigPlugin;
 
-class SubengineRegex_Zig( Options options ) : RegexSubengine
+class SubengineRegexDotZig( Options options ) : RegexSubengine
 {
     static readonly LazyData<bool /*ascii*/, FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
@@ -33,7 +33,7 @@ class SubengineRegex_Zig( Options options ) : RegexSubengine
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.Library == RegexLibraryEnum.Regex_Zig );
+        Debug.Assert( options.Library == RegexLibraryEnum.RegexDotZig );
 
         var json_object = new
         {

@@ -61,11 +61,6 @@ namespace TREPlugin
             Notify( preferImmediateReaction: false );
         }
 
-        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
-        }
-
         private void TextBox_TextChanged( object sender, TextChangedEventArgs e )
         {
             Notify( preferImmediateReaction: false );

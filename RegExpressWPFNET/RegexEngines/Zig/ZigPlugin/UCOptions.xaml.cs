@@ -50,9 +50,10 @@ namespace ZigPlugin
                 bool is_Zoptia0regex = Options.Library == RegexLibraryEnum.Zoptia0regex;
                 bool is_z_regex = Options.Library == RegexLibraryEnum.Z_Regex;
                 bool is_zregex = Options.Library == RegexLibraryEnum.ZRegex;
-                bool is_regex_zig = Options.Library == RegexLibraryEnum.Regex_Zig;
+                bool is_regexDotZig = Options.Library == RegexLibraryEnum.RegexDotZig;
                 bool is_spectra = Options.Library == RegexLibraryEnum.Spectra;
-                bool is_stdx_regex = Options.Library == RegexLibraryEnum.StdxRegex;
+                bool is_stdxRegex = Options.Library == RegexLibraryEnum.StdxRegex;
+                bool is_regexDashZig = Options.Library == RegexLibraryEnum.RegexDashZig;
 
                 lblDialect.Display( is_spectra );
                 cbxDialect.Display( is_spectra );
@@ -66,9 +67,10 @@ namespace ZigPlugin
                 pnlZoptia0regex.Display( is_Zoptia0regex );
                 pnlZ_Regex.Display( is_z_regex );
                 pnlZRegex.Display( is_zregex );
-                pnlRegex_Zig.Display( is_regex_zig );
+                pnlRegexDotZig.Display( is_regexDotZig );
                 pnlSpectra.Display( is_spectra );
-                pnlStdxRegex.Display( is_stdx_regex );
+                pnlStdxRegex.Display( is_stdxRegex );
+                pnlRegexDashZig.Display( is_regexDashZig );
             }
             finally
             {
@@ -107,6 +109,12 @@ namespace ZigPlugin
         private void tb_TextChanged( object sender, TextChangedEventArgs e )
         {
             Notify( preferImmediateReaction: false );
+        }
+
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }
