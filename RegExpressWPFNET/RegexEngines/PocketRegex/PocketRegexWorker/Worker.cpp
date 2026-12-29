@@ -27,16 +27,18 @@ static uint64_t PR_STEP_LIMIT_variable = 10000000;
 
 static void ProcessGroups( BinaryWriterA& outbw, const std::vector<pr_span>& groups, int r )
 {
+	if( r == PR_NONE ) return;
+
 	if( r < 0 )
 	{
 		switch( r )
 		{
 		case PR_ELIMIT:
-			throw std::exception( "Match failed: PR_ELIMIT" );
+			throw std::runtime_error( "Match failed: PR_ELIMIT" );
 		case PR_ENOMEM:
-			throw std::exception( "Match failed: PR_ENOMEM" );
+			throw std::runtime_error( "Match failed: PR_ENOMEM" );
 		default:
-			throw std::exception( std::format( "Match failed: {}", r ).c_str( ) );
+			throw std::runtime_error( std::format( "Match failed: {}", r ) );
 		}
 	}
 
@@ -64,24 +66,14 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 	{
 		[&]( )
 			{
-				if( opt_PR_MAX_NESTING.has_value( ) )
-				{
-					PR_MAX_NESTING_variable = opt_PR_MAX_NESTING.value( );
-				}
-
-				if( opt_PR_STEP_LIMIT.has_value( ) )
-				{
-					PR_STEP_LIMIT_variable = opt_PR_STEP_LIMIT.value( );
-				}
+				if( opt_PR_MAX_NESTING.has_value( ) ) PR_MAX_NESTING_variable = opt_PR_MAX_NESTING.value( );
+				if( opt_PR_STEP_LIMIT.has_value( ) ) PR_STEP_LIMIT_variable = opt_PR_STEP_LIMIT.value( );
 
 				pr_error err;
 
 				pr_regex* re = pr_compile( pattern.c_str( ), pattern.length( ), compiling_flags, &err );
 
-				if( re == nullptr )
-				{
-					throw std::exception( std::format( "Error at offset {}: {}.", err.offset, err.msg ).c_str( ) );
-				}
+				if( re == nullptr ) throw std::runtime_error( std::format( "Error at offset {}: {}.", err.offset, err.msg ) );
 
 				outbw.WriteT<char>( 'b' );
 
@@ -89,14 +81,17 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 					// names
 
 					int name_count = pr_name_count( re );
-					outbw.WriteT<char>( 'n' );
-					outbw.WriteT<int32_t>( name_count );
-					for( int i = 0; i < name_count; ++i )
+					if( name_count > 0 )
 					{
-						int group_index = -1;
-						const char* name = pr_name( re, i, &group_index );
-						outbw.WriteT<int32_t>( group_index );
-						outbw.Write( name );
+						outbw.WriteT<char>( 'n' );
+						outbw.WriteT<int32_t>( name_count );
+						for( int i = 0; i < name_count; ++i )
+						{
+							int group_index = -1;
+							const char* name = pr_name( re, i, &group_index );
+							outbw.WriteT<int32_t>( group_index );
+							outbw.Write( name );
+						}
 					}
 				}
 
@@ -105,7 +100,7 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 				if( !use_matching_flags )
 				{
 					pr_iter it = pr_begin( re, text.c_str( ), text.length( ) );
-					int old_from = -1;
+					ptrdiff_t old_from = -1;
 
 					for( ;;)
 					{
@@ -114,7 +109,7 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 						if( r == PR_NONE ) break;
 
 						const pr_span& group0 = groups[0];
-						if( group0.start <= old_from ) throw std::exception( "No advance" );
+						if( group0.start <= old_from ) throw std::runtime_error( std::format( "No advance at {}", old_from ) );
 						old_from = group0.start;
 
 						ProcessGroups( outbw, groups, r );
@@ -145,7 +140,7 @@ static void DoMatch( BinaryWriterA& outbw, const std::string& pattern, const std
 							from = CheckedCast( group0.end );
 						}
 
-						if( from <= old_from ) throw std::exception( "No advance" );
+						if( from <= old_from ) throw std::runtime_error( std::format( "No advance at {}, {}", from, group0.end ) );
 					}
 				}
 
@@ -239,13 +234,6 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 
 		return 0;
 	}
-	// the byte offset is already mentioned in the 'exc.what( )' message; example: "regex_error at 3: ..."
-	//catch( const real::regex_error& exc )
-	//{
-	//	errwr.WriteStringF( "{}\r\nat byte offset {}", exc.what( ), exc.position( ) );
-
-	//	return 11;
-	//}
 	catch( const std::exception& exc )
 	{
 		errwr.WriteString( exc.what( ) );
@@ -254,7 +242,7 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 	}
 	catch( ... )
 	{
-		errwr.WriteString( "Internal error" );
+		errwr.WriteString( "Unknown error" );
 
 		return 14;
 	}

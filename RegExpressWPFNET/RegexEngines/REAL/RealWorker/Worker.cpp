@@ -188,7 +188,7 @@ int APIENTRY wWinMain( _In_ HINSTANCE hInstance,
 	}
 	catch( ... )
 	{
-		errwr.WriteString( "Internal error" );
+		errwr.WriteString( "Unknown error" );
 
 		return 14;
 	}

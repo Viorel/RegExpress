@@ -89,7 +89,7 @@ public sealed class TextData
                         {
                             Regex re = new( pattern: Regex.Escape( Eol ) );
 
-                            mNumberOfLines = re.Matches( Text ).Count + 1;
+                            mNumberOfLines = re.Count( Text ) + 1;
                         }
                     }
                 }

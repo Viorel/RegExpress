@@ -173,7 +173,7 @@ int CALLBACK WinMain(
     }
     catch( ... )
     {
-        errwr.WriteString( L"Internal error" );
+        errwr.WriteString( L"Unknown error" );
 
         return 215;
     }
