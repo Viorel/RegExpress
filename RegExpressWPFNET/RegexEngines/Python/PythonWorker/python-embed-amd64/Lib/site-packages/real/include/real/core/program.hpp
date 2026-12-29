@@ -171,11 +171,56 @@ namespace real {
   };
 
   /*!
+   * \brief What every exception REAL throws of its own is, beside the standard one it derives from: one handler,
+   *        `catch (const real::error&)`, takes a rejected pattern (\ref regex_error) and one no DFA holds (`dfa_error`).
+   */
+  class error
+  {
+  public:
+
+    /*!
+     * \brief An error without state of its own.
+     */
+    error() = default;
+
+    /*!
+     * \brief A copy.
+     */
+    error(const error&) = default;
+
+    /*!
+     * \brief A move, which is a copy.
+     */
+    error(error&&) = default;
+
+    /*!
+     * \brief Takes the other's place. \return This error.
+     */
+    error& operator=(const error&) = default;
+
+    /*!
+     * \brief Takes the other's place. \return This error.
+     */
+    error& operator=(error&&) = default;
+
+    /*!
+     * \brief Destroys the error, through the root too.
+     */
+    virtual ~error() = default;
+
+    /*!
+     * \brief The message.
+     * \return The message, valid for this object's lifetime.
+     */
+    [[nodiscard]] virtual const char* what() const noexcept = 0;
+  };
+
+  /*!
    * \brief The exception every rejected pattern throws: a message, the pattern offset, and an
    *        \ref error_kind to branch on. In a constexpr context (`static_regex`) the throw is a
    *        compile-time error whose trace carries the message.
    */
-  class regex_error : public std::exception
+  class regex_error : public std::exception, public error
   {
   public:
 

@@ -3090,7 +3090,9 @@ namespace real::detail {
                                            std::size_t n)
     {
       if constexpr (requires { out.ensure_size(n); }) {
-        out.ensure_size(n); // at-least-n; never shrinks
+        // At-least-n; never shrinks. No fill, nor a test for one: every caller writes each of the n slots, a program
+        // with a group nothing writes having no route here, and a branch at each match costs `[a-z]` a fifth.
+        out.ensure_size(n);
       }
       else if (out.size() < n) {
         out.resize(n);      // std::vector (seam tests): grow only
@@ -7072,8 +7074,8 @@ namespace real::detail {
                                   std::size_t len,
                                   OutSlots&   out_slots) const
     {
-      // Saves write every live slot and group-0 end is always cand+len: size once, no npos fill. An
-      // assertion failure still assigns npos.
+      // Saves write every slot a route's program has and group-0 end is always cand+len: size once, no npos
+      // fill. An assertion failure still assigns npos.
       ensure_slot_size(out_slots, prog_.slot_count);
       std::size_t consumed {};
       for (const instr& instruction : prog_.code) {

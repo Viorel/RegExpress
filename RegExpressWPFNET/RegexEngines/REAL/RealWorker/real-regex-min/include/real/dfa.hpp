@@ -59,7 +59,7 @@ namespace real {
    * automaton past the state cap (65 536 states). Never a silent fallback: the caller decides, e.g. by
    * keeping that rule on the Pike VM.
    */
-  class dfa_error : public std::runtime_error
+  class dfa_error : public std::runtime_error, public error
   {
   public:
 
@@ -70,6 +70,15 @@ namespace real {
     explicit dfa_error(const std::string& message)
       : std::runtime_error(message)
     {}
+
+    /*!
+     * \brief The message.
+     * \return The message, valid for this object's lifetime.
+     */
+    [[nodiscard]] const char* what() const noexcept override
+    {
+      return std::runtime_error::what();
+    }
   };
 
   /*!
@@ -464,12 +473,15 @@ namespace real {
       std::size_t                   rule_count {0};     //!< Rules the tables were built for.
       bool                          unanchored {false}; //!< Built for which-matched mid-stream restart.
       //! Set-level first-byte skip for \ref dfa::which_matched over the union of the rules' \c first_bytes;
-      //! off if any rule lacks a valid set. Applied only while the walk is in \ref start.
+      //! off if any rule lacks a valid set. Applied only while the walk is in \ref restart.
       bool                          skip_first_enabled  {false};
       char_class                    skip_first_bytes;         //!< Union of rule first-bytes (valid iff enabled).
       std::int16_t                  skip_single_first   {-1}; //!< Unique union member, else -1.
       std::array<char, 4>           skip_small_set      {};   //!< 2..4 union members for memchr-cascade.
       std::uint8_t                  skip_small_set_size {0};  //!< 0, or 2..4.
+      //! Where a byte that starts no rule leads from \ref start, and from itself: \ref start without the rules
+      //! anchored at offset 0. The state the skip runs from.
+      std::uint32_t                 restart             {0};
     };
 
     inline constexpr std::uint32_t dfa_no_rule {std::numeric_limits<std::uint32_t>::max()}; //!< \ref dfa_tables::accept's "this state does not accept" marker.
@@ -705,6 +717,13 @@ namespace real {
         }
         if (ok && !uni.empty()) {
           out.skip_first_enabled = true;
+          out.restart            = out.start;
+          for (unsigned b = 0; b < 256U; ++b) {
+            if (!uni.test(static_cast<std::uint8_t>(b))) {
+              out.restart = out.trans[(static_cast<std::size_t>(out.start) * nc) + out.byte_class[b]];
+              break;
+            }
+          }
           out.skip_first_bytes   = uni;
           std::array<char, 4> members  {};
           std::uint8_t        count    {0};
@@ -1211,93 +1230,49 @@ namespace real {
         return hit;
       }
       std::vector<std::uint64_t> acc(tables_.mask_words, 0);
-      std::uint32_t              state   {tables_.start};
-      const std::size_t          nc      {tables_.num_classes};
       const std::size_t          mw      {tables_.mask_words};
       std::size_t                pending {tables_.rule_count};
-      const bool                 do_skip {first_byte_skip && tables_.skip_first_enabled};
 
-      //! Fold one state's accept mask into the accumulator, counting newly-set bits for early exit.
-      const auto absorb = [&](std::uint32_t st) {
-                            if (st >= tables_.any_accept.size() || tables_.any_accept[st] == 0) {
-                              return;
-                            }
-                            const std::size_t base {static_cast<std::size_t>(st) * mw};
-                            for (std::size_t w = 0; w < mw; ++w) {
-                              const std::uint64_t m   {tables_.accept_mask[base + w]};
-                              const std::uint64_t neu {m & ~acc[w]};
-                              if (neu == 0) {
-                                continue;
-                              }
-                              acc[w] |= m;
-                              std::uint64_t x {neu};
-                              while (x != 0) {
-                                x &= x - 1U;
-                                if (pending > 0) {
-                                  --pending;
-                                }
-                              }
-                            }
-                          };
-
-      // Nullable rules accept before any byte, and the loop folds only post-move masks. Not a double
-      // count: the fold is idempotent (`m & ~acc[w]`).
-      absorb(state);
-      for (std::size_t i = 0; i < text.size() && pending != 0;) {
-        // At start (no partial in flight), jump to the next set-first-byte candidate.
-        if (do_skip && state == tables_.start) {
-          const auto b0 {static_cast<std::uint8_t>(text[i])};
-          if (!tables_.skip_first_bytes.test(b0)) {
-            std::size_t next {i};
-            if (tables_.skip_single_first >= 0) {
-              next = detail::find_byte(text, i, static_cast<char>(tables_.skip_single_first));
-            }
-            else if (tables_.skip_small_set_size >= 2U) {
-              // Same adaptive probe→cascade as pike next_candidate (dense near-hit cheap).
-              constexpr std::size_t probe      {32};
-              const std::size_t     window_end {i + probe < text.size() ? i + probe : text.size()};
-              std::size_t           p          {i};
-              while (p < window_end &&
-                     !tables_.skip_first_bytes.test(static_cast<std::uint8_t>(text[p]))) {
-                ++p;
-              }
-              if (p < window_end) {
-                next = p;
-              }
-              else if (window_end == text.size()) {
-                next = npos;
-              }
-              else {
-                next = detail::find_bytes_cascade(text, window_end, tables_.skip_small_set.data(),
-                                                  tables_.skip_small_set_size);
-              }
-            }
-            else {
-              while (next < text.size() &&
-                     !tables_.skip_first_bytes.test(static_cast<std::uint8_t>(text[next]))) {
-                ++next;
-              }
-              if (next >= text.size()) {
-                next = npos;
-              }
-            }
-            if (next == npos || next >= text.size()) {
-              break;
-            }
-            i = next;
-            // state remains start; fall through and consume text[i].
-          }
-        }
-        const auto        byte {static_cast<std::uint8_t>(text[i])};
-        const std::size_t cls  {tables_.byte_class[byte]};
-        state = tables_.trans[(static_cast<std::size_t>(state) * nc) + cls];
-        ++i;
-        absorb(state); // most states accept nothing; `absorb` returns at once for those
-      }
+      // Fold one state's accept mask into the accumulator, counting newly-set bits for early exit. Folding a
+      // state twice is no double count (`m & ~acc[w]`).
+      const auto fold {[&](std::uint32_t st) {
+                         if (tables_.any_accept[st] == 0) {
+                           return false;
+                         }
+                         const std::size_t base {static_cast<std::size_t>(st) * mw};
+                         for (std::size_t w = 0; w < mw; ++w) {
+                           const std::uint64_t m   {tables_.accept_mask[base + w]};
+                           const std::uint64_t neu {m & ~acc[w]};
+                           acc[w]  |= m;
+                           pending -= static_cast<std::size_t>(std::popcount(neu));
+                         }
+                         return pending == 0;
+                       }};
+      static_cast<void>(walk_unanchored(text, first_byte_skip, fold)); // stopped or not, what was folded answers
       for (std::size_t r = 0; r < tables_.rule_count; ++r) {
         hit[r] = ((acc[r >> 6U] >> (r & 63U)) & 1U) != 0;
       }
       return hit;
+    }
+
+    /*!
+     * \brief Whether any pattern matches the subject at least once: \ref which_matched, stopped at the first hit.
+     *
+     * Requires a build with \ref dfa_mode::which_matched.
+     *
+     * \param[in] text            Subject text.
+     * \param[in] first_byte_skip As for \ref which_matched.
+     * \return True if at least one pattern matched.
+     */
+    [[nodiscard]] bool any_matched(std::string_view text,
+                                   bool             first_byte_skip = true) const
+    {
+      if (tables_.rule_count == 0 || tables_.mask_words == 0) {
+        return false;
+      }
+      return walk_unanchored(text, first_byte_skip, [&](std::uint32_t st) {
+                               return tables_.any_accept[st] != 0;
+                             });
     }
 
     /*!
@@ -1346,6 +1321,72 @@ namespace real {
     }
 
   private:
+
+    /*!
+     * \brief Where the next byte that can start a rule is, from \p i.
+     * \param[in] text The subject.
+     * \param[in] i    The offset to look from.
+     * \return The offset, or one past the subject (\ref npos included) when there is none.
+     */
+    [[nodiscard]] std::size_t next_first_byte(std::string_view text,
+                                              std::size_t      i) const
+    {
+      if (tables_.skip_first_bytes.test(static_cast<std::uint8_t>(text[i]))) {
+        return i;
+      }
+      if (tables_.skip_single_first >= 0) {
+        return detail::find_byte(text, i, static_cast<char>(tables_.skip_single_first));
+      }
+      // Same adaptive probe→cascade as pike next_candidate (dense near-hit cheap); a larger set is probed to
+      // the end.
+      constexpr std::size_t probe      {32};
+      const bool            cascade    {tables_.skip_small_set_size >= 2U && text.size() - i > probe};
+      const std::size_t     window_end {cascade ? i + probe : text.size()};
+      std::size_t           p          {i};
+      while (p < window_end && !tables_.skip_first_bytes.test(static_cast<std::uint8_t>(text[p]))) {
+        ++p;
+      }
+      if (p < window_end || !cascade) {
+        return p;
+      }
+      return detail::find_bytes_cascade(text, window_end, tables_.skip_small_set.data(), tables_.skip_small_set_size);
+    }
+
+    /*!
+     * \brief Walks the which-matched machine over \p text, showing \p visit every state it stands in, the
+     *        first included (a nullable rule accepts before any byte), until \p visit answers true.
+     * \tparam Visit `bool(std::uint32_t state)`.
+     * \param[in] text            The subject.
+     * \param[in] first_byte_skip Whether to jump over the bytes that start no rule.
+     * \param[in] visit           Told each state; true stops the walk.
+     * \return Whether \p visit stopped it.
+     */
+    template <typename Visit>
+    [[nodiscard]] bool walk_unanchored(std::string_view text,
+                                       bool             first_byte_skip,
+                                       Visit            visit) const
+    {
+      std::uint32_t state   {tables_.start};
+      if (visit(state)) {
+        return true;
+      }
+      const bool    do_skip {first_byte_skip && tables_.skip_first_enabled};
+      // The jump runs from `restart`, never from the start state, which holds the rules anchored at offset 0:
+      // the first byte is always read, and leaves them behind.
+      for (std::size_t i = 0; i < text.size(); ++i) {
+        if (do_skip && state == tables_.restart) {
+          i = next_first_byte(text, i);
+          if (i >= text.size()) {
+            break;
+          }
+        }
+        state = next_state(state, text[i]);
+        if (visit(state)) {
+          return true;
+        }
+      }
+      return false;
+    }
 
     /*!
      * \brief The state the DFA moves to from \p state on byte \p c (0 is the dead state).

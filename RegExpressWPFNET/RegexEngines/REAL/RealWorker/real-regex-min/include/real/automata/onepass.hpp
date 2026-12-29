@@ -478,7 +478,7 @@ namespace real::detail {
           max_slot = std::max(max_slot, static_cast<std::size_t>(in.arg16));
         }
       }
-      slot_count_ = max_slot + 1;
+      slot_count_ = std::max(max_slot + 1, static_cast<std::size_t>(bp.slot_count)); // a group under `{0}` has slots and no `save`
       if (slot_count_ > max_slots) {
         bail("too many capture slots: the general Pike VM keeps these", static_cast<std::int32_t>(slot_count_));
         return;

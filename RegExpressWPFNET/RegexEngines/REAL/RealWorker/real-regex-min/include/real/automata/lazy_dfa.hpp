@@ -252,6 +252,7 @@ namespace real::detail {
     bool                    eligible       {true};  //!< Representable by the byte DFAs / Tier-A one-pass.
     bool                    has_assertions {false}; //!< A Tier-B build kept `assert_position` ops (else stripped/declined).
     bool                    unicode_word   {false}; //!< Program default word-ness for `\b \B \< \>` (Tier-B edge conditions).
+    std::uint16_t           slot_count     {2};     //!< The program's capture slots, those no op writes included.
   };
 
   /*!
@@ -846,6 +847,7 @@ namespace real::detail {
   {
     byte_program bp;
     bp.unicode_word = prog.unicode_word;
+    bp.slot_count   = prog.slot_count;
     if (prog.code.empty()) {
       // Never `eligible`: a reverse pass over an empty program answers npos everywhere, so the caller would
       // drop every candidate instead of falling back (a storage without an inner-literal prefix program).

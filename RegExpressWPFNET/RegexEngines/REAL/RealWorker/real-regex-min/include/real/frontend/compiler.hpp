@@ -253,6 +253,47 @@ namespace real::detail {
   }
 
   /*!
+   * \brief True if a capturing group sits under a quantifier of maximum 0 (`(a){0}`, `(?:(a)b){0}`): the
+   *        compiler emits nothing for it, so no op ever writes its slots.
+   * \param[in] tree    The AST.
+   * \param[in] idx     Root to walk from.
+   * \param[in] dropped Whether an enclosing quantifier already drops the subtree.
+   * \return Whether some capturing group is never emitted.
+   */
+  constexpr bool ast_has_dropped_group(const ast&   tree,
+                                       std::int32_t idx,
+                                       bool         dropped = false)
+  {
+    if (idx < 0) {
+      return false;
+    }
+    const ast_node& n {tree.nodes[static_cast<std::size_t>(idx)]};
+    switch (n.kind) {
+      case node_kind::group:
+        return (dropped && n.group >= 0) || ast_has_dropped_group(tree, n.child, dropped);
+      case node_kind::repeat:
+        return ast_has_dropped_group(tree, n.child, dropped || n.max == 0);
+      case node_kind::lookaround:
+        return ast_has_dropped_group(tree, n.child, dropped);
+      case node_kind::concat:
+      case node_kind::alternation:
+        for (std::int32_t c = n.child; c >= 0; c = tree.nodes[static_cast<std::size_t>(c)].next) {
+          if (ast_has_dropped_group(tree, c, dropped)) {
+            return true;
+          }
+        }
+        return false;
+      case node_kind::empty:
+      case node_kind::byte:
+      case node_kind::klass:
+      case node_kind::any:
+      case node_kind::anchor:
+        return false;
+    }
+    return false;
+  }
+
+  /*!
    * \brief Compiles an \ref ast into a \ref dynamic_program (NFA bytecode).
    */
   class compiler
@@ -543,11 +584,16 @@ namespace real::detail {
       // and loop routes do not. Last, so it clears every route hint set above; the compat-layer facts stay.
       // Under allow_raw_byte a `\C` lead may start inside a code point, as in RE2, and keeps its routes.
       prog.hints.raw_byte_starts = has_flag(flags_, flags::allow_raw_byte);
-      if (!prog.byte_mode && !prog.hints.raw_byte_starts && prog.hints.first_bytes_valid
-          && opens_on_continuation(prog.hints.first_bytes)) {
+      //
+      // A pattern with a group nothing writes (`(a){0}b`) goes the same way: the routes write the slots the
+      // code saves and no other, and one sizes its result by them.
+      if ((!prog.byte_mode && !prog.hints.raw_byte_starts && prog.hints.first_bytes_valid
+           && opens_on_continuation(prog.hints.first_bytes))
+          || ast_has_dropped_group(tree_, tree_.root)) {
         pattern_hints facts {};
         facts.empty_match_possible     = prog.hints.empty_match_possible;
         facts.nullable_captured_repeat = prog.hints.nullable_captured_repeat;
+        facts.raw_byte_starts          = prog.hints.raw_byte_starts;
         prog.hints                     = facts;
       }
       if (prog.code.size() > program_size_) {

@@ -246,7 +246,7 @@ namespace real {
         return false;
       }
       // Fused path: any fused bit or any ineligible hit.
-      if (std::ranges::any_of(st->fused->which_matched(text), std::identity {})) {
+      if (st->fused->any_matched(text)) {
         return true;
       }
       return std::ranges::any_of(st->ineligible_orig, [&](std::size_t oi) {

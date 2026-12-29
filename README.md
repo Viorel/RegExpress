@@ -77,7 +77,7 @@ The following engines are included:
 * [**Python**](https://www.python.org/) 3.15.3:
   * _re_,
   * [_regex_](https://pypi.org/project/regex) 2026.12.19,
-  * [_real-regex_](https://pypi.org/project/real-regex/) 2026.11.0,
+  * [_real-regex_](https://pypi.org/project/real-regex/) 2026.12.0,
   * [_corvus-regex-ecma262_](https://pypi.org/project/corvus-regex-ecma262/) 0.2.5.
 * [**D**](https://dlang.org/phobos/std_regex.html) 2.114.0 (*std.regex* module).
 * [**Perl**](https://perldoc.perl.org/perlreref) 5.40.2 (Strawberry Perl).
@@ -122,7 +122,7 @@ The following engines are included:
   * [_RegExp_](https://api.dart.dev/dart-core/RegExp-class.html),
   * [_oniguruma\_dart_](https://pub.dev/packages/oniguruma_dart) 1.0.1,
   * [_iregexp_](https://pub.dev/packages/iregexp) 0.3.0 (RFC 9485). 
-* [**REAL**](https://github.com/RECHE23/real-regex) 2026.11.0 (in C++),
+* [**REAL**](https://github.com/RECHE23/real-regex) 2026.12.0 (in C++),
 * [**PocketRegex**](https://github.com/pocket-libs/pocket-regex) 0.1.0 (in C).
 
 ## Running the playground
