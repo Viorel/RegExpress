@@ -55,11 +55,6 @@ namespace ZigPlugin
                 bool is_stdxRegex = Options.Library == RegexLibraryEnum.StdxRegex;
                 bool is_regexDashZig = Options.Library == RegexLibraryEnum.RegexDashZig;
 
-                lblDialect.Display( is_spectra );
-                cbxDialect.Display( is_spectra );
-                lblAnchor.Display( is_spectra );
-                cbxAnchor.Display( is_spectra );
-
                 pnlZigRegexOptions.Display( is_ZigRegex );
                 pnlMvzrOptions.Display( is_Mvzr );
                 pnlPzreOptions.Display( is_Pzre );

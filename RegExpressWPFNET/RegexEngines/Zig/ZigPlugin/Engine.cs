@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Windows.Controls;
+using ZigPlugin.Spectra;
 
 
 namespace ZigPlugin;

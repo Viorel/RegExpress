@@ -6,7 +6,8 @@ const json = std.json;
 const spectra = @import("spectra");
 
 const OPTIONS_TYPE = struct {
-    dialect: ?[]u8 = null,
+    dialect: ?[]const u8 = null,
+
     unicode: bool = true,
     case_insensitive: bool = false,
     multi_line: bool = false,
@@ -16,12 +17,15 @@ const OPTIONS_TYPE = struct {
     unicode_sets: bool = false,
     utf8: bool = true,
 
-    anchor: ?[]u8 = null,
+    anchor: ?[]const u8 = null,
+    matching: ?[]const u8 = null,
+
+    overlapping: bool = false,
 };
 
 const INPUT_TYPE = struct {
-    pattern: []u8,
-    text: []u8,
+    pattern: []const u8,
+    text: []const u8,
     options: OPTIONS_TYPE = .{},
 };
 
@@ -70,6 +74,17 @@ pub fn main1(init: std.process.Init) !void {
         }
     }
 
+    if (options.matching) |matching| {
+        if (std.mem.eql(u8, matching, "leftmost_first")) {
+            compile_options.matching = .leftmost_first;
+        } else if (std.mem.eql(u8, matching, "leftmost_longest")) {
+            compile_options.matching = .leftmost_longest;
+        } else {
+            std.debug.panic("Invalid matching: '{s}'", .{matching});
+            @panic("Invalid matching");
+        }
+    }
+
     compile_options.syntax.unicode = options.unicode;
     compile_options.syntax.case_insensitive = options.case_insensitive;
     compile_options.syntax.multi_line = options.multi_line;
@@ -97,6 +112,8 @@ pub fn main1(init: std.process.Init) !void {
         }
     }
 
+    const overlapping = options.overlapping;
+
     var regex = spectra.Regex.compile(allocator, pattern, compile_options) catch |err|
         {
             const error_text = try std.fmt.allocPrint(allocator, "{s}: {s} at {any}\n", //
@@ -109,29 +126,47 @@ pub fn main1(init: std.process.Init) !void {
         };
 
     var cache = try regex.cache(allocator);
-    var iterator = regex.findAll(&cache, text, search_options);
-
     var matches_arr: std.ArrayList([]i32) = .empty;
 
-    while (try iterator.nextCaptures()) |groups| {
-        var groups_arr: std.ArrayList(i32) = .empty;
+    if (overlapping) {
+        var iterator = regex.overlapping(&cache, text, search_options);
 
-        for (groups) |group| {
-            if (group) |g| {
-                try groups_arr.append(allocator, @intCast(g.start));
-                try groups_arr.append(allocator, @intCast(g.end));
-            } else {
-                try groups_arr.append(allocator, @intCast(-1));
-                try groups_arr.append(allocator, @intCast(-1));
-            }
+        while (try iterator.next()) |g| {
+            var groups_arr: std.ArrayList(i32) = .empty;
+
+            try groups_arr.append(allocator, @intCast(g.start));
+            try groups_arr.append(allocator, @intCast(g.end));
+
+            try matches_arr.append(allocator, groups_arr.items);
         }
+    } else {
+        var iterator = regex.findAll(&cache, text, search_options);
 
-        try matches_arr.append(allocator, groups_arr.items);
+        while (try iterator.nextCaptures()) |groups| {
+            var groups_arr: std.ArrayList(i32) = .empty;
+
+            for (groups) |group| {
+                if (group) |g| {
+                    try groups_arr.append(allocator, @intCast(g.start));
+                    try groups_arr.append(allocator, @intCast(g.end));
+                } else {
+                    try groups_arr.append(allocator, @intCast(-1));
+                    try groups_arr.append(allocator, @intCast(-1));
+                }
+            }
+
+            try matches_arr.append(allocator, groups_arr.items);
+        }
+    }
+
+    var names: std.ArrayList(?[]const u8) = .empty;
+    for (1..regex.captureCount()) |i| { // exclude default group
+        try names.append(allocator, regex.captureName(@intCast(i)));
     }
 
     const output_object: OUTPUT_TYPE =
         .{
-            .names = regex.nfa.names,
+            .names = names.items,
             .matches = matches_arr.items,
         };
 

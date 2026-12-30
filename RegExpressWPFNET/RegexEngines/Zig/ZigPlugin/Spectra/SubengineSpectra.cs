@@ -11,7 +11,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 
-namespace ZigPlugin;
+namespace ZigPlugin.Spectra;
 
 partial class SubengineSpectra( Options options ) : RegexSubengine
 {
@@ -19,7 +19,7 @@ partial class SubengineSpectra( Options options ) : RegexSubengine
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
-        return RegexEngineCapabilityEnum.None;
+        return options.overlapping ? RegexEngineCapabilityEnum.OverlappingMatches : RegexEngineCapabilityEnum.None;
     }
 
     public override SyntaxOptions GetSyntaxOptions( )
@@ -54,6 +54,9 @@ partial class SubengineSpectra( Options options ) : RegexSubengine
 
                 dialect = Enum.GetName( options.Dialect ),
                 anchor = Enum.GetName( options.Anchor ),
+                matching = Enum.GetName( options.Matching ),
+
+                overlapping = options.overlapping,
             },
         };
 

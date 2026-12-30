@@ -56,6 +56,13 @@ enum AnchorEnum
     both,
 }
 
+enum MatchingEnum
+{
+    None,
+    leftmost_first,
+    leftmost_longest,
+}
+
 enum RegexDashZigDialectEnum
 {
     None,
@@ -125,7 +132,9 @@ class Options
 
     public DialectEnum Dialect { get; set; } = DialectEnum.rust;
     public AnchorEnum Anchor { get; set; } = AnchorEnum.no;
+    public MatchingEnum Matching { get; set; }= MatchingEnum.leftmost_first;
     public bool utf8 { get; set; } = true;
+    public bool overlapping { get; set; }
 
     public string? storageSize { get; set; } = "1000";
 
