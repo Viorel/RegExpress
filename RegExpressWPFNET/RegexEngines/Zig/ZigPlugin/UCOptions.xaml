@@ -5,9 +5,9 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:ZigPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
-             xmlns:ui2="clr-namespace:ZigPlugin.RegexDashZig"
+             xmlns:uiRegexDashZig="clr-namespace:ZigPlugin.RegexDashZig"
              mc:Ignorable="d" 
-             d:DesignHeight="1014.221" d:DesignWidth="460.336" 
+             d:DesignHeight="1269.636" d:DesignWidth="460.336" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -246,7 +246,7 @@
 
         </StackPanel>
 
-        <ui2:UC_RegexDashZig x:Name="pnlRegexDashZig" Changed="Child_Changed"/>
+        <uiRegexDashZig:UCRegexDashZig x:Name="pnlRegexDashZig" Changed="Child_Changed"/>
 
     </StackPanel>
 </UserControl>

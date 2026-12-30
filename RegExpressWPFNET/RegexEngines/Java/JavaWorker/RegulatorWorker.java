@@ -38,6 +38,9 @@ class RegulatorWorker
             {
                 switch( byteFrequencies) 
                 {
+                case "None":
+                    // default
+                    break;
                 case "uniform":
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
@@ -48,7 +51,7 @@ class RegulatorWorker
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
-                    break;
+                    throw new Exception( "Invalid byteFrequencies: '" + byteFrequencies + "'");
                 }
             }
 
@@ -137,6 +140,9 @@ class RegulatorWorker
             {
                 switch( byteFrequencies) 
                 {
+                case "None":
+                    // default
+                    break;
                 case "uniform":
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
@@ -147,7 +153,7 @@ class RegulatorWorker
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
-                    break;
+                    throw new Exception( "Invalid byteFrequencies: '" + byteFrequencies + "'");
                 }
             }
 
@@ -239,6 +245,9 @@ class RegulatorWorker
             {
                 switch( byteFrequencies) 
                 {
+                case "None":
+                    // default
+                    break;
                 case "uniform":
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
@@ -249,7 +258,7 @@ class RegulatorWorker
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
-                    break;
+                    throw new Exception( "Invalid byteFrequencies: '" + byteFrequencies + "'");
                 }
             }
 
@@ -328,6 +337,9 @@ class RegulatorWorker
             {
                 switch( byteFrequencies) 
                 {
+                case "None":
+                    // default
+                    break;
                 case "uniform":
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.uniform());
                     break;
@@ -338,7 +350,7 @@ class RegulatorWorker
                     compile_options.setByteFrequencies( io.airlift.regulator.ByteFrequencies.json());
                     break;
                 default:
-                    break;
+                    throw new Exception( "Invalid byteFrequencies: '" + byteFrequencies + "'");
                 }
             }
 

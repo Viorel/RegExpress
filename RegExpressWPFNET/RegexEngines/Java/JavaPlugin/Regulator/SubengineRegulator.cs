@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 
-namespace JavaPlugin;
+namespace JavaPlugin.Regulator;
 
 sealed class RootobjectSimple
 {

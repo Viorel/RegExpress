@@ -16,13 +16,13 @@ using System.Windows.Shapes;
 namespace ZigPlugin.RegexDashZig
 {
     /// <summary>
-    /// Interaction logic for UC_RegexDashZig.xaml
+    /// Interaction logic for UCRegexDashZig.xaml
     /// </summary>
-    public partial class UC_RegexDashZig : UserControl
+    public partial class UCRegexDashZig : UserControl
     {
         public event EventHandler<RegexEngineOptionsChangedArgs>? Changed;
 
-        public UC_RegexDashZig( )
+        public UCRegexDashZig( )
         {
             InitializeComponent( );
         }
@@ -34,10 +34,9 @@ namespace ZigPlugin.RegexDashZig
 
         void UpdateUI( )
         {
-            Options? dc = this.DataContext as Options;
-            if( dc != null )
+            if( this.DataContext is Options options )
             {
-                bool is_pcre = dc.RegexDashZigDialect == RegexDashZigDialectEnum.pcre;
+                bool is_pcre = options.RegexDashZigDialect == RegexDashZigDialectEnum.pcre;
 
                 whole.IsEnabled = is_pcre;
                 pnlPcre.IsEnabled = is_pcre;

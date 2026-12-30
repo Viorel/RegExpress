@@ -93,16 +93,7 @@ namespace JavaPlugin
                 pnlRegion.Display( is_regex || is_safere );
                 pnlReggie.Display( is_reggie );
                 pnlJoni.Display( is_joni );
-
-                lblKind.Display( is_regulator );
-                cbxKind.Display( is_regulator );
-                lblByteFrequencies.Display( is_regulator );
-                cbxByteFrequencies.Display( is_regulator );
-                pnlRegulatorRe2.Display( is_regulator && Options.Kind == KindEnum.RE2 );
-                pnlRegulatorRust.Display( is_regulator && Options.Kind == KindEnum.Rust );
-                pnlRegulatorJava.Display( is_regulator && Options.Kind == KindEnum.Java );
-                pnlRegulatorTrinoJoni.Display( is_regulator && Options.Kind == KindEnum.TrinoJoni );
-                pnlRegulatorTrinoLike.Display( is_regulator && Options.Kind == KindEnum.TrinoLike );
+                pnlRegulator.Display( is_regulator );
                 pnlCorvusEcma.Display( is_corvus_ecma262 );
             }
             finally
@@ -132,6 +123,12 @@ namespace JavaPlugin
                 PackageEnum.regulator => "regulator",
                 _ => "Unknown"
             };
+        }
+
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }

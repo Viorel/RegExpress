@@ -1,4 +1,5 @@
-﻿using RegExpressLibrary;
+﻿using JavaPlugin.Regulator;
+using RegExpressLibrary;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Collections.Generic;
