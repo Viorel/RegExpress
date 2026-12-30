@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:ZigPlugin.Spectra"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="209.532" d:DesignWidth="602.282" Loaded="UserControl_Loaded">
+             d:DesignHeight="238.922" d:DesignWidth="602.282" Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
         <ResourceDictionary>
@@ -36,19 +36,26 @@
             <Grid.RowDefinitions>
                 <RowDefinition/>
                 <RowDefinition/>
+                <RowDefinition/>
             </Grid.RowDefinitions>
 
-            <Label x:Name="lblDialect" Grid.Column="0" Grid.Row="0" Content="Dialect:" Target="{Binding ElementName=cbxDialect}"/>
+            <Label Grid.Column="0" Grid.Row="0" Content="Dialect:" Target="{Binding ElementName=cbxDialect}"/>
             <ComboBox x:Name="cbxDialect" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Dialect, FallbackValue='rust'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ComboBoxItem Tag="rust"            Content="rust" />
                 <ComboBoxItem Tag="ecmascript"      Content="ecmascript" />
             </ComboBox>
 
-            <Label x:Name="lblAnchor" Grid.Column="0" Grid.Row="1" Content="Anchor:" Target="{Binding ElementName=cbxAnchor}" />
+            <Label Grid.Column="0" Grid.Row="1" Content="Anchor:" Target="{Binding ElementName=cbxAnchor}" />
             <ComboBox x:Name="cbxAnchor" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Anchor, FallbackValue='no'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ComboBoxItem Tag="no"      Content="no" />
                 <ComboBoxItem Tag="start"   Content="start" />
                 <ComboBoxItem Tag="both"    Content="both" />
+            </ComboBox>
+
+            <Label Grid.Column="0" Grid.Row="2" Content="Matching:" Target="{Binding ElementName=cbxMatching}" />
+            <ComboBox x:Name="cbxMatching" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding Matching, FallbackValue='leftmost_first'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="leftmost_first"      Content="leftmost_first" />
+                <ComboBoxItem Tag="leftmost_longest"    Content="leftmost_longest" />
             </ComboBox>
         </Grid>
 
