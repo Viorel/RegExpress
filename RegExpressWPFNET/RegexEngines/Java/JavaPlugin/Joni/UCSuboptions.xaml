@@ -1,0 +1,52 @@
+﻿<UserControl x:Class="JavaPlugin.Joni.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:JavaPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="327.704" d:DesignWidth="450.237" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"        Text="IGNORECASE" Note=""/>
+        <ui:CheckboxWithNote Prop="COMMENTS"                Text="EXTEND" Note=""/>
+        <ui:CheckboxWithNote Prop="MULTILINE"               Text="MULTILINE" Note=""/>
+        <ui:CheckboxWithNote Prop="DOTALL"                  Text="SINGLELINE" Note=""/>
+        <ui:CheckboxWithNote Prop="LONGEST_MATCH"           Text="FIND_LONGEST" Note=""/>
+        <ui:CheckboxWithNote Prop="FIND_NOT_EMPTY"          Text="FIND_NOT_EMPTY" Note=""/>
+        <ui:CheckboxWithNote Prop="NEGATE_SINGLELINE"       Text="NEGATE_SINGLELINE" Note=""/>
+        <ui:CheckboxWithNote Prop="DONT_CAPTURE_GROUP"      Text="DONT_CAPTURE_GROUP" Note=""/>
+        <ui:CheckboxWithNote Prop="CAPTURE_GROUP"           Text="CAPTURE_GROUP" Note=""/>
+
+        <ui:CheckboxWithNote Prop="NOTBOL"                  Text="NOTBOL" Note="" />
+        <ui:CheckboxWithNote Prop="NOTEOL"                  Text="NOTEOL" Note=""/>
+        <ui:CheckboxWithNote Prop="POSIX_REGION"            Text="POSIX_REGION" Note=""/>
+
+        <ui:CheckboxWithNote Prop="ASCII_RANGE"             Text="ASCII_RANGE" Note=""/>
+        <ui:CheckboxWithNote Prop="POSIX_BRACKET_ALL_RANGE" Text="POSIX_BRACKET_ALL_RANGE" Note=""/>
+        <ui:CheckboxWithNote Prop="WORD_BOUND_ALL_RANGE"    Text="WORD_BOUND_ALL_RANGE" Note=""/>
+
+        <ui:CheckboxWithNote Prop="NEWLINE_CRLF"            Text="NEWLINE_CRLF" Note=""/>
+        <ui:CheckboxWithNote Prop="NOTBOS"                  Text="NOTBOS" Note=""/>
+        <ui:CheckboxWithNote Prop="NOTEOS"                  Text="NOTEOS" Note=""/>
+        <ui:CheckboxWithNote Prop="CR_7_BIT"                Text="CR_7_BIT" Note=""/>
+
+        <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
+
+    </StackPanel>
+
+</UserControl>

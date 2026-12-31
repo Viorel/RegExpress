@@ -5,12 +5,12 @@ namespace ZigPlugin;
 enum RegexLibraryEnum
 {
     None,
-    ZigRegex,
+    ZigDashRegex,
     Mvzr,
     Pzre,
     EziGex,
     Zoptia0regex,
-    Z_Regex, // "z-regex"
+    ZDashRegex, // "z-regex"
     ZRegex,
     RegexDotZig, // "regex.zig"
     Spectra,
@@ -20,7 +20,7 @@ enum RegexLibraryEnum
 
 enum CaseFoldEnum
 {
-    None,
+    Unknown,
     none,
     simple,
     full,
@@ -85,7 +85,7 @@ enum RegexDashZigEngineEnum
 
 enum RegexDashZigEnum
 {
-    None,
+    Unknown,
     none,
     word,
     line
@@ -94,7 +94,7 @@ enum RegexDashZigEnum
 
 class Options
 {
-    public RegexLibraryEnum Library { get; set; } = RegexLibraryEnum.ZigRegex;
+    public RegexLibraryEnum Library { get; set; } = RegexLibraryEnum.ZigDashRegex;
 
     public bool case_insensitive { get; set; }
     public bool multiline { get; set; }
@@ -105,7 +105,7 @@ class Options
     public bool ecmascript { get; set; }
     //public bool bytes { get; set; } // not supported here
 
-    public CaseFoldEnum case_fold { get; set; } = CaseFoldEnum.None;
+    public CaseFoldEnum case_fold { get; set; } = CaseFoldEnum.Unknown;
     public string? max_repetition { get; set; }
     public ByteEngineEnum byte_engine { get; set; } = ByteEngineEnum.None;
     public bool unicode_word_boundary_in_dfa { get; set; }

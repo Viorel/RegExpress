@@ -5,8 +5,13 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:FortranPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             xmlns:Forgex="clr-namespace:FortranPlugin.Forgex"
+             xmlns:RegexPerazz="clr-namespace:FortranPlugin.RegexPerazz"
+             xmlns:RegexJeyemhex="clr-namespace:FortranPlugin.RegexJeyemhex"
+             xmlns:Fregex="clr-namespace:FortranPlugin.Fregex"
+             xmlns:CorvusEcma262="clr-namespace:FortranPlugin.CorvusEcma262"
              mc:Ignorable="d" 
-             d:DesignHeight="113.697" d:DesignWidth="325.992" 
+             d:DesignHeight="272.39" d:DesignWidth="620.497" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -14,14 +19,11 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
     <StackPanel Orientation="Vertical">
+
         <Grid Style="{StaticResource DetailsTable}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -41,39 +43,12 @@
             </ComboBox>
         </Grid>
 
-        <StackPanel x:Name="pnlFregex" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="ignorecase" Text="RE_IGNORECASE" Note="case-insensitive matching (ASCII)" />
-            <ui:CheckboxWithNote Prop="multiline" Text="RE_MULTILINE" Note="`^` and `$` also match at line breaks" />
-            <ui:CheckboxWithNote Prop="dotall" Text="RE_DOTALL" Note="`.` also matches a newline" />
+        <Forgex:UCSuboptions x:Name="pnlForgex" Changed="Child_Changed"/>
+        <RegexPerazz:UCSuboptions x:Name="pnlRegexPerazz" Changed="Child_Changed"/>
+        <RegexJeyemhex:UCSuboptions x:Name="pnlRegexJeyemhex" Changed="Child_Changed"/>
+        <Fregex:UCSuboptions x:Name="pnlFregex" Changed="Child_Changed"/>
+        <CorvusEcma262:UCSuboptions x:Name="pnlCorvusEcma262" Changed="Child_Changed"/>
 
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="77"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=step_limit}" Content="step__limit:"/>
-                <TextBox x:Name="step_limit" Grid.Column="1" Grid.Row="0" Text="{Binding step_limit, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– Limit the work done by one search" />
-            </Grid>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlCorvusEcma262" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="d" Text="has_indices" Note="`d`: accepted for completeness. The positions of the groups are always kept, so it changes nothing"/>
-            <ui:CheckboxWithNote Prop="MatchAll" Text="global" Note="`g` flag. Not used for matches."/>
-            <ui:CheckboxWithNote Prop="ignorecase" Text="ignore_case" Note="`i`: case is ignored, by the Canonicalize of the mode in force"/>
-            <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="`m`: `^` and `$` hold at line terminators."/>
-            <ui:CheckboxWithNote Prop="dotall" Text="dot_all" Note="`s`: the dot matches line terminators"/>
-            <ui:CheckboxWithNote Prop="u" Text="unicode" Note="`u`: the grammar of the u flag, and matching by code point"/>
-            <ui:CheckboxWithNote Prop="v" Text="unicode_sets" Note="`v`: the grammar of the v flag (set notation and properties of strings), and matching by code point"/>
-            <ui:CheckboxWithNote Prop="y" Text="sticky" Note="`y`: a match only at the position the search starts from"/>
-        </StackPanel>
-
-        <ui:CheckboxWithNote x:Name="cbxMatchAll" Prop="MatchAll" Text="Find all" Note="find all occurrences" />
     </StackPanel>
 
 </UserControl>

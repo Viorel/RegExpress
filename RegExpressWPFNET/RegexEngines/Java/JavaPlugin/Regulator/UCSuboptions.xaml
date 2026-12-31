@@ -1,0 +1,183 @@
+﻿<UserControl x:Class="JavaPlugin.Regulator.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:JavaPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="704.341" d:DesignWidth="543.615" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition MinWidth="99"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label x:Name="lblKind" Grid.Row="0" Grid.Column="0" Content="Language:" Target="{Binding ElementName=cbxKind}" />
+            <ComboBox x:Name="cbxKind" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Kind, FallbackValue='Java'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag ="RE2"            Content="RE2" />
+                <ComboBoxItem Tag ="Rust"           Content="Rust" />
+                <ComboBoxItem Tag ="Java"           Content="Java" />
+                <ComboBoxItem Tag ="TrinoJoni"      Content="Trino Joni" />
+                <ComboBoxItem Tag ="TrinoLike"      Content="Trino LIKE" />
+            </ComboBox>
+
+            <Label x:Name="lblByteFrequencies" Grid.Row="1" Grid.Column="0" Content="ByteFreq.:" Target="{Binding ElementName=cbxByteFrequencies}" />
+            <ComboBox x:Name="cbxByteFrequencies" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ByteFrequencies, FallbackValue='None'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag ="None"           Content="default" />
+                <ComboBoxItem Tag ="uniform"        Content="uniform" />
+                <ComboBoxItem Tag ="englishText"    Content="englishText" />
+                <ComboBoxItem Tag ="json"           Content="json" />
+            </ComboBox>
+        </Grid>
+
+        <StackPanel x:Name="pnlRe2" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="AnyByteEscape"               Text="AnyByteEscape" Note=""/>
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"            Text="CaseSensitive" IsInverted="True" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"                      Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="EmptyMatchAfterMatch"        Text="EmptyMatchAfterMatch" Note=""/>
+            <ui:CheckboxWithNote Prop="DISABLE_UNICODE_GROUPS"      Text="ExtendedUnicodeProperties" IsInverted="True" Note=""/>
+            <ui:CheckboxWithNote Prop="LITERAL"                     Text="Literal" Note=""/>
+            <ui:CheckboxWithNote Prop="LONGEST_MATCH"               Text="LongestMatch" Note=""/>
+            <ui:CheckboxWithNote Prop="DONT_CAPTURE_GROUP"          Text="NeverCapture" Note=""/>
+            <ui:CheckboxWithNote Prop="NeverNewline"                Text="NeverNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="OneLine"                     Text="OneLine" Note=""/>
+            <ui:CheckboxWithNote Prop="PerlClasses"                 Text="PerlClasses" Note=""/>
+            <ui:CheckboxWithNote Prop="PosixSyntax"                 Text="PosixSyntax" Note=""/>
+            <ui:CheckboxWithNote Prop="Utf8EmptyMatchBoundaries"    Text="Utf8EmptyMatchBoundaries" Note=""/>
+            <ui:CheckboxWithNote Prop="WordBoundary"                Text="WordBoundary" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemory}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemory" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlRust" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"    Text="CaseInsensitive" Note=""/>
+            <ui:CheckboxWithNote Prop="COMMENTS"            Text="Comments" Note=""/>
+            <ui:CheckboxWithNote Prop="NEWLINE_CRLF"        Text="Crlf" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"              Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="MULTILINE"           Text="Multiline" Note=""/>
+            <ui:CheckboxWithNote Prop="Octal"               Text="Octal" Note=""/>
+            <ui:CheckboxWithNote Prop="SwapGreed"           Text="SwapGreed" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CASE"        Text="Unicode" Note=""/>
+            <ui:CheckboxWithNote Prop="Bytes"               Text="Bytes" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryRust}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryRust" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+
+                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=NestLimitRust}">NestLimit:</Label>
+                <TextBox x:Name="NestLimitRust" Grid.Column="1" Grid.Row="1" Text="{Binding NestLimit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="1" Text="– syntax nesting depth" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlJava" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="CASE_INSENSITIVE"        Text="CaseInsensitive" Note=""/>
+            <ui:CheckboxWithNote Prop="COMMENTS"                Text="Comments" Note=""/>
+            <ui:CheckboxWithNote Prop="DOTALL"                  Text="DotMatchesNewline" Note=""/>
+            <ui:CheckboxWithNote Prop="LITERAL"                 Text="Literal" Note=""/>
+            <ui:CheckboxWithNote Prop="MULTILINE"               Text="Multiline" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CASE"            Text="UnicodeCase" Note=""/>
+            <ui:CheckboxWithNote Prop="UNICODE_CHARACTER_CLASS" Text="UnicodeCharacterClasses" Note=""/>
+            <ui:CheckboxWithNote Prop="UNIX_LINES"              Text="UnixLines" Note=""/>
+
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryJava}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryJava" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlTrinoJoni" Orientation="Vertical">
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxMemoryTrinoJoni}">MaxMemory:</Label>
+                <TextBox x:Name="MaxMemoryTrinoJoni" Grid.Column="1" Grid.Row="0" Text="{Binding MaxMemory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– positive compilation, DFA-cache and capture-search memory budget in bytes" />
+            </Grid>
+        </StackPanel>
+
+        <StackPanel x:Name="pnlTrinoLike" Orientation="Vertical">
+            <Grid Style="{StaticResource DetailsTable}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="33"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=Escape}">Escape:</Label>
+                <TextBox x:Name="Escape" Grid.Column="1" Grid.Row="0" Text="{Binding Escape, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– escape character, which makes the `%`, `_`, or escape character after it literal" />
+            </Grid>
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

@@ -43,24 +43,24 @@ namespace ZigPlugin
             {
                 ++ChangeCounter;
 
-                bool is_ZigRegex = Options.Library == RegexLibraryEnum.ZigRegex;
+                bool is_ZigRegex = Options.Library == RegexLibraryEnum.ZigDashRegex;
                 bool is_Mvzr = Options.Library == RegexLibraryEnum.Mvzr;
                 bool is_Pzre = Options.Library == RegexLibraryEnum.Pzre;
                 bool is_EziGex = Options.Library == RegexLibraryEnum.EziGex;
                 bool is_Zoptia0regex = Options.Library == RegexLibraryEnum.Zoptia0regex;
-                bool is_z_regex = Options.Library == RegexLibraryEnum.Z_Regex;
+                bool is_zDashRegex = Options.Library == RegexLibraryEnum.ZDashRegex;
                 bool is_zregex = Options.Library == RegexLibraryEnum.ZRegex;
                 bool is_regexDotZig = Options.Library == RegexLibraryEnum.RegexDotZig;
                 bool is_spectra = Options.Library == RegexLibraryEnum.Spectra;
                 bool is_stdxRegex = Options.Library == RegexLibraryEnum.StdxRegex;
                 bool is_regexDashZig = Options.Library == RegexLibraryEnum.RegexDashZig;
 
-                pnlZigRegexOptions.Display( is_ZigRegex );
-                pnlMvzrOptions.Display( is_Mvzr );
-                pnlPzreOptions.Display( is_Pzre );
-                pnlEziGexOptions.Display( is_EziGex );
+                pnlZigRegex.Display( is_ZigRegex );
+                pnlMvzr.Display( is_Mvzr );
+                pnlPzre.Display( is_Pzre );
+                pnlEziGex.Display( is_EziGex );
                 pnlZoptia0regex.Display( is_Zoptia0regex );
-                pnlZ_Regex.Display( is_z_regex );
+                pnlZDashRegex.Display( is_zDashRegex );
                 pnlZRegex.Display( is_zregex );
                 pnlRegexDotZig.Display( is_regexDotZig );
                 pnlSpectra.Display( is_spectra );
@@ -94,16 +94,6 @@ namespace ZigPlugin
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
-        }
-
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void tb_TextChanged( object sender, TextChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
         }
 
         private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )

@@ -43,7 +43,7 @@ namespace JavaPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
 
@@ -55,7 +55,7 @@ namespace JavaPlugin
             Notify( preferImmediateReaction: false );
         }
 
-        private void TextBox_Changed( object sender, TextChangedEventArgs e )
+        private void TextBox_TextChanged( object sender, TextChangedEventArgs e )
         {
             Notify( preferImmediateReaction: false );
         }
@@ -79,22 +79,15 @@ namespace JavaPlugin
                 bool is_regulator = package == PackageEnum.regulator;
                 bool is_corvus_ecma262 = package == PackageEnum.corvus_ecma262;
 
-                pnlCommon.Display( is_regex || is_re2j || is_safere || is_reggie );
-
-                CANON_EQ.Display( is_regex );
-                COMMENTS.Display( is_regex || is_safere );
-                LITERAL.Display( is_regex || is_safere || is_reggie );
-                UNICODE_CASE.Display( is_regex || is_safere );
-                UNICODE_CHARACTER_CLASS.Display( is_regex || is_safere || is_reggie );
-                UNIX_LINES.Display( is_regex || is_safere );
-                DISABLE_UNICODE_GROUPS.Display( is_re2j );
-                LONGEST_MATCH.Display( is_re2j );
-
-                pnlRegion.Display( is_regex || is_safere );
+                pnlJavaRegex.Display( is_regex );
+                pnlRE2J.Display( is_re2j );
+                pnlSafeRE.Display( is_safere );
                 pnlReggie.Display( is_reggie );
                 pnlJoni.Display( is_joni );
                 pnlRegulator.Display( is_regulator );
-                pnlCorvusEcma.Display( is_corvus_ecma262 );
+                pnlCorvusEcma262.Display( is_corvus_ecma262 );
+
+                pnlRegion.Display( is_regex || is_safere );
             }
             finally
             {

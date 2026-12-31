@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Windows.Controls;
-using ZigPlugin.Spectra;
 
 
 namespace ZigPlugin;
@@ -51,12 +50,12 @@ class Engine : RegexEngine
 
     public override string Subtitle => $"Zig ({Options.Library switch
     {
-        RegexLibraryEnum.ZigRegex => "zig-regex",
+        RegexLibraryEnum.ZigDashRegex => "zig-regex",
         RegexLibraryEnum.Mvzr => "mvzr",
         RegexLibraryEnum.Pzre => "PZRE",
         RegexLibraryEnum.EziGex => "ezi-gex",
         RegexLibraryEnum.Zoptia0regex => "zoptia0regex",
-        RegexLibraryEnum.Z_Regex => "z-regex",
+        RegexLibraryEnum.ZDashRegex => "z-regex",
         RegexLibraryEnum.ZRegex => "zregex",
         RegexLibraryEnum.RegexDotZig => "regex.zig",
         RegexLibraryEnum.Spectra => "spectra",
@@ -116,7 +115,7 @@ class Engine : RegexEngine
         //engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigRegex, unicode = false, unicode_sets = true, ecmascript = false } };
         //variants.Add( new FeatureMatrixVariant( "zig-regex (“v”)", engine ) );
 
-        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigRegex, unicode = true, unicode_sets = true, ecmascript = false } };
+        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigDashRegex, unicode = true, unicode_sets = true, ecmascript = false } };
         variants.Add( new FeatureMatrixVariant( "zig-regex (“uv”)", engine ) );
 
         //engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigRegex, unicode = false, unicode_sets = false, ecmascript = true } };
@@ -128,7 +127,7 @@ class Engine : RegexEngine
         //engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigRegex, unicode = false, unicode_sets = true, ecmascript = true } };
         //variants.Add( new FeatureMatrixVariant( "zig-regex (ecma, “v”)", engine ) );
 
-        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigRegex, unicode = true, unicode_sets = true, ecmascript = true } };
+        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZigDashRegex, unicode = true, unicode_sets = true, ecmascript = true } };
         variants.Add( new FeatureMatrixVariant( "zig-regex (ecma, “uv”)", engine ) );
 
 
@@ -151,10 +150,10 @@ class Engine : RegexEngine
         //engine = new( ) { Options = new Options { Library = RegexLibraryEnum.Z_Regex, unicode = true, v = false } };
         //variants.Add( new FeatureMatrixVariant( "z-regex (“u” flag)", engine ) );
 
-        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.Z_Regex, unicode = false, v = true, possessive = true } };
+        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZDashRegex, unicode = false, v = true, possessive = true } };
         variants.Add( new FeatureMatrixVariant( "z-regex (“v”)", engine ) );
 
-        
+
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.ZRegex } };
         variants.Add( new FeatureMatrixVariant( "zregex", engine ) );
 
@@ -183,7 +182,7 @@ class Engine : RegexEngine
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.Spectra, Dialect = DialectEnum.ecmascript, unicode = true, unicode_sets = true, utf8 = true } }; // ('utf8' cannot be false)
         variants.Add( new FeatureMatrixVariant( "spectra (ecma, “uv”)", engine ) );
 
-        
+
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.StdxRegex } };
         variants.Add( new FeatureMatrixVariant( "stdx.regex", engine ) );
 
@@ -200,7 +199,7 @@ class Engine : RegexEngine
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.RegexDashZig, RegexDashZigDialect = RegexDashZigDialectEnum.pcre, utf8 = true, unicode = true } };
         variants.Add( new FeatureMatrixVariant( "regex-zig (“pcre”)", engine ) );
 
-        engine = new ( ) { Options = new Options { Library = RegexLibraryEnum.RegexDashZig, RegexDashZigDialect = RegexDashZigDialectEnum.rust, utf8 = true, unicode = true } };
+        engine = new( ) { Options = new Options { Library = RegexLibraryEnum.RegexDashZig, RegexDashZigDialect = RegexDashZigDialectEnum.rust, utf8 = true, unicode = true } };
         variants.Add( new FeatureMatrixVariant( "regex-zig (“rust”)", engine ) );
 
         engine = new( ) { Options = new Options { Library = RegexLibraryEnum.RegexDashZig, RegexDashZigDialect = RegexDashZigDialectEnum.perl, utf8 = true, unicode = true } };
@@ -236,17 +235,17 @@ class Engine : RegexEngine
     {
         return Options.Library switch
         {
-            RegexLibraryEnum.ZigRegex => new SubengineZigRegex( Options ),
-            RegexLibraryEnum.Mvzr => new SubengineMvzr( Options ),
-            RegexLibraryEnum.Pzre => new SubenginePzre( Options ),
-            RegexLibraryEnum.EziGex => new SubengineEziGex( Options ),
-            RegexLibraryEnum.Zoptia0regex => new SubengineZoptia0regex( Options ),
-            RegexLibraryEnum.Z_Regex => new SubengineZ_Regex( Options ),
-            RegexLibraryEnum.ZRegex => new SubengineZRegex( Options ),
-            RegexLibraryEnum.RegexDotZig => new SubengineRegexDotZig( Options ),
-            RegexLibraryEnum.Spectra => new SubengineSpectra( Options ),
-            RegexLibraryEnum.StdxRegex => new SubengineStdxRegex( Options ),
-            RegexLibraryEnum.RegexDashZig => new RegexDashZig.SubengineRegexDashZig( Options ),
+            RegexLibraryEnum.ZigDashRegex => new ZigDashRegex.Subengine( Options ),
+            RegexLibraryEnum.Mvzr => new Mvzr.Subengine( Options ),
+            RegexLibraryEnum.Pzre => new Pzre.Subengine( Options ),
+            RegexLibraryEnum.EziGex => new EziGex.Subengine( Options ),
+            RegexLibraryEnum.Zoptia0regex => new Zoptia0regex.Subengine( Options ),
+            RegexLibraryEnum.ZDashRegex => new ZDashRegex.Subengine( Options ),
+            RegexLibraryEnum.ZRegex => new ZRegex.Subengine( Options ),
+            RegexLibraryEnum.RegexDotZig => new RegexDotZig.Subengine( Options ),
+            RegexLibraryEnum.Spectra => new Spectra.Subengine( Options ),
+            RegexLibraryEnum.StdxRegex => new StdxRegex.Subengine( Options ),
+            RegexLibraryEnum.RegexDashZig => new RegexDashZig.Subengine( Options ),
             _ => throw new InvalidOperationException( ),
         };
     }

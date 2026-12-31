@@ -1,0 +1,47 @@
+﻿<UserControl x:Class="ZigPlugin.StdxRegex.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:ZigPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="128.522" d:DesignWidth="575.082" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note="`(?i)`: a character matches each character of its case orbit"/>
+        <ui:CheckboxWithNote Prop="multiline" Text="multi_line" Note="`(?m)`: `^` and `$` match at each line's start and end, not at the text's alone"/>
+        <ui:CheckboxWithNote Prop="dot_all" Text="dot_matches_line_feed" Note="`(?s)`: `.` matches a line feed too"/>
+        <ui:CheckboxWithNote Prop="ungreedy" Text="swap_greed" Note="`(?U)`: a quantifier is lazy, and greedy with a `?` after it"/>
+
+        <Grid Style="{StaticResource DetailsTable}" >
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="55"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=storageSize}" Content="Storage size:"/>
+            <TextBox x:Name="storageSize" Grid.Column="1" Grid.Row="0" Text="{Binding storageSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="0" Text="– The instructions a pattern may take" />
+        </Grid>
+
+    </StackPanel>
+
+</UserControl>

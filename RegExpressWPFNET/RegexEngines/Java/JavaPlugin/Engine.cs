@@ -1,5 +1,4 @@
-﻿using JavaPlugin.Regulator;
-using RegExpressLibrary;
+﻿using RegExpressLibrary;
 using RegExpressLibrary.SyntaxColouring;
 using System;
 using System.Collections.Generic;
@@ -156,13 +155,13 @@ class Engine : RegexEngine
     {
         return Options.Package switch
         {
-            PackageEnum.regex => new SubengineRegex( Options ),
-            PackageEnum.re2j => new SubengineRE2J( Options ),
-            PackageEnum.safere => new SubengineSafeRE( Options ),
-            PackageEnum.reggie => new SubengineReggie( Options ),
-            PackageEnum.joni => new SubengineJoni( Options ),
-            PackageEnum.regulator => new SubengineRegulator( Options ),
-            PackageEnum.corvus_ecma262 => new SubengineCorvusEcma262( Options ),
+            PackageEnum.regex => new JavaRegex.Subengine( Options ),
+            PackageEnum.re2j => new RE2J.Subengine( Options ),
+            PackageEnum.safere => new SafeRE.Subengine( Options ),
+            PackageEnum.reggie => new Reggie.Subengine( Options ),
+            PackageEnum.joni => new Joni.Subengine( Options ),
+            PackageEnum.regulator => new Regulator.Subengine( Options ),
+            PackageEnum.corvus_ecma262 => new CorvusEcma262.Subengine( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

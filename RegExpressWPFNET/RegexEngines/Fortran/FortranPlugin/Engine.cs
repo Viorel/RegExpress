@@ -132,11 +132,11 @@ class Engine : RegexEngine
     {
         return Options.Module switch
         {
-            ModuleEnum.Forgex => new SubengineForgex( Options ),
-            ModuleEnum.RegexPerazz => new SubengineRegexPerazz( Options ),
-            ModuleEnum.RegexJeyemhex => new SubengineRegexJeyemhex( Options ),
-            ModuleEnum.Fregex => new SubengineFregex( Options ),
-            ModuleEnum.CorvusEcma262 => new SubengineCorvusEcma262( Options ),
+            ModuleEnum.Forgex => new Forgex.Subengine( Options ),
+            ModuleEnum.RegexPerazz => new RegexPerazz.Subengine( Options ),
+            ModuleEnum.RegexJeyemhex => new RegexJeyemhex.Subengine( Options ),
+            ModuleEnum.Fregex => new Fregex.Subengine( Options ),
+            ModuleEnum.CorvusEcma262 => new CorvusEcma262.Subengine( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

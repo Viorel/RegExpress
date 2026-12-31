@@ -4,19 +4,17 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:VBScriptPlugin"
+             xmlns:VbsRegExp="clr-namespace:VBScriptPlugin.VbsRegExp"
+             xmlns:TbRegExp="clr-namespace:VBScriptPlugin.TbRegExp"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             Loaded="UserControl_Loaded" Height="100" Width="400">
+             Loaded="UserControl_Loaded" d:DesignHeight="154.6" d:DesignWidth="441.6">
 
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -32,18 +30,14 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Kind:" Target="{Binding ElementName=cbxImplementation}" />
-            <ComboBox x:Name="cbxImplementation" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Implementation, FallbackValue='VBScript'}" SelectionChanged="cbxImplementation_SelectionChanged">
+            <ComboBox x:Name="cbxImplementation" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Implementation, FallbackValue='VBScript'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag="VBScript"          Text="VBScript"                 Version="{x:Static local:Versions.VBScript}" d:Version="" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="tbRegExp"          Text="tbRegExp (twinBASIC)"     Version="{x:Static local:Versions.TwinBasic}" />
             </ComboBox>
-
         </Grid>
 
-        <ui:CheckboxWithNote Prop="IgnoreCase" Note="case-insensitive search"/>
-        <ui:CheckboxWithNote Prop="Multiline" Note="let “^” and “$” to match the beginning and end of lines"/>
-        <ui:CheckboxWithNote x:Name="cbxDotAll" Prop="DotAll" Note="let “.” match newlines" Visibility="Collapsed"/>
-        <ui:CheckboxWithNote x:Name="cbxDotAllDISABLED" Text="DotAll" Note="let “.” match newlines" IsEnabled="False" Visibility="Collapsed"/>
-        <ui:CheckboxWithNote Prop="Global" Note="match all occurrences"/>
+        <VbsRegExp:UCSuboptions x:Name="pnlVbsRegExp" Changed="Child_Changed"/>
+        <TbRegExp:UCSuboptions x:Name="pnlTbRegExp" Changed="Child_Changed"/>
 
     </StackPanel>
 

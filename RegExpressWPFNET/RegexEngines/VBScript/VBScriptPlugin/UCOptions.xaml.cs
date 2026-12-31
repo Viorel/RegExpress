@@ -47,8 +47,8 @@ namespace VBScriptPlugin
                 bool is_vbscript = Options.Implementation == ImplementationEnum.VBScript;
                 bool is_tbRegExp = Options.Implementation == ImplementationEnum.tbRegExp;
 
-                cbxDotAll.Display( is_tbRegExp );
-                cbxDotAllDISABLED.Display( !is_tbRegExp );
+                pnlVbsRegExp.Display( is_vbscript );
+                pnlTbRegExp.Display( is_tbRegExp );
 
             }
             finally
@@ -65,12 +65,7 @@ namespace VBScriptPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void cbxImplementation_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
@@ -85,5 +80,10 @@ namespace VBScriptPlugin
             UpdateUI( );
         }
 
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
+        }
     }
 }

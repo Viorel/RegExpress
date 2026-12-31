@@ -1,0 +1,118 @@
+﻿<UserControl x:Class="ZigPlugin.RegexDashZig.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:ZigPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="345.2" d:DesignWidth="236"
+             Loaded="UserControl_Loaded"
+             >
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="pnlRegexDashZig" Orientation="Vertical">
+        <ui:CheckboxWithNote Prop="case_insensitive" Text="ignore_case" Note=""/>
+        <ui:CheckboxWithNote Prop="utf8" Text="utf8" Note=""/>
+        <ui:CheckboxWithNote Prop="unicode" Text="unicode" Note=""/>
+        <ui:CheckboxWithNote Prop="multiline" Text="multi_line" Note=""/>
+        <ui:CheckboxWithNote Prop="dot_all" Text="dot_all" Note=""/>
+        <ui:CheckboxWithNote Prop="extended" Text="extended" Note=""/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="77"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="0" Content="dialect:" Target="{Binding ElementName=dialect}" />
+            <ComboBox x:Name="dialect" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding RegexDashZigDialect, FallbackValue='perl'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="oniguruma"       Content="oniguruma" />
+                <ComboBoxItem Tag="pcre"            Content="pcre" />
+                <ComboBoxItem Tag="perl"            Content="perl" IsSelected="True" />
+                <ComboBoxItem Tag="posix_bre"       Content="posix_bre" />
+                <ComboBoxItem Tag="posix_ere"       Content="posix_ere" />
+                <ComboBoxItem Tag="rust"            Content="rust" />
+            </ComboBox>
+
+            <Label Grid.Column="0" Grid.Row="1" Content="engine:" Target="{Binding ElementName=engine}" />
+            <ComboBox x:Name="engine" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding RegexDashZigEngine, FallbackValue='auto'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="auto"            Content="auto" IsSelected="True" />
+                <ComboBoxItem Tag="backtrack"       Content="backtrack" />
+                <ComboBoxItem Tag="pike"            Content="pike" />
+                <ComboBoxItem Tag="dfa"             Content="dfa" />
+            </ComboBox>
+
+            <Label Grid.Column="0" Grid.Row="2" Content="whole:" Target="{Binding ElementName=whole}" Visibility="{Binding Visibility, ElementName=whole}" IsEnabled="{Binding IsEnabled, ElementName=whole}" />
+            <ComboBox x:Name="whole" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding RegexDashZigWhole, FallbackValue='none'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="none"            Content="none" IsSelected="True" />
+                <ComboBoxItem Tag="word"            Content="word" />
+                <ComboBoxItem Tag="line"            Content="line" />
+            </ComboBox>
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_pattern_len}" Target="{Binding ElementName=max_pattern_len}" Content="max__pattern__len:"/>
+            <TextBox x:Name="max_pattern_len" Grid.Column="1" Grid.Row="3" Text="{Binding max_pattern_len, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_pattern_len}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_depth}" Target="{Binding ElementName=max_depth}" Content="max__depth:"/>
+            <TextBox x:Name="max_depth" Grid.Column="1" Grid.Row="4" Text="{Binding max_depth, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_depth}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_repeat}" Target="{Binding ElementName=max_repeat}" Content="max__repeat:"/>
+            <TextBox x:Name="max_repeat" Grid.Column="1" Grid.Row="5" Text="{Binding max_repeat, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_repeat}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_program_len}" Target="{Binding ElementName=max_program_len}" Content="max__program__len:"/>
+            <TextBox x:Name="max_program_len" Grid.Column="1" Grid.Row="6" Text="{Binding max_program_len, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_program_len}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_capture_bytes}" Target="{Binding ElementName=max_capture_bytes}" Content="max__capture__bytes:"/>
+            <TextBox x:Name="max_capture_bytes" Grid.Column="1" Grid.Row="7" Text="{Binding max_capture_bytes, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_capture_bytes}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_steps}" Target="{Binding ElementName=max_steps}" Content="max__steps:"/>
+            <TextBox x:Name="max_steps" Grid.Column="1" Grid.Row="8" Text="{Binding max_steps, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_steps}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_stack}" Target="{Binding ElementName=max_stack}" Content="max__stack:"/>
+            <TextBox x:Name="max_stack" Grid.Column="1" Grid.Row="9" Text="{Binding max_stack, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_stack}" Text="" />
+
+            <Label Grid.Column="0" Grid.Row="{Binding (Grid.Row), ElementName=max_dfa_cache}" Target="{Binding ElementName=max_dfa_cache}" Content="max__dfa__cache:"/>
+            <TextBox x:Name="max_dfa_cache" Grid.Column="1" Grid.Row="10" Text="{Binding max_dfa_cache, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="{Binding (Grid.Row), ElementName=max_dfa_cache}" Text="" />
+        </Grid>
+
+        <StackPanel x:Name="pnlPcre" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="ascii" Text="ascii_digits" Note=""/>
+            <ui:CheckboxWithNote Prop="dollar_endonly" Text="dollar_endonly" Note=""/>
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

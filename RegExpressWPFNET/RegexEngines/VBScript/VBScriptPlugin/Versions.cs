@@ -17,7 +17,7 @@ static class Versions
     {
         try
         {
-            return SubengineVBScript.GetVersion( NonCancellable.Instance );
+            return VbsRegExp.Subengine.GetVersion( NonCancellable.Instance );
         }
         catch( Exception exc )
         {

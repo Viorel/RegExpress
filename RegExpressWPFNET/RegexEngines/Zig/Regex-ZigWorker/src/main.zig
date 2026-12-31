@@ -143,7 +143,6 @@ pub fn main1(init: std.process.Init) !void {
                 @panic("Invalid whole");
             }
         }
-        compile_options.pcre.whole = o.whole;
     }
 
     var re = try regex_zig.Regex.compile(allocator, pattern, compile_options, null);

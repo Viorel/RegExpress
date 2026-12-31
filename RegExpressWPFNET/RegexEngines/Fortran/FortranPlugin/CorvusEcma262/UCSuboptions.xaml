@@ -1,0 +1,36 @@
+﻿<UserControl x:Class="FortranPlugin.CorvusEcma262.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:FortranPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="149.322" d:DesignWidth="634.282" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="d" Text="has_indices" Note="`d`: accepted for completeness. The positions of the groups are always kept, so it changes nothing"/>
+        <ui:CheckboxWithNote Prop="MatchAll" Text="global" Note="`g` flag. Not used for matches."/>
+        <ui:CheckboxWithNote Prop="ignorecase" Text="ignore_case" Note="`i`: case is ignored, by the Canonicalize of the mode in force"/>
+        <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="`m`: `^` and `$` hold at line terminators."/>
+        <ui:CheckboxWithNote Prop="dotall" Text="dot_all" Note="`s`: the dot matches line terminators"/>
+        <ui:CheckboxWithNote Prop="u" Text="unicode" Note="`u`: the grammar of the u flag, and matching by code point"/>
+        <ui:CheckboxWithNote Prop="v" Text="unicode_sets" Note="`v`: the grammar of the v flag (set notation and properties of strings), and matching by code point"/>
+        <ui:CheckboxWithNote Prop="y" Text="sticky" Note="`y`: a match only at the position the search starts from"/>
+
+    </StackPanel>
+
+</UserControl>

@@ -5,8 +5,17 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:ZigPlugin"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
-             xmlns:uiRegexDashZig="clr-namespace:ZigPlugin.RegexDashZig"
-             xmlns:uiSpectra="clr-namespace:ZigPlugin.Spectra"
+             xmlns:ZigDashRegex="clr-namespace:ZigPlugin.ZigDashRegex"
+             xmlns:Mvzr="clr-namespace:ZigPlugin.Mvzr"
+             xmlns:Pzre="clr-namespace:ZigPlugin.Pzre"
+             xmlns:EziGex="clr-namespace:ZigPlugin.EziGex"
+             xmlns:Zoptia0regex="clr-namespace:ZigPlugin.Zoptia0regex"
+             xmlns:ZDashRegex="clr-namespace:ZigPlugin.ZDashRegex"
+             xmlns:ZRegex="clr-namespace:ZigPlugin.ZRegex"
+             xmlns:RegexDotZig="clr-namespace:ZigPlugin.RegexDotZig"
+             xmlns:Spectra="clr-namespace:ZigPlugin.Spectra"
+             xmlns:StdxRegex="clr-namespace:ZigPlugin.StdxRegex"
+             xmlns:RegexDashZig="clr-namespace:ZigPlugin.RegexDashZig"
              mc:Ignorable="d" 
              d:DesignHeight="1269.636" d:DesignWidth="460.336" 
              Loaded="UserControl_Loaded">
@@ -16,10 +25,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -34,13 +39,13 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Library:" Target="{Binding ElementName=cbxLibrary}" />
-            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigRegex'}" SelectionChanged="ComboBox_SelectionChanged" >
-                <ui:ComboBoxItemWithVersion Tag="ZigRegex"      Text="zig-regex"        Version="{x:Static local:Versions.ZigRegex}" IsSelected="True" />
+            <ComboBox x:Name="cbxLibrary" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Library, FallbackValue='ZigDashRegex'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ui:ComboBoxItemWithVersion Tag="ZigDashRegex"  Text="zig-regex"        Version="{x:Static local:Versions.ZigDashRegex}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="Mvzr"          Text="mvzr"             Version="{x:Static local:Versions.Mvzr}" />
                 <ui:ComboBoxItemWithVersion Tag="Pzre"          Text="PZRE"             Version="{x:Static local:Versions.Pzre}" />
                 <ui:ComboBoxItemWithVersion Tag="EziGex"        Text="ezi-gex"          Version="{x:Static local:Versions.EziGex}" />
                 <ui:ComboBoxItemWithVersion Tag="Zoptia0regex"  Text="zoptia0regex"     Version="{x:Static local:Versions.Zoptia0regex}" />
-                <ui:ComboBoxItemWithVersion Tag="Z_Regex"       Text="z-regex"          Version="{x:Static local:Versions.Z_Regex}" />
+                <ui:ComboBoxItemWithVersion Tag="ZDashRegex"    Text="z-regex"          Version="{x:Static local:Versions.ZDashRegex}" />
                 <ui:ComboBoxItemWithVersion Tag="ZRegex"        Text="zregex"           Version="{x:Static local:Versions.ZRegex}" />
                 <ui:ComboBoxItemWithVersion Tag="RegexDotZig"   Text="regex.zig"        Version="{x:Static local:Versions.RegexDotZig}" />
                 <ui:ComboBoxItemWithVersion Tag="Spectra"       Text="spectra"          Version="{x:Static local:Versions.Spectra}" />
@@ -49,179 +54,17 @@
             </ComboBox>
         </Grid>
 
-        <StackPanel x:Name="pnlZigRegexOptions" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="case_insensitive" Note=""/>
-            <ui:CheckboxWithNote Prop="multiline" Note=""/>
-            <ui:CheckboxWithNote Prop="dot_all" Note=""/>
-            <ui:CheckboxWithNote Prop="extended" Note=""/>
-            <ui:CheckboxWithNote Prop="unicode" Note=""/>
-            <ui:CheckboxWithNote Prop="unicode_sets" Note=""/>
-            <ui:CheckboxWithNote Prop="ecmascript" Note=""/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlMvzrOptions" Orientation="Vertical">
-        </StackPanel>
-
-        <StackPanel x:Name="pnlPzreOptions" Orientation="Vertical">
-        </StackPanel>
-
-        <StackPanel x:Name="pnlEziGexOptions" Orientation="Vertical">
-            <!--
-                Cannot be set at runtime
-                
-                <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note=""/>
-                <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note=""/>
-                <ui:CheckboxWithNote Prop="dot_all" Text="dot_matches_newline" Note=""/>
-                <ui:CheckboxWithNote Prop="unicode" Text="unicode" Note=""/>
-                <ui:CheckboxWithNote Prop="unicode_word_boundary_in_dfa" Text="unicode_word_boundary_in_dfa" Note=""/>
-                <ui:CheckboxWithNote Prop="prefilter" Text="prefilter" Note=""/>
-
-                <Grid Style="{StaticResource DetailsTable}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto" MinWidth="55"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=case_fold}" Content="case__fold:"/>
-                    <ComboBox x:Name="case_fold" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding case_fold, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
-                        <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
-                        <ComboBoxItem Tag ="none"       Content="none" />
-                        <ComboBoxItem Tag ="simple"     Content="simple" />
-                        <ComboBoxItem Tag ="full"       Content="full" />
-                    </ComboBox>
-                    <TextBlock Grid.Column="2" Grid.Row="0" Text="" />
-
-                    <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=max_repetition}" Content="max__repetition:"/>
-                    <TextBox x:Name="max_repetition" Grid.Column="1" Grid.Row="1" Text="{Binding max_repetition, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                    <TextBlock Grid.Column="2" Grid.Row="1" Text="" />
-
-                    <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=byte_engine}" Content="byte__engine:"/>
-                    <ComboBox x:Name="byte_engine" Grid.Column="1" Grid.Row="2" SelectedValuePath="Tag" SelectedValue="{Binding byte_engine, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
-                        <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
-                        <ComboBoxItem Tag ="auto"       Content="auto" />
-                        <ComboBoxItem Tag ="enabled"    Content="enabled" />
-                        <ComboBoxItem Tag ="disabled"   Content="disabled" />
-                    </ComboBox>
-                    <TextBlock Grid.Column="2" Grid.Row="2" Text="" />
-
-                    <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=simd}" Content="simd:"/>
-                    <ComboBox x:Name="simd" Grid.Column="1" Grid.Row="3" SelectedValuePath="Tag" SelectedValue="{Binding simd, FallbackValue='None'}" VerticalAlignment="Center" MinWidth="77" SelectionChanged="ComboBox_SelectionChanged" >
-                        <ComboBoxItem Tag ="None"       Content="" IsSelected="True" />
-                        <ComboBoxItem Tag ="auto"       Content="auto" />
-                        <ComboBoxItem Tag ="off"        Content="off" />
-                    </ComboBox>
-                    <TextBlock Grid.Column="2" Grid.Row="3" Text="" />
-                </Grid>
-                -->
-        </StackPanel>
-
-        <StackPanel x:Name="pnlZoptia0regex" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="posix" Note="POSIX ERE syntax and leftmost-longest semantics"/>
-            <ui:CheckboxWithNote Prop="longest" Note="switch to leftmost-longest (POSIX) matching"/>
-            <ui:CheckboxWithNote Prop="literal" Note="interpret pattern as literal, not regexp"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlZ_Regex" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note="Case insensitive matching"/>
-            <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="^ and $ match line boundaries"/>
-            <ui:CheckboxWithNote Prop="dot_all" Text="dot_all" Note="Dot matches newline"/>
-            <ui:CheckboxWithNote Prop="sticky" Text="sticky" Note="Never scanning ahead"/>
-            <ui:CheckboxWithNote Prop="unicode" Text="unicode" Note="Stricter escape-sequence syntax validation"/>
-            <ui:CheckboxWithNote Prop="v" Text="v" Note="Unicode Sets mode"/>
-            <ui:CheckboxWithNote Prop="possessive" Text="possessive" Note="`*+`, `++` and `?+` as possessive quantifiers (match greedily, never give back)"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlZRegex" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note="Case-insensitive matching, using Unicode simple case folding"/>
-            <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="`^`/`$` match at line boundaries in addition to text boundaries"/>
-            <ui:CheckboxWithNote Prop="dot_all" Text="dot_all" Note="`.` also matches `\n`"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlRegexDotZig" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="case_insensitive" Text="caseInsensitive" Note="Case-insensitive matching ('i' flag)"/>
-            <ui:CheckboxWithNote Prop="multiline" Text="multiline" Note="Multiline mode ('m' flag): '^' and '$' match at line boundaries ('\n')"/>
-            <ui:CheckboxWithNote Prop="dot_all" Text="dotAll" Note="Dot-all mode ('s' flag): '.' matches any character including newline '\n'"/>
-            <ui:CheckboxWithNote Prop="ungreedy" Text="ungreedy" Note="Inverts the greediness of quantifiers ('U' flag)"/>
-            <ui:CheckboxWithNote Prop="ascii" Text="ascii" Note="Restrict shorthand classes (\d, \w, \s) and boundaries to ASCII"/>
-            <ui:CheckboxWithNote Prop="extended" Text="extended" Note="Extended (verbose) mode ('x' flag): ignores unescaped ASCII whitespace and `#` line comments between tokens. Whitespace inside bracket expressions and inside `\Q…\E` quotes remains significant"/>
-
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="55"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=maxPatternLength}" Content="maxPatternLength:"/>
-                <TextBox x:Name="maxPatternLength" Grid.Column="1" Grid.Row="0" Text="{Binding maxPatternLength, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– Maximum allowed pattern length in bytes" />
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=maxNestingDepth}" Content="maxNestingDepth:"/>
-                <TextBox x:Name="maxNestingDepth" Grid.Column="1" Grid.Row="1" Text="{Binding maxNestingDepth, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text="– Maximum group/parenthesis nesting depth during parsing" />
-
-                <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=maxProgramSize}" Content="maxProgramSize:"/>
-                <TextBox x:Name="maxProgramSize" Grid.Column="1" Grid.Row="2" Text="{Binding maxProgramSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="2" Text="– Maximum compiled instruction count in the bytecode program" />
-
-                <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=maxCaptures}" Content="maxCaptures:"/>
-                <TextBox x:Name="maxCaptures" Grid.Column="1" Grid.Row="3" Text="{Binding maxCaptures, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="3" Text="– Maximum number of capturing groups allowed in a pattern" />
-
-                <Label Grid.Column="0" Grid.Row="4" Target="{Binding ElementName=maxRepetition}" Content="maxRepetition:"/>
-                <TextBox x:Name="maxRepetition" Grid.Column="1" Grid.Row="4" Text="{Binding maxRepetition, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="4" Text="– Maximum repetition count in bounded repetitions {min,max}" />
-
-                <Label Grid.Column="0" Grid.Row="5" Target="{Binding ElementName=startOffset}" Content="startOffset:"/>
-                <TextBox x:Name="startOffset" Grid.Column="1" Grid.Row="5" Text="{Binding startOffset, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="5" Text="" />
-            </Grid>
-
-        </StackPanel>
-
-        <uiSpectra:UCSpectra x:Name="pnlSpectra" Changed="Child_Changed"/>
-
-        <StackPanel x:Name="pnlStdxRegex" Orientation="Vertical">
-
-            <ui:CheckboxWithNote Prop="case_insensitive" Text="case_insensitive" Note="`(?i)`: a character matches each character of its case orbit"/>
-            <ui:CheckboxWithNote Prop="multiline" Text="multi_line" Note="`(?m)`: `^` and `$` match at each line's start and end, not at the text's alone"/>
-            <ui:CheckboxWithNote Prop="dot_all" Text="dot_matches_line_feed" Note="`(?s)`: `.` matches a line feed too"/>
-            <ui:CheckboxWithNote Prop="ungreedy" Text="swap_greed" Note="`(?U)`: a quantifier is lazy, and greedy with a `?` after it"/>
-
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="55"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=storageSize}" Content="Storage size:"/>
-                <TextBox x:Name="storageSize" Grid.Column="1" Grid.Row="0" Text="{Binding storageSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– The instructions a pattern may take" />
-
-            </Grid>
-
-        </StackPanel>
-
-        <uiRegexDashZig:UCRegexDashZig x:Name="pnlRegexDashZig" Changed="Child_Changed"/>
+        <ZigDashRegex:UCSuboptions x:Name="pnlZigRegex" Changed="Child_Changed" />
+        <Mvzr:UCSuboptions x:Name="pnlMvzr" Changed="Child_Changed" />
+        <Pzre:UCSuboptions x:Name="pnlPzre" Changed="Child_Changed" />
+        <EziGex:UCSuboptions x:Name="pnlEziGex" Changed="Child_Changed" />
+        <Zoptia0regex:UCSuboptions x:Name="pnlZoptia0regex" Changed="Child_Changed" />
+        <ZDashRegex:UCSuboptions x:Name="pnlZDashRegex" Changed="Child_Changed" />
+        <ZRegex:UCSuboptions x:Name="pnlZRegex" Changed="Child_Changed" />
+        <RegexDotZig:UCSuboptions x:Name="pnlRegexDotZig" Changed="Child_Changed" />
+        <Spectra:UCSuboptions x:Name="pnlSpectra" Changed="Child_Changed"/>
+        <StdxRegex:UCSuboptions x:Name="pnlStdxRegex" Changed="Child_Changed"/>
+        <RegexDashZig:UCSuboptions x:Name="pnlRegexDashZig" Changed="Child_Changed"/>
 
     </StackPanel>
 </UserControl>

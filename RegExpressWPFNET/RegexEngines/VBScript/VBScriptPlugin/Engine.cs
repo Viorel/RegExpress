@@ -122,8 +122,8 @@ class Engine : RegexEngine
     {
         return Options.Implementation switch
         {
-            ImplementationEnum.VBScript => new SubengineVBScript( Options ),
-            ImplementationEnum.tbRegExp => new SubengineTbRegExp( Options ),
+            ImplementationEnum.VBScript => new VbsRegExp.Subengine( Options ),
+            ImplementationEnum.tbRegExp => new TbRegExp.Subengine( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

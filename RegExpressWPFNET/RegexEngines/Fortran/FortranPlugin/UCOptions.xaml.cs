@@ -49,16 +49,6 @@ namespace FortranPlugin
             Notify( preferImmediateReaction: true );
         }
 
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void tb_TextChanged( object sender, TextChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
         void UpdateUI( )
         {
             if( !IsFullyLoaded ) return;
@@ -74,10 +64,11 @@ namespace FortranPlugin
                 bool is_fregex = Options.Module == ModuleEnum.Fregex;
                 bool is_corvus_ecma262 = Options.Module == ModuleEnum.CorvusEcma262;
 
+                pnlForgex.Display( is_forgex );
+                pnlRegexJeyemhex.Display( is_jeyemhex );
+                pnlRegexPerazz.Display( is_perazz );
                 pnlFregex.Display( is_fregex );
                 pnlCorvusEcma262.Display( is_corvus_ecma262 );
-
-                cbxMatchAll.Display( is_forgex || is_jeyemhex || is_perazz );
             }
             finally
             {
@@ -92,6 +83,12 @@ namespace FortranPlugin
             DataContext = Options;
 
             UpdateUI( );
+        }
+
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }
