@@ -71,8 +71,6 @@ namespace DartPlugin
 
                 pnlRegExp.Display( is_regexp );
                 pnlOnigurumaDart.Display( is_oniguruma );
-                lblOnigurumaSyntax.Display( is_oniguruma );
-                cbxOnigurumaSyntax.Display( is_oniguruma );
                 pnlIRegexp.Display( is_iregexp );
             }
             finally
@@ -88,11 +86,10 @@ namespace DartPlugin
             Notify( preferImmediateReaction: true );
         }
 
-        private void cbxOnigurumaSyntax_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
         {
             UpdateUI( );
-
-            Notify( preferImmediateReaction: true );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }

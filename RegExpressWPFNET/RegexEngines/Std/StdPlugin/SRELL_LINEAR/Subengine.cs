@@ -8,24 +8,24 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Reflection;
-using System.Text.Json;
 
 
-namespace DartPlugin;
+namespace StdPlugin.SRELL_LINEAR;
 
-class SubengineRegExp( Options options ) : RegexSubengine
+class Subengine( Options options ) : RegexSubengine
 {
-    static readonly LazyData<bool /*unicode*/, FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
+    static readonly LazyData<(GrammarEnum grammar, bool uflag, bool vflag), FeatureMatrix> LazyFeatureMatrix = new( d => BuildFeatureMatrix( d.grammar, d.uflag, d.vflag ) );
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
-        return RegexEngineCapabilityEnum.NoGroupIndex;
+        return RegexEngineCapabilityEnum.None;
     }
 
     public override SyntaxOptions GetSyntaxOptions( )
     {
-        FeatureMatrix fm = LazyFeatureMatrix.GetValue( options.unicode );
+        FeatureMatrix fm = LazyFeatureMatrix.GetValue( (options.Grammar, options.unicodesets, options.vmode) );
 
         return new SyntaxOptions
         {
@@ -34,129 +34,111 @@ class SubengineRegExp( Options options ) : RegexSubengine
         };
     }
 
-    public sealed class RootObject
-    {
-        public required Match[] Matches { get; set; }
-    }
-
-    public sealed class Match
-    {
-        public required int[] r { get; set; }
-        public required string?[] g { get; set; }
-        public required string?[] ng { get; set; }
-    }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.package == PackageEnum.RegExp );
+        Debug.Assert( options.Compiler == CompilerEnum.SRELL_LINEAR );
 
-        var data = new
-        {
-            pattern,
-            text,
-            options = new
-            {
-                multiLine = options.multiLine,
-                caseSensitive = !options.caseInsensitive,
-                unicode = options.unicode,
-                dotAll = options.dotAll,
-            }
-        };
-        string json = JsonSerializer.Serialize( data );
+        UInt64? max_dfacache = ValidationUtilities.ParseUInt64( "max_dfacache", options.max_dfacache );
+        UInt64? max_states = ValidationUtilities.ParseUInt64( "max_states", options.max_states );
 
         using ProcessHelper ph = new( GetWorkerExePath( ) );
 
         ph.AllEncoding = EncodingEnum.UTF8;
 
-        ph.StreamWriter = sw =>
+        ph.BinaryWriter = bw =>
         {
-            sw.Write( json );
+            bw.Write( "m" );
+            bw.Write( (byte)'b' );
+
+            bw.Write( pattern );
+            bw.Write( text );
+
+            bw.Write( Enum.GetName( options.Grammar )! );
+            bw.Write( options.Locale ?? "" );
+
+            bw.Write( Convert.ToByte( options.icase ) );
+            bw.Write( Convert.ToByte( options.nosubs ) );
+            bw.Write( Convert.ToByte( options.optimize ) );
+            bw.Write( Convert.ToByte( options.collate ) );
+            bw.Write( Convert.ToByte( options.multiline ) );
+            bw.Write( Convert.ToByte( options.dotall ) );
+            bw.Write( Convert.ToByte( options.unicodesets ) );
+            bw.Write( Convert.ToByte( options.vmode ) );
+
+            bw.Write( Convert.ToByte( options.match_not_bol ) );
+            bw.Write( Convert.ToByte( options.match_not_eol ) );
+            bw.Write( Convert.ToByte( options.match_not_bow ) );
+            bw.Write( Convert.ToByte( options.match_not_eow ) );
+            bw.Write( Convert.ToByte( options.match_any ) );
+            bw.Write( Convert.ToByte( options.match_not_null ) );
+            bw.Write( Convert.ToByte( options.match_continuous ) );
+            bw.Write( Convert.ToByte( options.match_prev_avail ) );
+
+            bw.WriteOptional( max_dfacache );
+            bw.WriteOptional( max_states );
+
+            bw.Write( (byte)'e' );
         };
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-#if DEBUG
-        using StreamReader sr = new( ph.OutputStream );
-        string output = sr.ReadToEnd( );
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( output );
-#else
-        RootObject? root_object = JsonSerializer.Deserialize<RootObject>( ph.OutputStream );
-#endif
-
-        if( root_object == null ) throw new Exception( "Invalid response." );
+        var br = ph.BinaryReader;
 
         List<IMatch> matches = [];
+        Utf8IndexConverter index_converter = new( text );
         SimpleTextGetter stg = new( text );
-        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
+        SimpleMatch? current_match = null;
 
-        foreach( Match m in root_object.Matches )
+        if( br.ReadByte( ) != 'b' ) throw new Exception( "Invalid response." );
+
+        bool done = false;
+
+        while( !done )
         {
             if( cnc.IsCancellationRequested ) break;
 
-            SimpleMatch match;
-
+            switch( br.ReadByte( ) )
             {
-                int native_start = m.r[0];
-                int native_end = m.r[1];
-                Debug.Assert( native_start >= 0 && native_end >= native_start );
+            case (byte)'m':
+            {
+                int native_index = checked((int)br.ReadInt64( ));
+                int native_length = checked((int)br.ReadInt64( ));
 
-                int native_length = native_end - native_start;
-
-                match = SimpleMatch.Create( index_converter.ConvertStartEnd( native_start, native_end ), stg );
-                match.AddDefaultGroup( );
+                current_match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
+                matches.Add( current_match );
             }
-
+            break;
+            case (byte)'g':
             {
-                // unnamed groups
+                if( current_match == null ) throw new Exception( "Invalid response." );
 
-                for( int i = 0; i < m.g.Length; ++i )
+                string name = br.ReadString( );
+                int native_index = checked((int)br.ReadInt64( ));
+                int native_length = checked((int)br.ReadInt64( ));
+
+                bool success = native_index >= 0 && native_length >= 0;
+
+                if( string.IsNullOrWhiteSpace( name ) ) name = current_match.Groups.Count( ).ToString( CultureInfo.InvariantCulture );
+
+                if( !success )
                 {
-                    int group_index = i + 1;
-                    string? name = null; // try to determine the name?
-                    if( string.IsNullOrWhiteSpace( name ) ) name = group_index.ToString( CultureInfo.InvariantCulture );
-
-                    string? g = m.g[i];
-                    bool success = g != null;
-
-                    if( !success )
-                    {
-                        match.AddFailedGroup( name );
-                    }
-                    else
-                    {
-                        // no details
-
-                        match.AddSucceededNoDetailsGroup( name, g! );
-                    }
+                    current_match.AddFailedGroup( name );
+                }
+                else
+                {
+                    current_match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
                 }
             }
-
-            {
-                // named groups (also presented in unnamed groups)
-
-                for( int i = 0; i < m.ng.Length; i += 2 )
-                {
-                    string name = m.ng[i]!;
-                    string? value = m.ng[i + 1];
-
-                    bool success = value != null;
-
-                    if( !success )
-                    {
-                        match.AddFailedGroup( name );
-                    }
-                    else
-                    {
-                        // no details
-
-                        match.AddSucceededNoDetailsGroup( name, value! );
-                    }
-                }
+            break;
+            case (byte)'e':
+                done = true;
+                break;
+            default:
+                throw new Exception( "Invalid response." );
             }
-
-            matches.Add( match );
         }
 
         return new RegexMatches( matches.Count, matches );
@@ -166,12 +148,12 @@ class SubengineRegExp( Options options ) : RegexSubengine
     {
         string assembly_location = Assembly.GetExecutingAssembly( ).Location;
         string assembly_dir = Path.GetDirectoryName( assembly_location )!;
-        string worker_exe = Path.Combine( assembly_dir, "regexpworker.bin" );
+        string worker_exe = Path.Combine( assembly_dir, @"SrellLinearWorker.bin" );
 
         return worker_exe;
     }
 
-    static FeatureMatrix BuildFeatureMatrix( bool unicode )
+    static FeatureMatrix BuildFeatureMatrix( GrammarEnum grammar, bool uflag, bool vflag )
     {
         return new FeatureMatrix
         {
@@ -187,7 +169,7 @@ class SubengineRegExp( Options options ) : RegexSubengine
             XModeComments = false,
             InsideSets_XModeComments = false,
 
-            Flags = false,
+            Flags = true,
             ScopedFlags = true,
             CircumflexFlags = false,
             ScopedCircumflexFlags = false,
@@ -196,7 +178,7 @@ class SubengineRegExp( Options options ) : RegexSubengine
 
             Literal_QE = false,
             InsideSets_Literal_QE = false,
-            InsideSets_Literal_qBrace = false,
+            InsideSets_Literal_qBrace = uflag || vflag,
 
             Esc_a = false,
             Esc_b = false,
@@ -206,20 +188,20 @@ class SubengineRegExp( Options options ) : RegexSubengine
             Esc_r = true,
             Esc_t = true,
             Esc_v = true,
-            Esc_Octal = unicode ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
+            Esc_Octal = FeatureMatrix.OctalEnum.None,
             Esc_Octal0_1_3 = false,
             Esc_oBrace = false,
             Esc_x2 = true,
             Esc_xBrace = false,
             Esc_u4 = true,
             Esc_U8 = false,
-            Esc_uBrace = unicode,
+            Esc_uBrace = true,
             Esc_UBrace = false,
             Esc_c1 = true,
             Esc_C1 = false,
             Esc_CMinus = false,
             Esc_NBrace = false,
-            GenericEscape = !unicode,
+            GenericEscape = false,
 
             InsideSets_Esc_a = false,
             InsideSets_Esc_b = true,
@@ -229,20 +211,20 @@ class SubengineRegExp( Options options ) : RegexSubengine
             InsideSets_Esc_r = true,
             InsideSets_Esc_t = true,
             InsideSets_Esc_v = true,
-            InsideSets_Esc_Octal = unicode ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
+            InsideSets_Esc_Octal = FeatureMatrix.OctalEnum.None,
             InsideSets_Esc_Octal0_1_3 = false,
             InsideSets_Esc_oBrace = false,
             InsideSets_Esc_x2 = true,
             InsideSets_Esc_xBrace = false,
             InsideSets_Esc_u4 = true,
             InsideSets_Esc_U8 = false,
-            InsideSets_Esc_uBrace = unicode,
+            InsideSets_Esc_uBrace = true,
             InsideSets_Esc_UBrace = false,
-            InsideSets_Esc_c1 = true,
+            InsideSets_Esc_c1 = true, // is seems that '[\cM]' matches 'M', not '\r';
             InsideSets_Esc_C1 = false,
             InsideSets_Esc_CMinus = false,
             InsideSets_Esc_NBrace = false,
-            InsideSets_GenericEscape = !unicode,
+            InsideSets_GenericEscape = false,
 
             Class_Dot = true,
             Class_Cbyte = false,
@@ -261,7 +243,7 @@ class SubengineRegExp( Options options ) : RegexSubengine
             Class_wW = true,
             Class_X = false,
             Class_pP = false,
-            Class_pPBrace = unicode,
+            Class_pPBrace = true,
 
             InsideSets_Class_dD = true,
             InsideSets_Class_hHhexa = false,
@@ -275,12 +257,12 @@ class SubengineRegExp( Options options ) : RegexSubengine
             InsideSets_Class_wW = true,
             InsideSets_Class_X = false,
             InsideSets_Class_pP = false,
-            InsideSets_Class_pPBrace = unicode,
+            InsideSets_Class_pPBrace = true,
             InsideSets_Class_Name = false,
             InsideSets_Equivalence = false,
             InsideSets_Collating = false,
 
-            InsideSets_Operators = false,
+            InsideSets_Operators = uflag || vflag,
             InsideSets_OperatorsExtended = false,
             InsideSets_Operator_Ampersand = false,
             InsideSets_Operator_Plus = false,
@@ -289,18 +271,18 @@ class SubengineRegExp( Options options ) : RegexSubengine
             InsideSets_Operator_MinusBased = false,
             InsideSets_Operator_Circumflex = false,
             InsideSets_Operator_Exclamation = false,
-            InsideSets_Operator_DoubleAmpersand = false,
+            InsideSets_Operator_DoubleAmpersand = uflag || vflag,
             InsideSets_Operator_DoubleVerticalLine = false,
-            InsideSets_Operator_DoubleMinus = false,
+            InsideSets_Operator_DoubleMinus = uflag || vflag,
             InsideSets_Operator_DoubleTilde = false,
 
             Anchor_Circumflex = true,
             Anchor_Dollar = true,
-            Anchor_A = false,
+            Anchor_A = true,
             Anchor_Z = FeatureMatrix.AnchorZModeEnum.None,
-            Anchor_z = false,
+            Anchor_z = true,
             Anchor_G = false,
-            Anchor_G_Option = false,
+            Anchor_G_Option = true,
             Anchor_bB = true,
             Anchor_bg = false,
             Anchor_bBBrace = false,
@@ -319,22 +301,22 @@ class SubengineRegExp( Options options ) : RegexSubengine
             DuplicateGroupName = true,
 
             NoncapturingGroup = true,
-            PositiveLookahead = true,
-            NegativeLookahead = true,
-            PositiveLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
-            NegativeLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
-            NestedLookaround = true,
+            PositiveLookahead = false,
+            NegativeLookahead = false,
+            PositiveLookbehind = FeatureMatrix.LookModeEnum.None,
+            NegativeLookbehind = FeatureMatrix.LookModeEnum.None,
+            NestedLookaround = false,
             AtomicGroup = false,
             BranchReset = false,
             NonatomicPositiveLookahead = false,
             NonatomicPositiveLookbehind = false,
             AbsentOperator = false,
             AllowSpacesInGroups = false,
-            CapturingLookaroundGroups = true,
+            CapturingLookaroundGroups = false,
 
-            Backref_Num = FeatureMatrix.BackrefEnum.Any,
+            Backref_Num = FeatureMatrix.BackrefEnum.None,
             Backref_kApos = false,
-            Backref_kLtGt = true,
+            Backref_kLtGt = false,
             Backref_kBrace = false,
             Backref_kNum = false,
             Backref_kNegNum = false,
@@ -359,9 +341,9 @@ class SubengineRegExp( Options options ) : RegexSubengine
             Quantifier_Braces = FeatureMatrix.PunctuationEnum.Normal,
             Quantifier_Braces_FreeForm = FeatureMatrix.PunctuationEnum.None,
             Quantifier_Braces_Spaces = FeatureMatrix.SpaceUsageEnum.None,
-            Quantifier_Braces_BadIsError = unicode,
+            Quantifier_Braces_BadIsError = true,
             Quantifier_LowAbbrev = false,
-            Quantifier_Lazy = true,
+            Quantifier_Lazy = grammar == GrammarEnum.ECMAScript,
             Quantifier_Possessive = false,
 
             Conditional_BackrefByNumber = false,
@@ -388,13 +370,12 @@ class SubengineRegExp( Options options ) : RegexSubengine
             Unicode_Class_wW = false,
             InsideSets_Unicode = true,
             UnicodeCaseFolding = true,
-            KeepSurrogatePairs = unicode,
+            KeepSurrogatePairs = true,
             FuzzyMatchingParams = false,
-            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.None,
+            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.Accept,
             Σσς = true,
             ßSS = false,
 
-            Ext_Ph1 = true,
             Ext_Ph2 = true,
             Ext_Ph3 = true,
         };

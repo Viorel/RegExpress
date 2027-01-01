@@ -117,8 +117,8 @@ class Engine : RegexEngine
     {
         return Options.Kind switch
         {
-            KindEnum.Ctre => new SubengineCtre( Options ),
-            KindEnum.MRegex => new SubengineMRegex( Options ),
+            KindEnum.Ctre => new CTRE.Subengine( Options ),
+            KindEnum.MRegex => new MRegex.Subengine( Options ),
             _ => throw new NotImplementedException( )
         };
     }

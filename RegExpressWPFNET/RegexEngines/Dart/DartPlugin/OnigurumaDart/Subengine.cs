@@ -12,9 +12,9 @@ using System.Reflection;
 using System.Text.Json;
 
 
-namespace DartPlugin;
+namespace DartPlugin.OnigurumaDart;
 
-class SubengineOnigurumaDart( Options options ) : RegexSubengine
+class Subengine( Options options ) : RegexSubengine
 {
     static readonly LazyData<OnigurumaSyntaxEnum /*syntax*/, FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 

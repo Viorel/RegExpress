@@ -58,13 +58,12 @@ namespace BoostPlugin
 
         private void cbxGrammar_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
-            Notify( true );
+            Notify( preferImmediateReaction: true );
         }
-
 
         private void CheckBox_Changed( object sender, RoutedEventArgs e )
         {
-            Notify( false );
+            Notify( preferImmediateReaction: false );
         }
 
         internal void SetOptions( Options options )

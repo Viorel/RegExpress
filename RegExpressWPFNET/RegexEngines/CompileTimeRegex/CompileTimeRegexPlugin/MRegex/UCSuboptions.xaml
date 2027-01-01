@@ -1,0 +1,32 @@
+﻿<UserControl x:Class="CompileTimeRegexPlugin.MRegex.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:CompileTimeRegexPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="90.749" d:DesignWidth="482.786" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="case_insensitive" Text="icase" Note="Makes matching case-insensitive"/>
+        <ui:CheckboxWithNote Prop="singleline" Text="dotall" Note="Makes wildcards (.) match line break characters"/>
+        <ui:CheckboxWithNote Prop="ungreedy" Text="ungreedy" Note="Swaps the behavior of lazy and greedy quantifiers"/>
+        <ui:CheckboxWithNote Prop="unroll" Text="unroll" Note="Enables the compiler to be more aggressive when unrolling repetition loops"/>
+
+    </StackPanel>
+
+</UserControl>

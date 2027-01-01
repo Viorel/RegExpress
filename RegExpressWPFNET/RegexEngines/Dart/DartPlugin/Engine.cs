@@ -143,9 +143,9 @@ class Engine : RegexEngine
 
         return options.package switch
         {
-            PackageEnum.RegExp => new SubengineRegExp( options ),
-            PackageEnum.OnigurumaDart => new SubengineOnigurumaDart( options ),
-            PackageEnum.IRegexp => new SubengineIRegexp( options ),
+            PackageEnum.RegExp => new RegExp.Subengine( options ),
+            PackageEnum.OnigurumaDart => new OnigurumaDart.Subengine( options ),
+            PackageEnum.IRegexp => new IRegexp.Subengine( options ),
             _ => throw new NotImplementedException( ),
         };
     }

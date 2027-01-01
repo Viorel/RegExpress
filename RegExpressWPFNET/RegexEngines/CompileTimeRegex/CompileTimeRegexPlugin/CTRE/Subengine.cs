@@ -15,16 +15,16 @@ using System.Text.RegularExpressions;
 using System.Threading;
 
 
-namespace CompileTimeRegexPlugin;
+namespace CompileTimeRegexPlugin.CTRE;
 
-partial class SubengineCtre( Options options ) : RegexSubengine
+partial class Subengine( Options options ) : RegexSubengine
 {
     static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
     static readonly Lock Locker = new( );
     static readonly List<string> PathsToDeleteOnExit = [];
 
-    static SubengineCtre( )
+    static Subengine( )
     {
         AppDomain.CurrentDomain.ProcessExit += HandleExit;
     }

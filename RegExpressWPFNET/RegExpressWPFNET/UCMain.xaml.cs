@@ -136,7 +136,7 @@ namespace RegExpressWPFNET
             Animation1From = animation1.From;
             animation1.From = 0;
 
-            FindMatchesLoop = new ResumableLoop( "Match", FindMatchesThreadProc, 333, 555 );
+            FindMatchesLoop = new ResumableLoop( "Match", FindMatchesThreadProc, 555, 777 );
             UpdateWhitespaceWarningLoop = new ResumableLoop( "WS Warning", UpdateWhitespaceWarningThreadProc, 444, 777 );
             ShowPatternInfoLoop = new ResumableLoop( "PatternInfo", ShowPatternInfoThreadProc, 333, 555 );
             ShowTextInfoLoop = new ResumableLoop( "TextInfo", ShowTextInfoThreadProc, 333, 555 );

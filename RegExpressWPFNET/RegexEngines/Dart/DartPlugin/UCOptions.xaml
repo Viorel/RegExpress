@@ -4,6 +4,9 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:DartPlugin"
+             xmlns:RegExp="clr-namespace:DartPlugin.RegExp"
+             xmlns:OnigurumaDart="clr-namespace:DartPlugin.OnigurumaDart"
+             xmlns:IRegexp="clr-namespace:DartPlugin.IRegexp"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
              d:DesignHeight="539.207" d:DesignWidth="666.746" 
@@ -31,7 +34,6 @@
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition/>
-                <RowDefinition/>
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}" />
@@ -41,62 +43,11 @@
                 <ui:ComboBoxItemWithVersion Tag="IRegexp"       Text="IRegexp"          Version="{x:Static local:Versions.IRegexp}" />
             </ComboBox>
 
-            <Label x:Name="lblOnigurumaSyntax" Grid.Column="0" Grid.Row="1" Content="Syntax:" Target="{Binding ElementName=cbxOnigurumaSyntax}" />
-            <ComboBox x:Name="cbxOnigurumaSyntax" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding OnigurumaSyntax, FallbackValue='onigSyntaxOniguruma'}" SelectionChanged="cbxOnigurumaSyntax_SelectionChanged" >
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxOniguruma"       Text="onigSyntaxOniguruma"      IsSelected="True" />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxAsis"            Text="onigSyntaxAsis"           />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxRuby"            Text="onigSyntaxRuby"           />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxPerl"            Text="onigSyntaxPerl"           />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxPerlNg"          Text="onigSyntaxPerlNg"         />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxJava"            Text="onigSyntaxJava"           />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxPython"          Text="onigSyntaxPython"         />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxGrep"            Text="onigSyntaxGrep"           />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxEmacs"           Text="onigSyntaxEmacs"          />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxPosixBasic"      Text="onigSyntaxPosixBasic"     />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxPosixExtended"   Text="onigSyntaxPosixExtended"  />
-                <ui:ComboBoxItemWithVersion Tag="onigSyntaxGnuRegex"        Text="onigSyntaxGnuRegex"       />
-            </ComboBox>
-
         </Grid>
 
-        <StackPanel x:Name="pnlRegExp" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="multiLine" Note="^ and $ will match the beginning and end of a line, as well as matching beginning and end of the input"/>
-            <ui:CheckboxWithNote Prop="caseInsensitive" Text="caseSensitive" IsInverted="True" Note="do not ignore the case of letters when matching"/>
-            <ui:CheckboxWithNote Prop="unicode" Note="treat the pattern as a Unicode pattern per the ECMAScript standard"/>
-            <ui:CheckboxWithNote Prop="dotAll" Note="the . pattern will match all characters, including line terminators"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlOnigurumaDart" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="caseInsensitive" Text="ignoreCase" Note=""/>
-            <ui:CheckboxWithNote Prop="extend" Note=""/>
-            <ui:CheckboxWithNote Prop="multiLine" Note=""/>
-            <ui:CheckboxWithNote Prop="dotAll" Text="singleLine" Note=""/>
-            <ui:CheckboxWithNote Prop="findLongest" Note=""/>
-            <ui:CheckboxWithNote Prop="findNotEmpty" Note=""/>
-            <ui:CheckboxWithNote Prop="negateSingleLine" Note=""/>
-            <ui:CheckboxWithNote Prop="dontCaptureGroup" Note=""/>
-            <ui:CheckboxWithNote Prop="captureGroup" Note=""/>
-            <ui:CheckboxWithNote Prop="notBol" Note=""/>
-            <ui:CheckboxWithNote Prop="notEol" Note=""/>
-            <ui:CheckboxWithNote Prop="posixRegion" Note=""/>
-            <ui:CheckboxWithNote Prop="checkValidityOfString" Note=""/>
-            <ui:CheckboxWithNote Prop="ignoreCaseIsAscii" Note=""/>
-            <ui:CheckboxWithNote Prop="wordIsAscii" Note=""/>
-            <ui:CheckboxWithNote Prop="digitIsAscii" Note=""/>
-            <ui:CheckboxWithNote Prop="spaceIsAscii" Note=""/>
-            <ui:CheckboxWithNote Prop="posixIsAscii" Note=""/>
-            <ui:CheckboxWithNote Prop="textSegmentExtendedGraphemeCluster" Note=""/>
-            <ui:CheckboxWithNote Prop="textSegmentWord" Note=""/>
-            <ui:CheckboxWithNote Prop="notBeginString" Note=""/>
-            <ui:CheckboxWithNote Prop="notEndString" Note=""/>
-            <ui:CheckboxWithNote Prop="notBeginPosition" Note=""/>
-            <ui:CheckboxWithNote Prop="callbackEachMatch" Note=""/>
-            <ui:CheckboxWithNote Prop="matchWholeString" Note=""/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlIRegexp" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="matchWholeString" Text="matchesSubstring" IsInverted="True" Note="Matches a substring"/>
-        </StackPanel>
+        <RegExp:UCSuboptions x:Name="pnlRegExp" Changed="Child_Changed"/>
+        <OnigurumaDart:UCSuboptions x:Name="pnlOnigurumaDart" Changed="Child_Changed"/>
+        <IRegexp:UCSuboptions x:Name="pnlIRegexp" Changed="Child_Changed"/>
 
     </StackPanel>
 

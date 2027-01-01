@@ -46,8 +46,8 @@ namespace CompileTimeRegexPlugin
                 bool is_ctre = Options.Kind == KindEnum.Ctre;
                 bool is_mregex = Options.Kind == KindEnum.MRegex;
 
-                pnlCtre.Display( is_ctre );
-                pnlMRegexp.Display( is_mregex );
+                pnlCTRE.Display( is_ctre );
+                pnlMRegex.Display( is_mregex );
             }
             finally
             {
@@ -88,5 +88,10 @@ namespace CompileTimeRegexPlugin
             UpdateUI( );
         }
 
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
+        }
     }
 }

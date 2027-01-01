@@ -10,11 +10,13 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 
-namespace StdPlugin;
+namespace StdPlugin.GCC;
 
-class SubengineMSVC( Options options ) : RegexSubengine
+partial class Subengine( Options options ) : RegexSubengine
 {
     static readonly LazyData<GrammarEnum, FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
@@ -34,103 +36,104 @@ class SubengineMSVC( Options options ) : RegexSubengine
         };
     }
 
+
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.Compiler == CompilerEnum.MSVC );
+        Debug.Assert( options.Compiler == CompilerEnum.GCC );
 
-        using ProcessHelper ph = new ProcessHelper( GetWorkerExePath( ) );
+        using ProcessHelper ph = new( GetWorkerExePath( ) );
 
-        ph.AllEncoding = EncodingEnum.Unicode;
+        ph.AllEncoding = EncodingEnum.UTF8;
 
-        ph.BinaryWriter = bw =>
+        string flags = "";
+        if( options.icase ) flags += "icase ";
+        if( options.nosubs ) flags += "nosubs ";
+        if( options.optimize ) flags += "optimize ";
+        if( options.collate ) flags += "collate ";
+        if( options.multiline ) flags += "multiline ";
+        if( options.polynomial ) flags += "polynomial ";
+
+        if( options.match_not_bol ) flags += "match_not_bol ";
+        if( options.match_not_eol ) flags += "match_not_eol ";
+        if( options.match_not_bow ) flags += "match_not_bow ";
+        if( options.match_not_eow ) flags += "match_not_eow ";
+        if( options.match_any ) flags += "match_any ";
+        if( options.match_not_null ) flags += "match_not_null ";
+        if( options.match_continuous ) flags += "match_continuous ";
+        if( options.match_prev_avail ) flags += "match_prev_avail ";
+
+        ph.StreamWriter = sw =>
         {
-            bw.Write( "m" );
-            bw.Write( (byte)'b' );
-
-            bw.Write( pattern );
-            bw.Write( text );
-
-            bw.Write( Enum.GetName( options.Grammar )! );
-            bw.Write( options.Locale ?? "" );
-
-            bw.Write( Convert.ToByte( options.icase ) );
-            bw.Write( Convert.ToByte( options.nosubs ) );
-            bw.Write( Convert.ToByte( options.optimize ) );
-            bw.Write( Convert.ToByte( options.collate ) );
-            bw.Write( Convert.ToByte( options.multiline ) );
-
-            bw.Write( Convert.ToByte( options.match_not_bol ) );
-            bw.Write( Convert.ToByte( options.match_not_eol ) );
-            bw.Write( Convert.ToByte( options.match_not_bow ) );
-            bw.Write( Convert.ToByte( options.match_not_eow ) );
-            bw.Write( Convert.ToByte( options.match_any ) );
-            bw.Write( Convert.ToByte( options.match_not_null ) );
-            bw.Write( Convert.ToByte( options.match_continuous ) );
-            bw.Write( Convert.ToByte( options.match_prev_avail ) );
-
-            bw.Write( (byte)'e' );
+            sw.WriteLine( "\"m\"" ); // (command)
+            sw.WriteLine( JsonSerializer.Serialize( pattern ) );
+            sw.WriteLine( JsonSerializer.Serialize( text ) );
+            sw.WriteLine( JsonSerializer.Serialize( Enum.GetName( options.Grammar ) ) );
+            sw.WriteLine( JsonSerializer.Serialize( options.Locale ?? "" ) );
+            sw.WriteLine( JsonSerializer.Serialize( flags ) );
         };
 
         if( !ph.Start( cnc ) ) return RegexMatches.Empty;
 
         if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
 
-        var br = ph.BinaryReader;
-
         List<IMatch> matches = [];
         Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
         SimpleTextGetter stg = new( text );
         SimpleMatch? current_match = null;
+        string? line;
 
-        if( br.ReadByte( ) != 'b' ) throw new Exception( "Invalid response." );
-
-        bool done = false;
-
-        while( !done )
+        while( ( line = ph.StreamReader.ReadLine( ) ) != null )
         {
             if( cnc.IsCancellationRequested ) break;
 
-            switch( br.ReadByte( ) )
+            line = line.Trim( );
+
+            if( line.Length == 0 ) continue;
+            if( line.StartsWith( "d " ) ) continue; // (for debugging)
+
             {
-            case (byte)'m':
-            {
-                Int64 native_index = br.ReadInt64( );
-                Int64 native_length = br.ReadInt64( );
-                checked
+                Match m = ParseMatchRegex( ).Match( line );
+                if( m.Success )
                 {
-                    current_match = SimpleMatch.Create( index_converter.ConvertIndexLength( (int)native_index, (int)native_length ), stg );
-                }
-                matches.Add( current_match );
-            }
-            break;
-            case (byte)'g':
-            {
-                if( current_match == null ) throw new Exception( "Invalid response." );
-                Int64 native_index = br.ReadInt64( );
-                Int64 native_length = br.ReadInt64( );
+                    int native_index = int.Parse( m.Groups[1].Value, CultureInfo.InvariantCulture );
+                    Debug.Assert( native_index >= 0 );
 
-                bool success = native_index >= 0;
+                    if( native_index >= 0 )
+                    {
+                        int native_length = int.Parse( m.Groups[2].Value, CultureInfo.InvariantCulture );
 
-                string name = current_match.Groups.Count( ).ToString( CultureInfo.InvariantCulture );
+                        current_match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
+                        current_match.AddDefaultGroup( );
 
-                if( !success )
-                {
-                    current_match.AddFailedGroup( name );
+                        matches.Add( current_match );
+                    }
+
+                    continue;
                 }
                 else
                 {
-                    checked
+                    Match g = ParseGroupRegex( ).Match( line );
+                    if( g.Success )
                     {
-                        current_match.AddSucceededGroup( index_converter.ConvertIndexLength( (int)native_index, (int)native_length ), name );
+                        if( current_match == null ) throw new Exception( "Invalid response." );
+
+                        int native_index = int.Parse( g.Groups[1].Value, CultureInfo.InvariantCulture );
+                        int native_length = int.Parse( g.Groups[2].Value, CultureInfo.InvariantCulture );
+                        bool success = native_index >= 0;
+
+                        string name = current_match.Groups.Count( ).ToString( CultureInfo.InvariantCulture );
+
+                        if( !success )
+                        {
+                            current_match.AddFailedGroup( name );
+                        }
+                        else
+                        {
+                            current_match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
+                        }
+                        continue;
                     }
                 }
-            }
-            break;
-            case (byte)'e':
-                done = true;
-                break;
-            default:
-                throw new Exception( "Invalid response." );
             }
         }
 
@@ -141,7 +144,7 @@ class SubengineMSVC( Options options ) : RegexSubengine
     {
         string assembly_location = Assembly.GetExecutingAssembly( ).Location;
         string assembly_dir = Path.GetDirectoryName( assembly_location )!;
-        string worker_exe = Path.Combine( assembly_dir, @"StdWorker.bin" );
+        string worker_exe = Path.Combine( assembly_dir, @"GccWorker.bin" );
 
         return worker_exe;
     }
@@ -202,7 +205,7 @@ class SubengineMSVC( Options options ) : RegexSubengine
             Esc_U8 = false,
             Esc_uBrace = false,
             Esc_UBrace = false,
-            Esc_c1 = grammar == GrammarEnum.ECMAScript,
+            Esc_c1 = false, // is seems that '\cM' matches 'M', not '\r'; '\c.' matches '.'grammar == GrammarEnum.ECMAScript,
             Esc_C1 = false,
             Esc_CMinus = false,
             Esc_NBrace = false,
@@ -225,7 +228,7 @@ class SubengineMSVC( Options options ) : RegexSubengine
             InsideSets_Esc_U8 = false,
             InsideSets_Esc_uBrace = false,
             InsideSets_Esc_UBrace = false,
-            InsideSets_Esc_c1 = grammar == GrammarEnum.ECMAScript, // is seems that '[\cM]' matches 'M', not '\r';
+            InsideSets_Esc_c1 = false, // is seems that '[\cM]' matches 'M', not '\r';
             InsideSets_Esc_C1 = false,
             InsideSets_Esc_CMinus = false,
             InsideSets_Esc_NBrace = false,
@@ -264,8 +267,8 @@ class SubengineMSVC( Options options ) : RegexSubengine
             InsideSets_Class_pP = false,
             InsideSets_Class_pPBrace = false,
             InsideSets_Class_Name = true,
-            InsideSets_Equivalence = true, // with corresponding 'traits', system locales
-            InsideSets_Collating = true, // with corresponding 'traits'
+            InsideSets_Equivalence = true,
+            InsideSets_Collating = true, // TODO: it seems to be a defect of STL; it always matches the last (any) character
 
             InsideSets_Operators = false,
             InsideSets_OperatorsExtended = false,
@@ -386,18 +389,22 @@ class SubengineMSVC( Options options ) : RegexSubengine
             EmptySetAny = grammar == GrammarEnum.ECMAScript,
 
             Unicode_Class_Dot = true,
-            Unicode_Class_wW = grammar == GrammarEnum.ECMAScript,
+            Unicode_Class_wW = true,
             InsideSets_Unicode = true,
             UnicodeCaseFolding = false,
             KeepSurrogatePairs = false,
             FuzzyMatchingParams = false,
-            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.Reject,
+            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.None, // 'Accept' when 'polynomial' option is set; otherwise it hangs; however, this option disables back-references
             Σσς = false,
             ßSS = false,
 
-            Ext_Ph1 = grammar == GrammarEnum.ECMAScript,
-            Ext_Ph2 = true,
             Ext_Ph3 = grammar == GrammarEnum.ECMAScript,
         };
     }
+
+    [GeneratedRegex( @"(?x)^\s* m \s+ (\d+) \s+ (\d+)" )]
+    private static partial Regex ParseMatchRegex( );
+
+    [GeneratedRegex( @"(?x)^\s* g \s+ (-?\d+) \s+ (-?\d+)" )]
+    private static partial Regex ParseGroupRegex( );
 }

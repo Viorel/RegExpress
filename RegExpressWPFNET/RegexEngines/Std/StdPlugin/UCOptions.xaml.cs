@@ -33,8 +33,6 @@ namespace StdPlugin
 
             IsFullyLoaded = true;
 
-            cbiSystemLocale.Content = $"System ({CultureInfo.CurrentCulture.Name})"; // TODO: watch for system changes
-
             UpdateUI( );
         }
 
@@ -65,7 +63,6 @@ namespace StdPlugin
             Notify( preferImmediateReaction: true );
         }
 
-
         private void CheckBox_Changed( object sender, RoutedEventArgs e )
         {
             Notify( preferImmediateReaction: false );
@@ -90,15 +87,10 @@ namespace StdPlugin
                 bool is_SRELL = Options.Compiler == CompilerEnum.SRELL;
                 bool is_SRELL_LINEAR = Options.Compiler == CompilerEnum.SRELL_LINEAR;
 
-                cbxLocale.Display( is_MSVC || is_GCC );
-                cbxLocaleDisabled.Display( !( is_MSVC || is_GCC ) );
-
-                chkMultiline.Display( is_MSVC || is_GCC || is_SRELL || is_SRELL_LINEAR );
-                chkPolynomial.Display( is_GCC );
-                new FrameworkElement[] { chkDotall, chkUnicodesets, chkVMode, pnlSRELLConstants }.Display( is_SRELL || is_SRELL_LINEAR );
-                lbl_backtrack_limit.IsEnabled = tb_backtrack_limit.IsEnabled = is_SRELL;
-                tb_backtrack_limit.Display( is_SRELL );
-                tb_backtrack_limit_DISABLED.Display( is_SRELL_LINEAR );
+                pnlMSVC.Display( is_MSVC );
+                pnlGCC.Display( is_GCC );
+                pnlSRELL.Display( is_SRELL );
+                pnlSRELL_LINEAR.Display( is_SRELL_LINEAR );
             }
             finally
             {
@@ -113,6 +105,12 @@ namespace StdPlugin
             DataContext = Options;
 
             UpdateUI( );
+        }
+
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }

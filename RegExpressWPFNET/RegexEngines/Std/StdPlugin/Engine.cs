@@ -165,10 +165,10 @@ sealed class Engine : RegexEngine
     {
         return Options.Compiler switch
         {
-            CompilerEnum.MSVC => new SubengineMSVC( Options ),
-            CompilerEnum.GCC => new SubengineGCC( Options ),
-            CompilerEnum.SRELL => new SubengineSRELL( Options ),
-            CompilerEnum.SRELL_LINEAR => new SubengineSRELL_LINEAR( Options ),
+            CompilerEnum.MSVC => new MSVC.Subengine( Options ),
+            CompilerEnum.GCC => new GCC.Subengine( Options ),
+            CompilerEnum.SRELL => new SRELL.Subengine( Options ),
+            CompilerEnum.SRELL_LINEAR => new SRELL_LINEAR.Subengine( Options ),
             _ => throw new InvalidOperationException( )
         };
     }
