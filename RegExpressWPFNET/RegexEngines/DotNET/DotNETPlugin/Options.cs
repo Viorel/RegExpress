@@ -55,13 +55,14 @@ enum FunctionEnum
     matchAll,
 }
 
-enum RegExpExecutionModeEnum
+enum ExecutionModeEnum
 {
     None,
     AutoTierUp,
     Interpreted,
     Compiled,
     Linear,
+    MicroJit,
 }
 
 sealed class Options
@@ -139,7 +140,7 @@ sealed class Options
     //
 
     public FunctionEnum Function { get; set; } = FunctionEnum.matchAll;
-    public RegExpExecutionModeEnum RegExpExecutionMode { get; set; } = RegExpExecutionModeEnum.AutoTierUp;
+    public ExecutionModeEnum ExecutionMode { get; set; } = ExecutionModeEnum.AutoTierUp;
 
     public string? TierUpThreshold { get; set; }
     public string? BacktrackBudget { get; set; }

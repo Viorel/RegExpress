@@ -17,7 +17,7 @@
              xmlns:StdxRegex="clr-namespace:ZigPlugin.StdxRegex"
              xmlns:RegexDashZig="clr-namespace:ZigPlugin.RegexDashZig"
              mc:Ignorable="d" 
-             d:DesignHeight="1269.636" d:DesignWidth="460.336" 
+             d:DesignHeight="1198.725" d:DesignWidth="689.023" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>

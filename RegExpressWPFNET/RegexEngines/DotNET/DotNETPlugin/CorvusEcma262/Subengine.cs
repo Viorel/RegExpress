@@ -1,23 +1,29 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
+using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.RegularExpressions;
+using System.Text.Json.Serialization;
 
 
-namespace DotNETPlugin;
+namespace DotNETPlugin.CorvusEcma262;
 
-internal class SubengineRegine( Options options ) : RegexSubengine
+internal partial class Subengine( Options options ) : RegexSubengine
 {
     static readonly LazyData<(bool Unicode, bool UnicodeSets), FeatureMatrix> LazyFeatureMatrix = new( d => BuildFeatureMatrix( d.Unicode, d.UnicodeSets ) );
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
+        // There is a 'Captures' collection, but “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
+        //return RegexEngineCapabilityEnum.HasCaptures;
+
         return RegexEngineCapabilityEnum.None;
     }
 
@@ -26,18 +32,31 @@ internal class SubengineRegine( Options options ) : RegexSubengine
         return new SyntaxOptions
         {
             XLevel = XLevelEnum.none,
-            FeatureMatrix = LazyFeatureMatrix.GetValue( (options.UnicodeClasses, options.UnicodeSets) ),
+            FeatureMatrix = LazyFeatureMatrix.GetValue( (options.UseDotnetUnicode, options.UnicodeSets) ),
         };
+    }
+
+    sealed class Rootobject
+    {
+        //public required string[] Names { get; set; } -- only named groups are included; discrepancy from .NET RegExp
+        public required OutputGroup[][] Matches { get; set; }
+    }
+
+    sealed class OutputGroup
+    {
+        [JsonPropertyName( "n" )]
+        public required string Name { get; set; }
+
+        [JsonPropertyName( "c" )]
+        public required int[] Captures { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.Class == ClassEnum.Regine );
+        Debug.Assert( options.Class == ClassEnum.CorvusEcma262 );
 
         var data = new
         {
-            func = Enum.GetName( options.Function ),
-
             pattern,
             text,
 
@@ -48,19 +67,17 @@ internal class SubengineRegine( Options options ) : RegexSubengine
                 IgnoreCase = options.IgnoreCase,
                 Multiline = options.Multiline,
                 DotAll = options.Singleline,
-                Unicode = options.UnicodeClasses,
+                Unicode = options.UseDotnetUnicode,
                 UnicodeSets = options.UnicodeSets,
                 Sticky = options.Sticky,
 
-                TierUpThreshold = ValidationUtilities.ParseInt32( "TierUpThreshold", options.TierUpThreshold ),
-                BacktrackBudget = ValidationUtilities.ParseInt32( "BacktrackBudget", options.BacktrackBudget ),
-                UseCache = options.UseCache,
-                DisableIlCompilation = options.DisableIlCompilation,
-                MatchTimeout = ValidationUtilities.ParseInt64( "MatchTimeout", options.TimeoutMs ),
-                MaxIlExpandedNodes = ValidationUtilities.ParseInt32( "MaxIlExpandedNodes", options.MaxIlExpandedNodes ),
-                MaxPatternLength = ValidationUtilities.ParseInt32( "MaxPatternLength", options.MaxPatternLength ),
-            },
+                UnicodeVersion = Enum.GetName( options.CorvusUnicodeVersion ),
+                Timeout = ValidationUtilities.ParseInt64( "Timeout", options.TimeoutMs ),
+
+                Eager = options.Eager,
+            }
         };
+
         string json = JsonSerializer.Serialize( data );
 
         using ProcessHelper ph = new( GetWorkerExePath( ) );
@@ -79,21 +96,89 @@ internal class SubengineRegine( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject3? root_object = JsonSerializer.Deserialize<Rootobject3>( output );
+        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
 #else
-        Rootobject3? root_object = JsonSerializer.Deserialize<Rootobject3>( ph.OutputStream );
+        Rootobject? root_object= JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        return CommonUtilities3.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.StartEnd );
+        if( root_object.Matches.Length == 0 ) return RegexMatches.Empty;
+
+        List<SimpleMatch> matches = [];
+        SimpleTextGetter stg = new( text );
+        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
+
+        foreach( OutputGroup[] m in root_object.Matches )
+        {
+            if( cnc.IsCancellationRequested ) break;
+
+            SimpleMatch match;
+
+            {
+                int native_index = m[0].Captures[0]; // in UTF-16 code units
+                int native_length = m[0].Captures[1]; // in UTF-16 code units
+
+                Debug.Assert( native_index >= 0 && native_length >= 0 );
+
+                match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
+
+                match.AddDefaultGroup( );
+            }
+
+            for( int i = 1; i < m.Length; ++i ) // skip default group
+            {
+                int group_index = i;
+
+                OutputGroup g = m[i];
+
+                bool success = g.Captures.Length >= 2;
+
+                string? name = string.IsNullOrWhiteSpace( m[i].Name ) ? i.ToString( CultureInfo.InvariantCulture ) : g.Name;
+
+                if( !success )
+                {
+                    match.AddFailedGroup( name );
+                }
+                else
+                {
+                    SimpleGroup group;
+
+                    {
+                        int native_index = g.Captures[0];
+                        int native_length = g.Captures[1];
+
+                        group = match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
+                    }
+
+                    // “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
+                    // Therefore the next loop has no effect
+
+                    for( int k = 2; k < g.Captures.Length; k += 2 )
+                    {
+                        Debug.Fail( "unchecked behaviour" );
+
+                        int native_index = g.Captures[k];
+                        int native_length = g.Captures[k + 1];
+
+                        Debug.Assert( native_index >= 0 && native_length >= 0 );
+
+                        group.AddCapture( index_converter.ConvertIndexLength( native_index, native_length ) );
+                    }
+                }
+            }
+
+            matches.Add( match );
+        }
+
+        return new RegexMatches( matches.Count, matches );
     }
 
     static string GetWorkerExePath( )
     {
         string assembly_location = Assembly.GetExecutingAssembly( ).Location;
         string assembly_dir = Path.GetDirectoryName( assembly_location )!;
-        string worker_exe = Path.Combine( assembly_dir, "RegineWorker", @"RegineWorker.bin" );
+        string worker_exe = Path.Combine( assembly_dir, "CorvusEcma262Worker", @"CorvusEcma262Worker.bin" );
 
         return worker_exe;
     }
@@ -133,7 +218,7 @@ internal class SubengineRegine( Options options ) : RegexSubengine
             Esc_r = true,
             Esc_t = true,
             Esc_v = true,
-            Esc_Octal = !unicode && !unicodeSets ? FeatureMatrix.OctalEnum.Octal_1_3 : FeatureMatrix.OctalEnum.None,
+            Esc_Octal = ( unicode || unicodeSets ) ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
             Esc_Octal0_1_3 = false,
             Esc_oBrace = false,
             Esc_x2 = true,
@@ -146,7 +231,7 @@ internal class SubengineRegine( Options options ) : RegexSubengine
             Esc_C1 = false,
             Esc_CMinus = false,
             Esc_NBrace = false,
-            GenericEscape = !unicode && !unicodeSets,
+            GenericEscape = !( unicode || unicodeSets ),
 
             InsideSets_Esc_a = false,
             InsideSets_Esc_b = true,
@@ -156,7 +241,7 @@ internal class SubengineRegine( Options options ) : RegexSubengine
             InsideSets_Esc_r = true,
             InsideSets_Esc_t = true,
             InsideSets_Esc_v = true,
-            InsideSets_Esc_Octal = !unicode && !unicodeSets ? FeatureMatrix.OctalEnum.Octal_1_3 : FeatureMatrix.OctalEnum.None,
+            InsideSets_Esc_Octal = ( unicode || unicodeSets ) ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
             InsideSets_Esc_Octal0_1_3 = false,
             InsideSets_Esc_oBrace = false,
             InsideSets_Esc_x2 = true,
@@ -169,7 +254,7 @@ internal class SubengineRegine( Options options ) : RegexSubengine
             InsideSets_Esc_C1 = false,
             InsideSets_Esc_CMinus = false,
             InsideSets_Esc_NBrace = false,
-            InsideSets_GenericEscape = !unicode && !unicodeSets,
+            InsideSets_GenericEscape = !( unicode || unicodeSets ),
 
             Class_Dot = true,
             Class_Cbyte = false,
@@ -317,7 +402,7 @@ internal class SubengineRegine( Options options ) : RegexSubengine
             UnicodeCaseFolding = true,
             KeepSurrogatePairs = unicode || unicodeSets,
             FuzzyMatchingParams = false,
-            TreatmentOfCatastrophicPatterns = !unicode && !unicodeSets ? FeatureMatrix.CatastrophicBacktrackingEnum.Accept : FeatureMatrix.CatastrophicBacktrackingEnum.None,
+            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.Accept,
             Σσς = true,
             ßSS = false,
 

@@ -1,0 +1,64 @@
+﻿<UserControl x:Class="DotNETPlugin.Scout.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:DotNETPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="219.322" d:DesignWidth="401.482" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="IgnoreCase" Text="AsciiCaseInsensitive" Note="ASCII literals and classes match case-insensitively"/>
+        <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="“^” and “$” match next to line terminators"/>
+        <ui:CheckboxWithNote Prop="Singleline" Text="DotMatchesNewline" Note="whether “.” matches line terminators"/>
+        <ui:CheckboxWithNote Prop="Crlf" Text="Crlf" Note="CRLF is treated as one line terminator"/>
+        <ui:CheckboxWithNote Prop="Utf8" Text="Utf8" Note="empty and scalar-consuming matches must respect UTF-8 boundaries"/>
+        <ui:CheckboxWithNote Prop="UnicodeClasses" Text="UnicodeClasses" Note="Perl classes and word boundaries use Unicode definitions"/>
+
+        <Grid Style="{StaticResource DetailsTable}" >
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="77"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Row="0" Grid.Column="0" Target="{Binding ElementName=LineTerminator}" Content="LineTerminator:"/>
+            <TextBox x:Name="LineTerminator" Grid.Row="0" Grid.Column="1" Text="{Binding LineTerminator, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Row="0" Grid.Column="2" Text="– line terminator byte used when Crlf is disabled (10 — LF, 13 — CR)" />
+
+            <Label Grid.Row="1" Grid.Column="0" Target="{Binding ElementName=cbxByteRegexEngineMode}" Content="ByteRegexEngineMode:"/>
+            <ComboBox x:Name="cbxByteRegexEngineMode" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ByteRegexEngineMode, FallbackValue='None'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag ="None"             Content="Default" IsSelected="True" />
+                <ComboBoxItem Tag ="Optimized"        Content="Optimized" />
+                <ComboBoxItem Tag ="General"          Content="General" />
+                <ComboBoxItem Tag ="AutomataOnly"     Content="AutomataOnly" />
+            </ComboBox>
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="– engine family used during compilation" />
+
+            <Label Grid.Row="2" Grid.Column="0" Target="{Binding ElementName=dfasl}" Content="DfaSizeLimit:"/>
+            <TextBox x:Name="dfasl" Grid.Row="2" Grid.Column="1" Text="{Binding DfaSizeLimit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="– maximum DFA cache size in bytes" />
+        </Grid>
+
+    </StackPanel>
+
+</UserControl>

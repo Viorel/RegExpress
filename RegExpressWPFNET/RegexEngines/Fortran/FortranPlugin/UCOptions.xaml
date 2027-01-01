@@ -34,7 +34,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Module:" Target="{Binding ElementName=cbxModule}" />
-            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="cbxModule" SelectedValuePath="Tag" SelectedValue="{Binding Module, FallbackValue='Forgex'}" SelectionChanged="cbxModule_SelectionChanged" >
+            <ComboBox Grid.Row="0" Grid.Column="1" x:Name="cbxModule" SelectedValuePath="Tag" SelectedValue="{Binding Module, FallbackValue='Forgex'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ui:ComboBoxItemWithVersion Tag="Forgex"        Text="Forgex"               Version="{x:Static local:Versions.Forgex}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="RegexPerazz"   Text="Regex (Perazz)"       Version="{x:Static local:Versions.RegexPerazz}" />
                 <ui:ComboBoxItemWithVersion Tag="RegexJeyemhex" Text="Regex (Jeyemhex)"     Version="{x:Static local:Versions.RegexJeyemhex}"/>

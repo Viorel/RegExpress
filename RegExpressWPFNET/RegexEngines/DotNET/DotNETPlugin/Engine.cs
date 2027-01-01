@@ -149,21 +149,21 @@ class Engine : RegexEngine
     {
         return Options.Class switch
         {
-            ClassEnum.DotNet10 => new SubengineDotNet10( Options ),
-            ClassEnum.DotNetFramework => new SubengineDotNetFramework( Options ),
-            ClassEnum.ReSharp => new SubengineReSharp( Options ),
-            ClassEnum.Scout => new SubengineScout( Options ),
-            ClassEnum.LokadUtf8Regex => new SubengineLokadUtf8Regex( Options ),
-            ClassEnum.GregsEx => new SubengineGregsEx( Options ),
-            ClassEnum.CorvusEcma262 => new SubengineCorvusEcma262( Options ),
-            ClassEnum.FuzzyRegex => new SubengineFuzzyRegex( Options ),
-            ClassEnum.DotNet11 => new SubengineDotNet11( Options ),
-            ClassEnum.Regine => new SubengineRegine( Options ),
+            ClassEnum.DotNet10 => new DotNet10.Subengine( Options ),
+            ClassEnum.DotNetFramework => new DotNetFramework.Subengine( Options ),
+            ClassEnum.ReSharp => new ReSharp.Subengine( Options ),
+            ClassEnum.Scout => new Scout.Subengine( Options ),
+            ClassEnum.LokadUtf8Regex => new LokadUtf8Regex.Subengine( Options ),
+            ClassEnum.GregsEx => new GregsEx.Subengine( Options ),
+            ClassEnum.CorvusEcma262 => new CorvusEcma262.Subengine( Options ),
+            ClassEnum.FuzzyRegex => new FuzzyRegex.Subengine( Options ),
+            ClassEnum.DotNet11 => new DotNet11.Subengine( Options ),
+            ClassEnum.Regine => new Regine.Subengine( Options ),
             _ => throw new InvalidOperationException( )
         };
     }
 
-#endregion
+    #endregion
 
     private void OptionsControl_Changed( object? sender, RegexEngineOptionsChangedArgs args )
     {

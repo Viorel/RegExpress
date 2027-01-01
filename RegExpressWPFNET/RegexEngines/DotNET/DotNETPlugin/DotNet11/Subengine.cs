@@ -1,23 +1,27 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
+using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 
-namespace DotNETPlugin;
+namespace DotNETPlugin.DotNet11;
 
-class SubengineReSharp( Options options ) : RegexSubengine
+class Subengine( Options options ) : RegexSubengine
 {
     static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
-        return RegexEngineCapabilityEnum.NoGroups;
+        return RegexEngineCapabilityEnum.HasCaptures;
     }
 
     public override SyntaxOptions GetSyntaxOptions( )
@@ -25,33 +29,39 @@ class SubengineReSharp( Options options ) : RegexSubengine
         return new SyntaxOptions
         {
 
-            XLevel = XLevelEnum.none,
+            XLevel = options.IgnorePatternWhitespace ? XLevelEnum.x : XLevelEnum.none,
             FeatureMatrix = LazyFeatureMatrix.Value,
         };
     }
 
+    sealed class VersionResponse
+    {
+        public required string Version { get; init; }
+    }
+
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.Class == ClassEnum.ReSharp );
+        Debug.Assert( options.Class == ClassEnum.DotNet11 );
 
         var data = new
         {
-            command = "match",
-            text,
             pattern,
+            text,
             options = new
             {
+                Compiled = options.Compiled,
+                CultureInvariant = options.CultureInvariant,
+                ECMAScript = options.ECMAScript,
+                ExplicitCapture = options.ExplicitCapture,
                 IgnoreCase = options.IgnoreCase,
-                UseDotnetUnicode = options.UseDotnetUnicode,
-                MinimizePattern = options.MinimizePattern,
-                FindLookaroundPrefix = options.FindLookaroundPrefix,
+                IgnorePatternWhitespace = options.IgnorePatternWhitespace,
+                Multiline = options.Multiline,
+                NonBacktracking = options.NonBacktracking,
+                RightToLeft = options.RightToLeft,
+                Singleline = options.Singleline,
+                AnyNewLine = options.AnyNewLine,
 
-                InitialDfaCapacity = ValidationUtilities.ParseInt32( "InitialDfaCapacity", options.InitialDfaCapacity ),
-                MaxDfaCapacity = ValidationUtilities.ParseInt32( "MaxDfaCapacity", options.MaxDfaCapacity ),
-                MaxPrefixLength = ValidationUtilities.ParseInt32( "MaxPrefixLength", options.MaxPrefixLength ),
-                FindPotentialStartSizeLimit = ValidationUtilities.ParseInt32( "FindPotentialStartSizeLimit", options.FindPotentialStartSizeLimit ),
-                StartsetInferenceLimit = ValidationUtilities.ParseInt32( "StartsetInferenceLimit", options.StartsetInferenceLimit ),
-                DfaThreshold = ValidationUtilities.ParseInt32( "DfaThreshold", options.DfaThreshold ),
+                Timeout = ValidationUtilities.ParseInt64( "Timeout", options.TimeoutMs ),
             }
         };
         string json = JsonSerializer.Serialize( data );
@@ -72,14 +82,46 @@ class SubengineReSharp( Options options ) : RegexSubengine
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
+        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( output );
 #else
-        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
+        Rootobject1? root_object = JsonSerializer.Deserialize<Rootobject1>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        return CommonUtilities2.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.IndexLength );
+        return CommonUtilities1.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.IndexLength );
+    }
+
+    public static string? GetVersion( ICancellable cnc )
+    {
+        try
+        {
+            using ProcessHelper ph = new( GetWorkerExePath( ) );
+
+            ph.AllEncoding = EncodingEnum.UTF8;
+            ph.Arguments = ["v"];
+
+            if( !ph.Start( cnc ) ) return "11 (unavailable)";
+
+            if( !string.IsNullOrWhiteSpace( ph.Error ) ) throw new Exception( ph.Error );
+
+            VersionResponse? response = JsonSerializer.Deserialize<VersionResponse>( ph.OutputStream );
+
+            return response?.Version;
+        }
+        catch
+        {
+            return "11 (unavailable)";
+        }
+    }
+
+    static string GetWorkerExePath( )
+    {
+        string assembly_location = Assembly.GetExecutingAssembly( ).Location;
+        string assembly_dir = Path.GetDirectoryName( assembly_location )!;
+        string worker_exe = Path.Combine( assembly_dir, "DotNET11Worker", @"DotNET11Worker.bin" );
+
+        return worker_exe;
     }
 
     static FeatureMatrix BuildFeatureMatrix( )
@@ -124,7 +166,7 @@ class SubengineReSharp( Options options ) : RegexSubengine
             Esc_xBrace = false,
             Esc_u4 = true,
             Esc_U8 = false,
-            Esc_uBrace = true,
+            Esc_uBrace = false,
             Esc_UBrace = false,
             Esc_c1 = true,
             Esc_C1 = false,
@@ -147,7 +189,7 @@ class SubengineReSharp( Options options ) : RegexSubengine
             InsideSets_Esc_xBrace = false,
             InsideSets_Esc_u4 = true,
             InsideSets_Esc_U8 = false,
-            InsideSets_Esc_uBrace = true,
+            InsideSets_Esc_uBrace = false,
             InsideSets_Esc_UBrace = false,
             InsideSets_Esc_c1 = true,
             InsideSets_Esc_C1 = false,
@@ -210,7 +252,7 @@ class SubengineReSharp( Options options ) : RegexSubengine
             Anchor_A = true,
             Anchor_Z = FeatureMatrix.AnchorZModeEnum.Correct,
             Anchor_z = true,
-            Anchor_G = false,
+            Anchor_G = true,
             Anchor_G_Option = false,
             Anchor_bB = true,
             Anchor_bg = false,
@@ -225,27 +267,27 @@ class SubengineReSharp( Options options ) : RegexSubengine
             NamedGroup_Apos = true,
             NamedGroup_LtGt = true,
             NamedGroup_PLtGt = false,
-            BalancingGroup = false,
+            BalancingGroup = true,
             CapturingGroup = false,
             DuplicateGroupName = true,
 
             NoncapturingGroup = true,
-            PositiveLookahead = false, // some works, but "a(?=xz)xz" -- "this pattern contains unsupported anchors/lookarounds"
-            NegativeLookahead = false, // but "a(?!b)c"
-            PositiveLookbehind = FeatureMatrix.LookModeEnum.None, // but "x.(?<=xy)a", "x..(?<=x{2,3}y)a", "x.(?<=x+y)a"
-            NegativeLookbehind = FeatureMatrix.LookModeEnum.None, // but ".(?<!xy)a", ".(?<!x|yz)a", ".(?<!x.*)a"
-            NestedLookaround = false,
-            AtomicGroup = false,
+            PositiveLookahead = true,
+            NegativeLookahead = true,
+            PositiveLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
+            NegativeLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
+            NestedLookaround = true,
+            AtomicGroup = true,
             BranchReset = false,
             NonatomicPositiveLookahead = false,
             NonatomicPositiveLookbehind = false,
             AbsentOperator = false,
             AllowSpacesInGroups = false,
-            CapturingLookaroundGroups = false,
+            CapturingLookaroundGroups = true,
 
-            Backref_Num = FeatureMatrix.BackrefEnum.None,
-            Backref_kApos = false,
-            Backref_kLtGt = false,
+            Backref_Num = FeatureMatrix.BackrefEnum.Any,
+            Backref_kApos = true,
+            Backref_kLtGt = true,
             Backref_kBrace = false,
             Backref_kNum = false,
             Backref_kNegNum = false,
@@ -272,13 +314,13 @@ class SubengineReSharp( Options options ) : RegexSubengine
             Quantifier_Braces_Spaces = FeatureMatrix.SpaceUsageEnum.None,
             Quantifier_Braces_BadIsError = false,
             Quantifier_LowAbbrev = false,
-            Quantifier_Lazy = false,
+            Quantifier_Lazy = true,
             Quantifier_Possessive = false,
 
-            Conditional_BackrefByNumber = false,
-            Conditional_BackrefByName = false,
-            Conditional_Pattern = false,
-            Conditional_PatternOrBackrefByName = false,
+            Conditional_BackrefByNumber = true,
+            Conditional_BackrefByName = true,
+            Conditional_Pattern = true,
+            Conditional_PatternOrBackrefByName = true,
             Conditional_BackrefByName_Apos = false,
             Conditional_BackrefByName_LtGt = false,
             Conditional_R = false,
@@ -301,22 +343,9 @@ class SubengineReSharp( Options options ) : RegexSubengine
             UnicodeCaseFolding = true,
             KeepSurrogatePairs = false,
             FuzzyMatchingParams = false,
-            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.Accept,
+            TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.None,
             Σσς = false,
             ßSS = false,
-
-            Ext_UniversalWildcard = true,
-            Ext_Operator_Intersection = true,
-            Ext_Operator_Complement = true,
         };
-    }
-
-    static string GetWorkerExePath( )
-    {
-        string assembly_location = Assembly.GetExecutingAssembly( ).Location;
-        string assembly_dir = Path.GetDirectoryName( assembly_location )!;
-        string worker_exe = Path.Combine( assembly_dir, "RESharpWorker", @"RESharpWorker.exe" );
-
-        return worker_exe;
     }
 }

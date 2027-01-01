@@ -1,0 +1,83 @@
+﻿<UserControl x:Class="DotNETPlugin.GregsEx.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:DotNETPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="275.522" d:DesignWidth="420.882" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition MinWidth="133"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Row="0" Grid.Column="0" Content="Profile:" Target="{Binding ElementName=GregsExProfile}" Visibility="{Binding Visibility, ElementName=GregsExProfile}" d:Visibility="Visible" />
+            <ComboBox x:Name="GregsExProfile" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExProfile, FallbackValue='EcmaScript'}" SelectionChanged="ComboBox_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible" >
+                <ComboBoxItem Tag="EcmaScript"  Content="EcmaScriptProfile" IsSelected="True" />
+                <ComboBoxItem Tag="Xsd"         Content="XsdProfile" />
+                <ComboBoxItem Tag="XPath"       Content="XPathProfile" />
+                <!--<ui:ComboBoxItemWithVersion Text="Pcre2Profile" />
+                    <ui:ComboBoxItemWithVersion Text="PosixProfile" />
+                    <ui:ComboBoxItemWithVersion Text="RegularCoreProfile" />
+                    <ui:ComboBoxItemWithVersion Text="OnigurumaProfile" />
+                -->
+            </ComboBox>
+
+            <Label Grid.Row="1" Grid.Column="0" Content="Unicode:" Target="{Binding ElementName=GregsExUnicodeVersion}" Visibility="{Binding Visibility, ElementName=GregsExUnicodeVersion}" d:Visibility="Visible" />
+            <ComboBox x:Name="GregsExUnicodeVersion" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding GregsExUnicodeVersion, FallbackValue='Unicode16_0'}" SelectionChanged="ComboBox_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible" >
+                <ComboBoxItem Tag="Unicode16_0" Content="Unicode16_0" IsSelected="True" />
+                <ComboBoxItem Tag="Unicode17_0" Content="Unicode17_0" />
+            </ComboBox>
+        </Grid>
+
+        <StackPanel x:Name="pnlEcmaScript" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="HasIndices" Text="HasIndices" Note="Expose match indices (d)"/>
+            <ui:CheckboxWithNote Prop="Global" Text="Global" Note="Global host matching (g)"/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="Case-insensitive matching (i)"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="Multiline anchors (m)"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="Dot includes line terminators (s)"/>
+            <ui:CheckboxWithNote Prop="UseDotnetUnicode" Text="Unicode" Note="Unicode-aware mode (u)"/>
+            <ui:CheckboxWithNote Prop="UnicodeSets" Text="UnicodeSets" Note="Unicode sets mode (v), incompatible with u"/>
+            <ui:CheckboxWithNote Prop="Sticky" Text="Sticky" Note="Sticky host matching (y)"/>
+
+        </StackPanel>
+
+        <StackPanel x:Name="pnlXsd" Orientation="Vertical">
+
+        </StackPanel>
+
+        <StackPanel x:Name="pnlXPath" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="Unicode lower/upper case variants (i)"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="LF multiline anchors (m)"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="Dot includes CR and LF (s)"/>
+            <ui:CheckboxWithNote Prop="IgnorePatternWhitespace" Text="IgnoreWhitespace" Note="Remove XML whitespace outside character classes (x)"/>
+            <ui:CheckboxWithNote Prop="Quote" Text="Quote" Note="Literal pattern and replacement; m/s/x are ineffective (q)"/>
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

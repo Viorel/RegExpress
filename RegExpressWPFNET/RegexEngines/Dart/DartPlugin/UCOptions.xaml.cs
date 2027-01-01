@@ -42,11 +42,6 @@ namespace DartPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
         internal void SetOptions( Options options )
         {
             if( object.ReferenceEquals( options, Options ) ) DataContext = null;
@@ -79,10 +74,9 @@ namespace DartPlugin
             }
         }
 
-        private void cbxPackage_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
-
             Notify( preferImmediateReaction: true );
         }
 

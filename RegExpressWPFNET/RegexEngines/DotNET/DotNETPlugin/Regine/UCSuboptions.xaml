@@ -1,0 +1,89 @@
+﻿<UserControl x:Class="DotNETPlugin.Regine.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:DotNETPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="310.522" d:DesignWidth="275.882" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="Global" Text="Global" Note=""/>
+        <ui:CheckboxWithNote Prop="HasIndices" Text="HasIndices" Note=""/>
+        <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note=""/>
+        <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note=""/>
+        <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note=""/>
+        <ui:CheckboxWithNote Prop="UnicodeClasses" Text="Unicode" Note=""/>
+        <ui:CheckboxWithNote Prop="UnicodeSets" Text="UnicodeSets" Note=""/>
+        <ui:CheckboxWithNote Prop="Sticky" Text="Sticky" Note=""/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition MinWidth="77"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Row="0" Grid.Column="0" Content="Function:" Target="{Binding ElementName=Function}" Visibility="{Binding Visibility, ElementName=Function}" d:Visibility="Visible" />
+            <ComboBox x:Name="Function" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Function, FallbackValue='matchAll'}" SelectionChanged="ComboBox_SelectionChanged"
+                      Visibility="Collapsed" d:Visibility="Visible" >
+                <ComboBoxItem Tag="exec"        Content="exec" />
+                <ComboBoxItem Tag="matchAll"    Content="matchAll" IsSelected="True" />
+            </ComboBox>
+
+            <Label Grid.Row="1" Grid.Column="0" Content="ExecutionMode:" Target="{Binding ElementName=ExecutionMode}" Visibility="{Binding Visibility, ElementName=ExecutionMode}" d:Visibility="Visible" />
+            <ComboBox x:Name="ExecutionMode" Grid.Row="1" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding ExecutionMode, FallbackValue='AutoTierUp'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag="AutoTierUp"  Content="AutoTierUp" />
+                <ComboBoxItem Tag="Interpreted" Content="Interpreted" />
+                <ComboBoxItem Tag="Compiled"    Content="Compiled" />
+                <ComboBoxItem Tag="Linear"      Content="Linear" />
+                <ComboBoxItem Tag="MicroJit"    Content="MicroJit" />
+            </ComboBox>
+
+            <Label Grid.Row="2" Grid.Column="0" Target="{Binding ElementName=Regine_timeout}" Content="MatchTimeout:"/>
+            <TextBox x:Name="Regine_timeout" Grid.Row="2" Grid.Column="1" Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="ms" FontStyle="Italic" />
+
+            <Label Grid.Row="3" Grid.Column="0" Target="{Binding ElementName=TierUpThreshold}" Content="TierUpThreshold:"/>
+            <TextBox x:Name="TierUpThreshold" Grid.Row="3" Grid.Column="1" Text="{Binding TierUpThreshold, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+
+            <Label Grid.Row="4" Grid.Column="0" Target="{Binding ElementName=BacktrackBudget}" Content="BacktrackBudget:"/>
+            <TextBox x:Name="BacktrackBudget" Grid.Row="4" Grid.Column="1" Text="{Binding BacktrackBudget, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+
+            <Label Grid.Row="5" Grid.Column="0" Target="{Binding ElementName=MaxIlExpandedNodes}" Content="MaxIlExpandedNodes:"/>
+            <TextBox x:Name="MaxIlExpandedNodes" Grid.Row="5" Grid.Column="1" Text="{Binding MaxIlExpandedNodes, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+
+            <Label Grid.Row="6" Grid.Column="0" Target="{Binding ElementName=MaxPatternLength}" Content="MaxPatternLength:"/>
+            <TextBox x:Name="MaxPatternLength" Grid.Row="6" Grid.Column="1" Text="{Binding MaxPatternLength, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+
+        </Grid>
+
+        <ui:CheckboxWithNote Prop="UseCache" Text="UseCache" Note=""/>
+        <ui:CheckboxWithNote Prop="DisableIlCompilation" Text="DisableIlCompilation" Note=""/>
+
+    </StackPanel>
+
+</UserControl>

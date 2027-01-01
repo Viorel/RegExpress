@@ -1,83 +1,59 @@
 ﻿using RegExpressLibrary;
 using RegExpressLibrary.Matches;
 using RegExpressLibrary.Matches.IndexConverters;
-using RegExpressLibrary.Matches.Simple;
 using RegExpressLibrary.SyntaxColouring;
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 
-namespace DotNETPlugin;
+namespace DotNETPlugin.ReSharp;
 
-internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengine
+class Subengine( Options options ) : RegexSubengine
 {
-    static readonly LazyData<(bool Unicode, bool UnicodeSets), FeatureMatrix> LazyFeatureMatrix = new( d => BuildFeatureMatrix( d.Unicode, d.UnicodeSets ) );
+    static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
     public override RegexEngineCapabilityEnum GetCapabilities( )
     {
-        // There is a 'Captures' collection, but “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
-        //return RegexEngineCapabilityEnum.HasCaptures;
-
-        return RegexEngineCapabilityEnum.None;
+        return RegexEngineCapabilityEnum.NoGroups;
     }
 
     public override SyntaxOptions GetSyntaxOptions( )
     {
         return new SyntaxOptions
         {
+
             XLevel = XLevelEnum.none,
-            FeatureMatrix = LazyFeatureMatrix.GetValue( (options.UseDotnetUnicode, options.UnicodeSets) ),
+            FeatureMatrix = LazyFeatureMatrix.Value,
         };
-    }
-
-    sealed class Rootobject
-    {
-        //public required string[] Names { get; set; } -- only named groups are included; discrepancy from .NET RegExp
-        public required OutputGroup[][] Matches { get; set; }
-    }
-
-    sealed class OutputGroup
-    {
-        [JsonPropertyName( "n" )]
-        public required string Name { get; set; }
-
-        [JsonPropertyName( "c" )]
-        public required int[] Captures { get; set; }
     }
 
     public override RegexMatches GetMatches( ICancellable cnc, string pattern, string text )
     {
-        Debug.Assert( options.Class == ClassEnum.CorvusEcma262 );
+        Debug.Assert( options.Class == ClassEnum.ReSharp );
 
         var data = new
         {
-            pattern,
+            command = "match",
             text,
-
+            pattern,
             options = new
             {
-                HasIndices = options.HasIndices,
-                Global = options.Global,
                 IgnoreCase = options.IgnoreCase,
-                Multiline = options.Multiline,
-                DotAll = options.Singleline,
-                Unicode = options.UseDotnetUnicode,
-                UnicodeSets = options.UnicodeSets,
-                Sticky = options.Sticky,
+                UseDotnetUnicode = options.UseDotnetUnicode,
+                MinimizePattern = options.MinimizePattern,
+                FindLookaroundPrefix = options.FindLookaroundPrefix,
 
-                UnicodeVersion = Enum.GetName( options.CorvusUnicodeVersion ),
-                Timeout = ValidationUtilities.ParseInt64( "Timeout", options.TimeoutMs ),
-
-                Eager = options.Eager,
+                InitialDfaCapacity = ValidationUtilities.ParseInt32( "InitialDfaCapacity", options.InitialDfaCapacity ),
+                MaxDfaCapacity = ValidationUtilities.ParseInt32( "MaxDfaCapacity", options.MaxDfaCapacity ),
+                MaxPrefixLength = ValidationUtilities.ParseInt32( "MaxPrefixLength", options.MaxPrefixLength ),
+                FindPotentialStartSizeLimit = ValidationUtilities.ParseInt32( "FindPotentialStartSizeLimit", options.FindPotentialStartSizeLimit ),
+                StartsetInferenceLimit = ValidationUtilities.ParseInt32( "StartsetInferenceLimit", options.StartsetInferenceLimit ),
+                DfaThreshold = ValidationUtilities.ParseInt32( "DfaThreshold", options.DfaThreshold ),
             }
         };
-
         string json = JsonSerializer.Serialize( data );
 
         using ProcessHelper ph = new( GetWorkerExePath( ) );
@@ -96,94 +72,17 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
 #if DEBUG
         using StreamReader sr = new( ph.OutputStream );
         string output = sr.ReadToEnd( );
-        Rootobject? root_object = JsonSerializer.Deserialize<Rootobject>( output );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( output );
 #else
-        Rootobject? root_object= JsonSerializer.Deserialize<Rootobject>( ph.OutputStream );
+        Rootobject2? root_object = JsonSerializer.Deserialize<Rootobject2>( ph.OutputStream );
 #endif
 
         if( root_object == null ) throw new Exception( "Invalid response" );
 
-        if( root_object.Matches.Length == 0 ) return RegexMatches.Empty;
-
-        List<SimpleMatch> matches = [];
-        SimpleTextGetter stg = new( text );
-        Utf16IndexConverter index_converter = Utf16IndexConverter.Instance;
-
-        foreach( OutputGroup[] m in root_object.Matches )
-        {
-            if( cnc.IsCancellationRequested ) break;
-
-            SimpleMatch match;
-
-            {
-                int native_index = m[0].Captures[0]; // in UTF-16 code units
-                int native_length = m[0].Captures[1]; // in UTF-16 code units
-
-                Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                match = SimpleMatch.Create( index_converter.ConvertIndexLength( native_index, native_length ), stg );
-
-                match.AddDefaultGroup( );
-            }
-
-            for( int i = 1; i < m.Length; ++i ) // skip default group
-            {
-                int group_index = i;
-
-                OutputGroup g = m[i];
-
-                bool success = g.Captures.Length >= 2;
-
-                string? name = string.IsNullOrWhiteSpace( m[i].Name ) ? i.ToString( CultureInfo.InvariantCulture ) : g.Name;
-
-                if( !success )
-                {
-                    match.AddFailedGroup( name );
-                }
-                else
-                {
-                    SimpleGroup group;
-
-                    {
-                        int native_index = g.Captures[0];
-                        int native_length = g.Captures[1];
-
-                        group = match.AddSucceededGroup( index_converter.ConvertIndexLength( native_index, native_length ), name );
-                    }
-
-                    // “ECMA-262 keeps only the last iteration's capture of a group under a quantifier, so there is never more than one.” 
-                    // Therefore the next loop has no effect
-
-                    for( int k = 2; k < g.Captures.Length; k += 2 )
-                    {
-                        Debug.Fail( "unchecked behaviour" );
-
-                        int native_index = g.Captures[k];
-                        int native_length = g.Captures[k + 1];
-
-                        Debug.Assert( native_index >= 0 && native_length >= 0 );
-
-                        group.AddCapture( index_converter.ConvertIndexLength( native_index, native_length ) );
-                    }
-                }
-            }
-
-            matches.Add( match );
-        }
-
-        return new RegexMatches( matches.Count, matches );
+        return CommonUtilities2.ProcessResponse( cnc, text, root_object, IndexConverter.IndexKindEnum.Utf16, IndexConverter.RangeKindEnum.IndexLength );
     }
 
-    static string GetWorkerExePath( )
-    {
-        string assembly_location = Assembly.GetExecutingAssembly( ).Location;
-        string assembly_dir = Path.GetDirectoryName( assembly_location )!;
-        string worker_exe = Path.Combine( assembly_dir, "CorvusEcma262Worker", @"CorvusEcma262Worker.bin" );
-
-        return worker_exe;
-    }
-
-    static FeatureMatrix BuildFeatureMatrix( bool unicode, bool unicodeSets )
+    static FeatureMatrix BuildFeatureMatrix( )
     {
         return new FeatureMatrix
         {
@@ -195,66 +94,66 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             VerticalLine = FeatureMatrix.PunctuationEnum.Normal,
             AlternationOnSeparateLines = false,
 
-            InlineComments = false,
-            XModeComments = false,
+            InlineComments = true,
+            XModeComments = true,
             InsideSets_XModeComments = false,
 
-            Flags = false,
+            Flags = true,
             ScopedFlags = true,
             CircumflexFlags = false,
             ScopedCircumflexFlags = false,
-            XFlag = false,
+            XFlag = true,
             XXFlag = false,
 
             Literal_QE = false,
             InsideSets_Literal_QE = false,
-            InsideSets_Literal_qBrace = unicodeSets,
+            InsideSets_Literal_qBrace = false,
 
-            Esc_a = false,
+            Esc_a = true,
             Esc_b = false,
-            Esc_e = false,
+            Esc_e = true,
             Esc_f = true,
             Esc_n = true,
             Esc_r = true,
             Esc_t = true,
             Esc_v = true,
-            Esc_Octal = ( unicode || unicodeSets ) ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
+            Esc_Octal = FeatureMatrix.OctalEnum.Octal_2_3,
             Esc_Octal0_1_3 = false,
             Esc_oBrace = false,
             Esc_x2 = true,
             Esc_xBrace = false,
             Esc_u4 = true,
             Esc_U8 = false,
-            Esc_uBrace = unicode || unicodeSets,
+            Esc_uBrace = true,
             Esc_UBrace = false,
             Esc_c1 = true,
             Esc_C1 = false,
             Esc_CMinus = false,
             Esc_NBrace = false,
-            GenericEscape = !( unicode || unicodeSets ),
+            GenericEscape = false,
 
-            InsideSets_Esc_a = false,
-            InsideSets_Esc_b = true,
-            InsideSets_Esc_e = false,
+            InsideSets_Esc_a = true,
+            InsideSets_Esc_b = true, // (not documented?)
+            InsideSets_Esc_e = true,
             InsideSets_Esc_f = true,
             InsideSets_Esc_n = true,
             InsideSets_Esc_r = true,
             InsideSets_Esc_t = true,
             InsideSets_Esc_v = true,
-            InsideSets_Esc_Octal = ( unicode || unicodeSets ) ? FeatureMatrix.OctalEnum.None : FeatureMatrix.OctalEnum.Octal_1_3,
+            InsideSets_Esc_Octal = FeatureMatrix.OctalEnum.Octal_1_3,
             InsideSets_Esc_Octal0_1_3 = false,
             InsideSets_Esc_oBrace = false,
             InsideSets_Esc_x2 = true,
             InsideSets_Esc_xBrace = false,
             InsideSets_Esc_u4 = true,
             InsideSets_Esc_U8 = false,
-            InsideSets_Esc_uBrace = unicode || unicodeSets,
+            InsideSets_Esc_uBrace = true,
             InsideSets_Esc_UBrace = false,
             InsideSets_Esc_c1 = true,
             InsideSets_Esc_C1 = false,
             InsideSets_Esc_CMinus = false,
             InsideSets_Esc_NBrace = false,
-            InsideSets_GenericEscape = !( unicode || unicodeSets ),
+            InsideSets_GenericEscape = false,
 
             Class_Dot = true,
             Class_Cbyte = false,
@@ -273,7 +172,7 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             Class_wW = true,
             Class_X = false,
             Class_pP = false,
-            Class_pPBrace = unicode || unicodeSets,
+            Class_pPBrace = true,
 
             InsideSets_Class_dD = true,
             InsideSets_Class_hHhexa = false,
@@ -287,32 +186,32 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             InsideSets_Class_wW = true,
             InsideSets_Class_X = false,
             InsideSets_Class_pP = false,
-            InsideSets_Class_pPBrace = unicode || unicodeSets,
+            InsideSets_Class_pPBrace = true,
             InsideSets_Class_Name = false,
             InsideSets_Equivalence = false,
             InsideSets_Collating = false,
 
-            InsideSets_Operators = unicodeSets,
+            InsideSets_Operators = true,
             InsideSets_OperatorsExtended = false,
             InsideSets_Operator_Ampersand = false,
             InsideSets_Operator_Plus = false,
             InsideSets_Operator_VerticalLine = false,
             InsideSets_Operator_Minus = false,
-            InsideSets_Operator_MinusBased = false,
+            InsideSets_Operator_MinusBased = true,
             InsideSets_Operator_Circumflex = false,
             InsideSets_Operator_Exclamation = false,
-            InsideSets_Operator_DoubleAmpersand = unicodeSets,
+            InsideSets_Operator_DoubleAmpersand = false,
             InsideSets_Operator_DoubleVerticalLine = false,
-            InsideSets_Operator_DoubleMinus = unicodeSets,
+            InsideSets_Operator_DoubleMinus = false,
             InsideSets_Operator_DoubleTilde = false,
 
             Anchor_Circumflex = true,
             Anchor_Dollar = true,
-            Anchor_A = false,
-            Anchor_Z = FeatureMatrix.AnchorZModeEnum.None,
-            Anchor_z = false,
+            Anchor_A = true,
+            Anchor_Z = FeatureMatrix.AnchorZModeEnum.Correct,
+            Anchor_z = true,
             Anchor_G = false,
-            Anchor_G_Option = true,
+            Anchor_G_Option = false,
             Anchor_bB = true,
             Anchor_bg = false,
             Anchor_bBBrace = false,
@@ -323,7 +222,7 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             Anchor_GraveApos = false,
             Anchor_yY = false,
 
-            NamedGroup_Apos = false,
+            NamedGroup_Apos = true,
             NamedGroup_LtGt = true,
             NamedGroup_PLtGt = false,
             BalancingGroup = false,
@@ -331,22 +230,22 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             DuplicateGroupName = true,
 
             NoncapturingGroup = true,
-            PositiveLookahead = true,
-            NegativeLookahead = true,
-            PositiveLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
-            NegativeLookbehind = FeatureMatrix.LookModeEnum.AnyLength,
-            NestedLookaround = true,
+            PositiveLookahead = false, // some works, but "a(?=xz)xz" -- "this pattern contains unsupported anchors/lookarounds"
+            NegativeLookahead = false, // but "a(?!b)c"
+            PositiveLookbehind = FeatureMatrix.LookModeEnum.None, // but "x.(?<=xy)a", "x..(?<=x{2,3}y)a", "x.(?<=x+y)a"
+            NegativeLookbehind = FeatureMatrix.LookModeEnum.None, // but ".(?<!xy)a", ".(?<!x|yz)a", ".(?<!x.*)a"
+            NestedLookaround = false,
             AtomicGroup = false,
             BranchReset = false,
             NonatomicPositiveLookahead = false,
             NonatomicPositiveLookbehind = false,
             AbsentOperator = false,
             AllowSpacesInGroups = false,
-            CapturingLookaroundGroups = true,
+            CapturingLookaroundGroups = false,
 
-            Backref_Num = FeatureMatrix.BackrefEnum.Any,
+            Backref_Num = FeatureMatrix.BackrefEnum.None,
             Backref_kApos = false,
-            Backref_kLtGt = true,
+            Backref_kLtGt = false,
             Backref_kBrace = false,
             Backref_kNum = false,
             Backref_kNegNum = false,
@@ -371,9 +270,9 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
             Quantifier_Braces = FeatureMatrix.PunctuationEnum.Normal,
             Quantifier_Braces_FreeForm = FeatureMatrix.PunctuationEnum.None,
             Quantifier_Braces_Spaces = FeatureMatrix.SpaceUsageEnum.None,
-            Quantifier_Braces_BadIsError = unicode || unicodeSets,
+            Quantifier_Braces_BadIsError = false,
             Quantifier_LowAbbrev = false,
-            Quantifier_Lazy = true,
+            Quantifier_Lazy = false,
             Quantifier_Possessive = false,
 
             Conditional_BackrefByNumber = false,
@@ -393,22 +292,31 @@ internal partial class SubengineCorvusEcma262( Options options ) : RegexSubengin
 
             EmptyConstruct = false,
             EmptyConstructX = false,
-            EmptySet = true,
-            EmptySetAny = true,
+            EmptySet = false,
+            EmptySetAny = false,
 
             Unicode_Class_Dot = true,
-            Unicode_Class_wW = false,
+            Unicode_Class_wW = true,
             InsideSets_Unicode = true,
             UnicodeCaseFolding = true,
-            KeepSurrogatePairs = unicode || unicodeSets,
+            KeepSurrogatePairs = false,
             FuzzyMatchingParams = false,
             TreatmentOfCatastrophicPatterns = FeatureMatrix.CatastrophicBacktrackingEnum.Accept,
-            Σσς = true,
+            Σσς = false,
             ßSS = false,
 
-            Ext_Ph1 = true,
-            Ext_Ph2 = true,
-            Ext_Ph3 = true,
+            Ext_UniversalWildcard = true,
+            Ext_Operator_Intersection = true,
+            Ext_Operator_Complement = true,
         };
+    }
+
+    static string GetWorkerExePath( )
+    {
+        string assembly_location = Assembly.GetExecutingAssembly( ).Location;
+        string assembly_dir = Path.GetDirectoryName( assembly_location )!;
+        string worker_exe = Path.Combine( assembly_dir, "RESharpWorker", @"RESharpWorker.exe" );
+
+        return worker_exe;
     }
 }

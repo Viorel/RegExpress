@@ -17,10 +17,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -37,7 +33,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}" />
-            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding package, FallbackValue='RegExp'}" SelectionChanged="cbxPackage_SelectionChanged" >
+            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding package, FallbackValue='RegExp'}" SelectionChanged="ComboBox_SelectionChanged" >
                 <ui:ComboBoxItemWithVersion Tag="RegExp"        Text="RegExp"           Version="" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="OnigurumaDart" Text="OnigurumaDart"    Version="{x:Static local:Versions.OnigurumaDart}" />
                 <ui:ComboBoxItemWithVersion Tag="IRegexp"       Text="IRegexp"          Version="{x:Static local:Versions.IRegexp}" />

@@ -10,9 +10,9 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 
-namespace DotNETPlugin;
+namespace DotNETPlugin.GregsEx;
 
-internal partial class SubengineGregsEx( Options options ) : RegexSubengine
+internal partial class Subengine( Options options ) : RegexSubengine
 {
     static readonly LazyData<(GregsExProfileEnum profile, bool Unicode, bool UnicodeSets), FeatureMatrix> LazyFeatureMatrix = new( d => BuildFeatureMatrix( d.profile, d.Unicode, d.UnicodeSets ) );
 

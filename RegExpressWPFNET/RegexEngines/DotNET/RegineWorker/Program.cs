@@ -25,6 +25,7 @@ sealed class Program
         public bool HasIndices { get; set; }
         public bool UnicodeSets { get; set; }
 
+        public string? ExecutionMode { get; set; }
         public Int64? MatchTimeout { get; set; }
         public Int32? TierUpThreshold { get; set; }
         public Int32? BacktrackBudget { get; set; }
@@ -80,6 +81,16 @@ sealed class Program
 
             Regine.RegExpOptions options = new( )
             {
+                ExecutionMode = input.options?.ExecutionMode switch
+                {
+                    "" or null => default_options.ExecutionMode,
+                    "AutoTierUp" => Regine.RegExpExecutionMode.AutoTierUp,
+                    "Interpreted" => Regine.RegExpExecutionMode.Interpreted,
+                    "Compiled" => Regine.RegExpExecutionMode.Compiled,
+                    "Linear" => Regine.RegExpExecutionMode.Linear,
+                    "MicroJit" => Regine.RegExpExecutionMode.MicroJit,
+                    _ => throw new Exception( $"Invalid ExecutionMode: '{input.options?.ExecutionMode}'" )
+                },
                 TierUpThreshold = input.options?.TierUpThreshold == null ? default_options.TierUpThreshold : input.options.TierUpThreshold.Value,
                 BacktrackBudget = input.options?.BacktrackBudget == null ? default_options.BacktrackBudget : input.options.BacktrackBudget.Value,
                 UseCache = input.options == null ? default_options.UseCache : input.options.UseCache,

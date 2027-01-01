@@ -45,32 +45,10 @@ namespace StdPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbxCompiler_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxGrammar_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            UpdateUI( );
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxLocale_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            UpdateUI( );
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void TextBox_TextChanged( object sender, TextChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
         }
 
         void UpdateUI( )

@@ -18,10 +18,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -37,7 +33,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Kind:" Target="{Binding ElementName=cbxCompiler}" />
-            <ComboBox x:Name="cbxCompiler" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Compiler, FallbackValue='MSVC'}" SelectionChanged="cbxCompiler_SelectionChanged">
+            <ComboBox x:Name="cbxCompiler" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Compiler, FallbackValue='MSVC'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag="MSVC"          Text="MSVC wregex"              Version="{x:Static local:Versions.MSVC}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="GCC"           Text="GCC wregex"               Version="{x:Static local:Versions.GCC}" />
                 <ui:ComboBoxItemWithVersion Tag="SRELL"         Text="SRELL u8regex"            Version="{x:Static local:Versions.SRELL}" />

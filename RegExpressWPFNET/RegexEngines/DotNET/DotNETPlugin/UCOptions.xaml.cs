@@ -45,39 +45,27 @@ namespace DotNETPlugin
 
                 ClassEnum @class = Options.Class;
 
-                bool is_dotnet = @class == ClassEnum.DotNet10;
+                bool is_dotnet10 = @class == ClassEnum.DotNet10;
                 bool is_dotnet11 = @class == ClassEnum.DotNet11;
                 bool is_dotnet_framework = @class == ClassEnum.DotNetFramework;
                 bool is_resharp = @class == ClassEnum.ReSharp;
                 bool is_scout = @class == ClassEnum.Scout;
-                bool is_locad = @class == ClassEnum.LokadUtf8Regex;
+                bool is_lokad = @class == ClassEnum.LokadUtf8Regex;
                 bool is_gregsEx = @class == ClassEnum.GregsEx;
                 bool is_corvus = @class == ClassEnum.CorvusEcma262;
                 bool is_fuzzy_regex = @class == ClassEnum.FuzzyRegex;
                 bool is_regine = @class == ClassEnum.Regine;
 
-                pnlRegex.Display( is_dotnet | is_dotnet11 | is_dotnet_framework | is_locad );
-                pnlReSharp.Display( is_resharp );
-                pnlScout.Display( is_scout );
-                pnlCorvusEcma262.Display( is_corvus );
-                pnlFuzzyRegex.Display( is_fuzzy_regex );
-
-                GregsExProfile.Display( is_gregsEx );
-                GregsExUnicodeVersion.Display( is_gregsEx );
-                CorvusUnicodeVersion.Display( is_corvus );
-                pnlGregsExEcmaScript.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.EcmaScript );
-                pnlGregsExXsd.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.Xsd );
-                pnlGregsExXPath.Display( is_gregsEx && Options.GregsExProfile == GregsExProfileEnum.XPath );
-
-                pnlRegine.Display( is_regine );
-                Function.Display( is_regine );
-                RegExpExecutionMode.Display( is_regine );
-
-                NonBacktracking.Display( is_dotnet | is_dotnet11 | is_locad );
-                NonBacktrackingDisabled.Display( is_dotnet_framework );
-
-                AnyNewLine.Display( is_dotnet11 );
-                AnyNewLineDisabled.Display( is_dotnet | is_dotnet_framework | is_locad );
+                pnlDotNet10.Display( is_dotnet10 );
+                pnlDotNet11.Display( is_dotnet11 );
+                pnlDotNetFramework.Display( is_dotnet_framework );
+                pnlReSharp.Display( is_resharp);
+                pnlScout.Display( is_scout);
+                pnlLokadUtf8Regex.Display( is_lokad);
+                pnlGregsEx.Display( is_gregsEx);
+                pnlCorvusEcma262.Display( is_corvus);
+                pnlFuzzyRegex.Display( is_fuzzy_regex);
+                pnlRegine.Display( is_regine);
             }
             finally
             {
@@ -93,20 +81,10 @@ namespace DotNETPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbx_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
             Notify( preferImmediateReaction: true );
-        }
-
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void tb_TextChanged( object sender, TextChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
         }
 
         internal void SetOptions( Options options )
@@ -116,6 +94,12 @@ namespace DotNETPlugin
             DataContext = options;
 
             UpdateUI( );
+        }
+
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
         }
     }
 }

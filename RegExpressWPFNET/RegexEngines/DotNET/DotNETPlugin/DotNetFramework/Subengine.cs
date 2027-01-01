@@ -14,9 +14,9 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 
 
-namespace DotNETPlugin;
+namespace DotNETPlugin.DotNetFramework;
 
-class SubengineDotNetFramework( Options options ) : RegexSubengine
+class Subengine( Options options ) : RegexSubengine
 {
     static readonly Lazy<FeatureMatrix> LazyFeatureMatrix = new( BuildFeatureMatrix );
 
