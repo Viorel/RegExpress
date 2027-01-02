@@ -4,9 +4,18 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:GoPlugin"
+             xmlns:Regexp="clr-namespace:GoPlugin.Regexp"
+             xmlns:Regexp2="clr-namespace:GoPlugin.Regexp2"
+             xmlns:Rexa="clr-namespace:GoPlugin.Rexa"
+             xmlns:Coregex="clr-namespace:GoPlugin.Coregex"
+             xmlns:OnigmoGoRegexp="clr-namespace:GoPlugin.OnigmoGoRegexp"
+             xmlns:Tre="clr-namespace:GoPlugin.Tre"
+             xmlns:GoEcmaRegexp="clr-namespace:GoPlugin.GoEcmaRegexp"
+             xmlns:Re7="clr-namespace:GoPlugin.Re7"
+             xmlns:CorvusEcmaRegexp="clr-namespace:GoPlugin.CorvusEcmaRegexp"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="1273.057" d:DesignWidth="705.436" 
+             d:DesignHeight="1353.046" d:DesignWidth="705.436" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -14,10 +23,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -26,7 +31,8 @@
         <Grid Style="{StaticResource DetailsTable}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*" MinWidth="111"/>
+                <ColumnDefinition Width="Auto" MinWidth="111"/>
+                <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition/>
@@ -34,7 +40,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Column="0" Grid.Row="0" Content="Package:" Target="{Binding ElementName=cbxPackage}"/>
-            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="cbx_SelectionChanged">
+            <ComboBox x:Name="cbxPackage" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Package, FallbackValue='regexp'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag ="regexp"           Text="regexp"               Version="{x:Static local:Versions.Regexp}" IsSelected="True"/>
                 <ui:ComboBoxItemWithVersion Tag ="regexp2"          Text="regexp2"              Version="{x:Static local:Versions.Regexp2}"/>
                 <ui:ComboBoxItemWithVersion Tag ="rexa"             Text="rexa"                 Version="{x:Static local:Versions.Rexa}"/>
@@ -45,220 +51,17 @@
                 <ui:ComboBoxItemWithVersion Tag ="re7"              Text="re7"                  Version="{x:Static local:Versions.Re7}"/>
                 <ui:ComboBoxItemWithVersion Tag ="corvus_ecma262"   Text="corvus-regex-ecma262" Version="{x:Static local:Versions.CorvusEcma262}"/>
             </ComboBox>
-
-            <Label Grid.Column="0" Grid.Row="1" Content="Syntax:" Target="{Binding ElementName=cbxSyntax}" Visibility="{Binding Visibility, ElementName=cbxSyntax}" />
-            <ComboBox x:Name="cbxSyntax" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Syntax, FallbackValue='regexp'}" SelectionChanged="cbx_SelectionChanged"
-                      Visibility="Collapsed" d:Visibility="Visible">
-                <ComboBoxItem Tag="regexp"     Content="RegExp" />
-                <ComboBoxItem Tag="ecma"       Content="ECMAScript" />
-            </ComboBox>
-
         </Grid>
 
-        <!-- regexp2 -->
-        <StackPanel x:Name="pnlRegexp2Flags" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="IgnoreCase" Note=""/>
-            <ui:CheckboxWithNote Prop="Multiline" Note=""/>
-            <ui:CheckboxWithNote Prop="ExplicitCapture" Note=""/>
-            <ui:CheckboxWithNote Prop="Singleline" Note=""/>
-            <ui:CheckboxWithNote Prop="IgnorePatternWhitespace" Note=""/>
-            <ui:CheckboxWithNote Prop="RightToLeft" Note=""/>
-            <ui:CheckboxWithNote Prop="ECMAScript" Note=""/>
-            <ui:CheckboxWithNote Prop="RE2" Note=""/>
-            <ui:CheckboxWithNote Prop="Unicode" Note=""/>
-            <ui:CheckboxWithNote Text="OptionMaintainCaptureOrder" Note="" IsChecked="True" IsEnabled="False"/>
-            <ui:CheckboxWithNote Prop="OptionDisableCharClassASCIIBitmap" Note=""/>
-
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="55"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=OptionMaxBacktrackingStackSize}" Content="OptionMaxBacktrackingStackSize:"/>
-                <TextBox x:Name="OptionMaxBacktrackingStackSize" Grid.Column="1" Grid.Row="0" Text="{Binding OptionMaxBacktrackingStackSize, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– interpreter's per-match backtracking stack" />
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=OptionMaxCachedRuneBufferLength}" Content="OptionMaxCachedRuneBufferLength:"/>
-                <TextBox x:Name="OptionMaxCachedRuneBufferLength" Grid.Column="1" Grid.Row="1" Text="{Binding OptionMaxCachedRuneBufferLength, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text="– used when converting input strings to the engine's internal representation" />
-
-            </Grid>
-        </StackPanel>
-
-        <!-- rexa -->
-        <StackPanel x:Name="pnlRexaFlags" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="IgnoreCase" Text="FlagCaseInsensitive" Note=""/>
-            <ui:CheckboxWithNote Prop="Multiline" Text="FlagMultiline" Note=""/>
-            <ui:CheckboxWithNote Prop="Singleline" Text="FlagDotAll" Note=""/>
-            <ui:CheckboxWithNote Prop="Ungreedy" Text="FlagUngreedy" Note=""/>
-            <ui:CheckboxWithNote Prop="Unicode" Text="FlagUnicode" Note=""/>
-        </StackPanel>
-
-        <!-- coregex -->
-        <StackPanel x:Name="pnlCoregex" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="EnableDFA" Note="enables the Lazy DFA engine; when false, only NFA (PikeVM) is used" />
-            <ui:CheckboxWithNote Prop="EnablePrefilter" Note="enables literal-based prefiltering" />
-            <ui:CheckboxWithNote Prop="EnableASCIIOptimization" Note="enables ASCII runtime detection; choose between UTF-8 NFA and ASCII NFA"/>
-            <ui:CheckboxWithNote Prop="posix" Text="POSIX" Note="POSIX ERE syntax and semantics, ^ and $ are multiline, [^a] doesn't match \n, leftmost-longest match"/>
-
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="55"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=MaxDFAStates}" Content="MaxDFAStates:"/>
-                <TextBox x:Name="MaxDFAStates" Grid.Column="1" Grid.Row="0" Text="{Binding MaxDFAStates, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– maximum number of DFA states to cache; larger values use more memory but reduce NFA fallback frequency" />
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=DeterminizationLimit}" Content="DeterminizationLimit:"/>
-                <TextBox x:Name="DeterminizationLimit" Grid.Column="1" Grid.Row="1" Text="{Binding DeterminizationLimit, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text="– the number of NFA states per DFA state; prevents exponential blowup in patterns like (a*)*b" />
-
-                <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=MinLiteralLen}" Content="MinLiteralLen:"/>
-                <TextBox x:Name="MinLiteralLen" Grid.Column="1" Grid.Row="2" Text="{Binding MinLiteralLen, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="2" Text="– minimum length for prefilter literals; shorter literals may have too many false positives" />
-
-                <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=MaxLiterals}" Content="MaxLiterals:"/>
-                <TextBox x:Name="MaxLiterals" Grid.Column="1" Grid.Row="3" Text="{Binding MaxLiterals, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="3" Text="– the number of literals to extract for prefiltering" />
-
-                <Label Grid.Column="0" Grid.Row="4" Target="{Binding ElementName=MaxRecursionDepth}" Content="MaxRecursionDepth:"/>
-                <TextBox x:Name="MaxRecursionDepth" Grid.Column="1" Grid.Row="4" Text="{Binding MaxRecursionDepth, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="4" Text="– limits recursion during NFA compilation" />
-            </Grid>
-
-        </StackPanel>
-
-        <!-- onigma -->
-        <StackPanel x:Name="pnlOnigmo" Orientation="Vertical">
-
-            <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
-
-            <Grid Style="{StaticResource DetailsTable}" >
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="Auto" MinWidth="77"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=TimeoutNs}" Content="Timeout:"/>
-                <TextBox x:Name="TimeoutNs" Grid.Column="1" Grid.Row="0" Text="{Binding TimeoutNs, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="ns"/>
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=StackLimit}" Content="StackLimit:"/>
-                <TextBox x:Name="StackLimit" Grid.Column="1" Grid.Row="1" Text="{Binding StackLimit, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text=""/>
-
-            </Grid>
-        </StackPanel>
-
-        <!-- tre -->
-        <StackPanel x:Name="pnlTre" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="TreExtended" Text="Extended" Note=""/>
-            <ui:CheckboxWithNote Prop="IgnoreCase" Text="ICase" Note=""/>
-            <ui:CheckboxWithNote Prop="Newline" Text="Newline" Note=""/>
-            <ui:CheckboxWithNote Prop="NoSub" Text="NoSub" Note=""/>
-            <ui:CheckboxWithNote Prop="literal" Text="Literal" Note=""/>
-            <ui:CheckboxWithNote Prop="RightAssoc" Text="RightAssoc" Note=""/>
-            <ui:CheckboxWithNote Prop="Ungreedy" Text="Ungreedy" Note=""/>
-            <Separator Visibility="Hidden"/>
-            <ui:CheckboxWithNote Prop="NotBOL" Text="NotBOL" Note=""/>
-            <ui:CheckboxWithNote Prop="NotEOL" Text="NotEOL" Note=""/>
-            <ui:CheckboxWithNote Prop="BacktrackingMatcher" Text="BacktrackingMatcher" Note=""/>
-            <Separator Visibility="Hidden"/>
-            <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
-        </StackPanel>
-        
-        <!-- go-ecma-regexp -->
-        <StackPanel x:Name="pnlGoEcmaRegexp" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="d" Text="d" Note="requests indices in ECMAScript; this package always makes complete index spans available on results"/>
-            <ui:CheckboxWithNote Prop="g" Text="g" Note="controls replacement repetition and stateful `Session` execution"/>
-            <ui:CheckboxWithNote Prop="IgnoreCase" Text="i" Note="selects ignore-case behavior"/>
-            <ui:CheckboxWithNote Prop="Multiline" Text="m" Note="selects multiline behavior"/>
-            <ui:CheckboxWithNote Prop="Singleline" Text="s" Note="selects dot-all behavior"/>
-            <ui:CheckboxWithNote Prop="Unicode" Text="u" Note="enables Unicode code-point matching"/>
-            <ui:CheckboxWithNote Prop="v" Text="v" Note="enables Unicode Sets syntax and Unicode code-point matching"/>
-            <ui:CheckboxWithNote Prop="y" Text="y" Note="makes search sticky at the explicit start or `lastIndex`"/>
-        </StackPanel>
-        
-        <!-- re7 -->
-        <StackPanel x:Name="pnlRe7_Regexp" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="posix" Text="posix" Note="(not supported yet)"/>
-            <ui:CheckboxWithNote Prop="longest" Text="longest" Note="prefer the longest of the leftmost matches"/>
-            <ui:CheckboxWithNote Prop="literal" Note="interpret pattern as literal, not regexp"/>
-        </StackPanel>
-        <StackPanel x:Name="pnlRe7_Ecma" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="d" Text="HasIndices" Note="The d flag"/>
-            <ui:CheckboxWithNote Prop="g" Text="Global" Note="The g flag"/>
-            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="The i flag"/>
-            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="The m flag"/>
-            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="The s flag"/>
-            <ui:CheckboxWithNote Prop="Unicode" Text="Unicode" Note="The u flag. Without it a match in a string can split a 4-byte character"/>
-            <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The v flag, which reads a class as a set that has operations and strings"/>
-            <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The y flag"/>
-            <ui:CheckboxWithNote Prop="literal" Text="Literal" Note="interpret pattern as literal, not regexp"/>
-        </StackPanel>
-        
-        <!-- corvus ecma -->
-        <StackPanel x:Name="pnlCorvusEcma" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="d" Text="HasIndices" Note="The “d” flag. Generate indices for matches; (not required)"/>
-            <ui:CheckboxWithNote Prop="g" Text="Global" Note="The “g” flag. Global search; (not required)"/>
-            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="The “i” flag. Ignore case; case folding with u or v"/>
-            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="The “m” flag. ^ and $ at line terminators"/>
-            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="The “s” flag. The dot matches line terminators"/>
-            <ui:CheckboxWithNote Prop="Unicode" Text="Unicode" Note="The “u” flag. Matched by code point"/>
-            <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The “v” flag. Set notation and properties of strings"/>
-            <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The “y” flag. Match only at the start position"/>
-
-            <Grid Style="{StaticResource DetailsTable}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition MinWidth="77"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=unicode_version}">Unicode:</Label>
-                <ComboBox x:Name="unicode_version" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding UnicodeVersion, FallbackValue='UnicodeDefault'}" SelectionChanged="cbx_SelectionChanged" >
-                    <ComboBoxItem Tag="UnicodeDefault" Content="UnicodeDefault" IsSelected="True"/>
-                    <ComboBoxItem Tag="Unicode13" Content="Unicode13"/>
-                    <ComboBoxItem Tag="Unicode17" Content="Unicode17"/>
-                    <ComboBoxItem Tag="Unicode18" Content="Unicode18"/>
-                    <ComboBoxItem Tag="UnicodeLatest" Content="UnicodeLatest"/>
-                </ComboBox>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– the version of Unicode whose tables the pattern is read with" />
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=corvus_timeout}">Timeout:</Label>
-                <TextBox x:Name="corvus_timeout" Grid.Column="1" Grid.Row="1" Text="{Binding TimeoutNs, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text="– the time each match may take before it is abandoned (in nanoseconds)" />
-            </Grid>
-        </StackPanel>
-
-        <ui:CheckboxWithNote x:Name="cbxPosix" Prop="posix" Text="posix" Note="restrict pattern to POSIX egrep syntax"/>
-        <ui:CheckboxWithNote x:Name="cbxLongest" Prop="longest" Text="longest" Note="prefer the leftmost-longest match"/>
-        <ui:CheckboxWithNote x:Name="cbxLiteral" Prop="literal" Note="interpret pattern as literal, not regexp"/>
+        <Regexp:UCSuboptions x:Name="pnlRegexp" Changed="Child_Changed"/>
+        <Regexp2:UCSuboptions x:Name="pnlRegexp2" Changed="Child_Changed"/>
+        <Rexa:UCSuboptions x:Name="pnlRexa" Changed="Child_Changed"/>
+        <Coregex:UCSuboptions x:Name="pnlCoregex" Changed="Child_Changed"/>
+        <OnigmoGoRegexp:UCSuboptions x:Name="pnlOnigmoGoRegexp" Changed="Child_Changed"/>
+        <Tre:UCSuboptions x:Name="pnlTre" Changed="Child_Changed"/>
+        <GoEcmaRegexp:UCSuboptions x:Name="pnlGoEcmaRegexp" Changed="Child_Changed"/>
+        <Re7:UCSuboptions x:Name="pnlRe7" Changed="Child_Changed"/>
+        <CorvusEcmaRegexp:UCSuboptions x:Name="pnlCorvusEcmaRegexp" Changed="Child_Changed"/>
 
     </StackPanel>
 

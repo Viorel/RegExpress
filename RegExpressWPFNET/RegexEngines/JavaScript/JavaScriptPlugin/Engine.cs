@@ -159,14 +159,14 @@ class Engine : RegexEngine
     {
         return Options.Runtime switch
         {
-            RuntimeEnum.WebView2 => new SubengineWebView2( Options ),
-            RuntimeEnum.NodeJs => new SubengineNodeJs( Options ),
-            RuntimeEnum.QuickJs => new SubengineQuickJs( Options ),
-            RuntimeEnum.SpiderMonkey => new SubengineSpiderMonkey( Options ),
-            RuntimeEnum.Bun => new SubengineBun( Options ),
-            RuntimeEnum.RE2JS => new SubengineRE2JS( Options ),
-            RuntimeEnum.RegexPlus => new SubengineRegexPlus( Options ),
-            RuntimeEnum.Jint => new SubengineJint( Options ),
+            RuntimeEnum.WebView2 => new WebView2.Subengine( Options ),
+            RuntimeEnum.NodeJs => new NodeJs.Subengine( Options ),
+            RuntimeEnum.QuickJs => new QuickJs.Subengine( Options ),
+            RuntimeEnum.SpiderMonkey => new SpiderMonkey.Subengine( Options ),
+            RuntimeEnum.Bun => new Bun.Subengine( Options ),
+            RuntimeEnum.RE2JS => new RE2JS.Subengine( Options ),
+            RuntimeEnum.RegexPlus => new RegexPlus.Subengine( Options ),
+            RuntimeEnum.Jint => new Jint.Subengine( Options ),
             _ => throw new NotSupportedException( ),
         };
     }

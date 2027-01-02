@@ -160,21 +160,21 @@ class Engine : RegexEngine
     {
         return Options.crate switch
         {
-            CrateEnum.regex => new SubengineRegex( Options ),
-            CrateEnum.regex_lite => new SubengineRegexLite( Options ),
-            CrateEnum.fancy_regex => new SubengineFancyRegex( Options ),
-            CrateEnum.regress => new SubengineRegress( Options ),
-            CrateEnum.resharp => new SubengineResharp( Options ),
-            CrateEnum.anre => new SubengineAnre( Options ),
-            CrateEnum.real_regex => new SubengineRealRegex( Options ),
-            CrateEnum.java_regex => new SubengineJavaRegex( Options ),
-            CrateEnum.regexr => new SubengineRegexr( Options ),
-            CrateEnum.rexile => new SubengineReXile( Options ),
-            CrateEnum.iregexp_rs => new SubengineIRegexpRs( Options ),
-            CrateEnum.ferroni => new SubengineFerroni( Options ),
-            CrateEnum.rusty_expressions => new SubengineRustyExpressions( Options ),
-            CrateEnum.derivre => new SubengineDerivre( Options ),
-            CrateEnum.corvus_ecma262 => new SubengineCorvusEcma262( Options ),
+            CrateEnum.regex => new RustRegex.Subengine( Options ),
+            CrateEnum.regex_lite => new RegexLite.Subengine( Options ),
+            CrateEnum.fancy_regex => new FancyRegex.Subengine( Options ),
+            CrateEnum.regress => new Regress.Subengine( Options ),
+            CrateEnum.resharp => new Resharp.Subengine( Options ),
+            CrateEnum.anre => new Anre.Subengine( Options ),
+            CrateEnum.real_regex => new RealRegex.Subengine( Options ),
+            CrateEnum.java_regex => new JavaRegex.Subengine( Options ),
+            CrateEnum.regexr => new Regexr.Subengine( Options ),
+            CrateEnum.rexile => new ReXile.Subengine( Options ),
+            CrateEnum.iregexp_rs => new IRegexpRs.Subengine( Options ),
+            CrateEnum.ferroni => new Ferroni.Subengine( Options ),
+            CrateEnum.rusty_expressions => new RustyExpressions.Subengine( Options ),
+            CrateEnum.derivre => new Derivre.Subengine( Options ),
+            CrateEnum.corvus_ecma262 => new CorvusEcma262.Subengine( Options ),
             _ => throw new InvalidOperationException( )
         };
     }

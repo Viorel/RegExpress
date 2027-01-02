@@ -1,0 +1,52 @@
+﻿<UserControl x:Class="JavaScriptPlugin.Bun.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:JavaScriptPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="160.922" d:DesignWidth="335.082" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="i" Note="ignore case"/>
+        <ui:CheckboxWithNote Prop="m" Note="allow ‘^’ and ‘$’ to match newline characters"/>
+        <ui:CheckboxWithNote Prop="s" Note="allow ‘.’ to match newline characters"/>
+        <ui:CheckboxWithNote Prop="u" Note="treat pattern as a sequence of Unicode code points"/>
+        <ui:CheckboxWithNote Prop="y" Note="“sticky” search"/>
+        <ui:CheckboxWithNote Prop="g" Note="global search"/>
+        <ui:CheckboxWithNote Prop="d" Note="generate indices for matches" IsEnabled="False" IsChecked="True"/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Row="0" Grid.Column="0" Content="Function:" Target="{Binding ElementName=cbxFunction}" />
+            <ComboBox x:Name="cbxFunction" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding Function, FallbackValue='MatchAll'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag ="MatchAll" Content="String.matchAll"/>
+                <ComboBoxItem Tag ="Exec" Content="RegExp.exec"/>
+            </ComboBox>
+        </Grid>
+
+    </StackPanel>
+
+</UserControl>

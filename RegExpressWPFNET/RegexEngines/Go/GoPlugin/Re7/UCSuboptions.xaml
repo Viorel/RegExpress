@@ -1,0 +1,61 @@
+﻿<UserControl x:Class="GoPlugin.Re7.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:GoPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="244.922" d:DesignWidth="473.082" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="77"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="1" Content="Syntax:" Target="{Binding ElementName=cbxSyntax}" Visibility="{Binding Visibility, ElementName=cbxSyntax}" />
+            <ComboBox x:Name="cbxSyntax" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Syntax, FallbackValue='regexp'}" SelectionChanged="ComboBox_SelectionChanged">
+                <ComboBoxItem Tag="regexp"     Content="RegExp" />
+                <ComboBoxItem Tag="ecma"       Content="ECMAScript" />
+            </ComboBox>
+        </Grid>
+
+        <StackPanel x:Name="pnlRegexp" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="posix" Text="posix" Note="(not supported yet)"/>
+            <ui:CheckboxWithNote Prop="longest" Text="longest" Note="prefer the longest of the leftmost matches"/>
+            <ui:CheckboxWithNote Prop="literal" Note="interpret pattern as literal, not regexp"/>
+        </StackPanel>
+        <StackPanel x:Name="pnlEcma" Orientation="Vertical">
+            <ui:CheckboxWithNote Prop="d" Text="HasIndices" Note="The d flag"/>
+            <ui:CheckboxWithNote Prop="g" Text="Global" Note="The g flag"/>
+            <ui:CheckboxWithNote Prop="IgnoreCase" Text="IgnoreCase" Note="The i flag"/>
+            <ui:CheckboxWithNote Prop="Multiline" Text="Multiline" Note="The m flag"/>
+            <ui:CheckboxWithNote Prop="Singleline" Text="DotAll" Note="The s flag"/>
+            <ui:CheckboxWithNote Prop="Unicode" Text="Unicode" Note="The u flag. Without it a match in a string can split a 4-byte character"/>
+            <ui:CheckboxWithNote Prop="v" Text="UnicodeSets" Note="The v flag, which reads a class as a set that has operations and strings"/>
+            <ui:CheckboxWithNote Prop="y" Text="Sticky" Note="The y flag"/>
+            <ui:CheckboxWithNote Prop="literal" Text="Literal" Note="interpret pattern as literal, not regexp"/>
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

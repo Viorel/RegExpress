@@ -4,9 +4,17 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:JavaScriptPlugin"
+             xmlns:WebView2="clr-namespace:JavaScriptPlugin.WebView2"
+             xmlns:NodeJs="clr-namespace:JavaScriptPlugin.NodeJs"
+             xmlns:QuickJs="clr-namespace:JavaScriptPlugin.QuickJs"
+             xmlns:SpiderMonkey="clr-namespace:JavaScriptPlugin.SpiderMonkey"
+             xmlns:Bun="clr-namespace:JavaScriptPlugin.Bun"
+             xmlns:RE2JS="clr-namespace:JavaScriptPlugin.RE2JS"
+             xmlns:RegexPlus="clr-namespace:JavaScriptPlugin.RegexPlus"
+             xmlns:Jint="clr-namespace:JavaScriptPlugin.Jint"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="380.444" d:DesignWidth="683.921" 
+             d:DesignHeight="1259.443" d:DesignWidth="683.921" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -14,10 +22,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -25,6 +29,7 @@
 
         <Grid Style="{StaticResource DetailsTable}">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
@@ -34,7 +39,7 @@
             </Grid.RowDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Runtime:" Target="{Binding ElementName=cbxRuntime}"/>
-            <ComboBox x:Name="cbxRuntime" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Runtime, FallbackValue='WebView2'}" SelectionChanged="cbxRuntime_SelectionChanged">
+            <ComboBox x:Name="cbxRuntime" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Runtime, FallbackValue='WebView2'}" SelectionChanged="ComboBox_SelectionChanged">
                 <!--<ui:ComboBoxItemWithVersion Tag ="WebView2"     Text="WebView2"             Version="{x:Static local:Versions.WebView2}" />-->
                 <!-- The version of WebView2 is determined programmatically -->
                 <ComboBoxItem Tag ="WebView2" Content="WebView2" IsSelected="True" />
@@ -46,61 +51,16 @@
                 <ui:ComboBoxItemWithVersion Tag ="RegexPlus"    Text="Regex+"               Version="{x:Static local:Versions.RegexPlus}" />
                 <ui:ComboBoxItemWithVersion Tag ="Jint"         Text="Jint"                 Version="{x:Static local:Versions.Jint}" />
             </ComboBox>
-
-            <Label Grid.Row="1" Grid.Column="0" Content="Function:" Target="{Binding ElementName=cbxFunction}" />
-            <ComboBox x:Name="cbxFunction" Grid.Column="1" Grid.Row="1" SelectedValuePath="Tag" SelectedValue="{Binding Function, FallbackValue='MatchAll'}" SelectionChanged="cbxFunction_SelectionChanged">
-                <ComboBoxItem Tag ="MatchAll" Content="String.matchAll"/>
-                <ComboBoxItem Tag ="Exec" Content="RegExp.exec"/>
-            </ComboBox>
-            <ComboBox x:Name="cbxFunctionRE2JS" Grid.Row="1" Grid.Column="1" IsEnabled="False" >
-                <ComboBoxItem Tag ="" Content="Matcher.find" IsSelected="True"/>
-            </ComboBox>
         </Grid>
 
-        <StackPanel x:Name="pnlCommon" Orientation="Vertical" >
-            <ui:CheckboxWithNote Prop="i" Note="ignore case"/>
-            <ui:CheckboxWithNote Prop="m" Note="allow ‘^’ and ‘$’ to match newline characters"/>
-            <ui:CheckboxWithNote Prop="s" Note="allow ‘.’ to match newline characters"/>
-            <ui:CheckboxWithNote x:Name="checkboxU" Prop="u" Note="treat pattern as a sequence of Unicode code points"/>
-            <ui:CheckboxWithNote x:Name="checkboxV" Prop="v" Note="more Unicode features"/>
-            <ui:CheckboxWithNote x:Name="checkboxX" Prop="x" Note="make whitespace insignificant and adds support for line comments starting with #"/>
-            <ui:CheckboxWithNote x:Name="checkboxN" Prop="n" Note="named capture only"/>
-            <ui:CheckboxWithNote Prop="y" Note="“sticky” search"/>
-            <ui:CheckboxWithNote Prop="g" Note="global search"/>
-            <ui:CheckboxWithNote Prop="d" Note="generate indices for matches" IsEnabled="False" IsChecked="True"/>
-            <ui:CheckboxWithNote x:Name="checkboxSubclass" Prop="subclass" Note="using a RegExp subclass to avoid issues with numbered backreferences" />
-        </StackPanel>
-
-        <StackPanel x:Name="pnlRE2JS" Orientation="Vertical" >
-            <ui:CheckboxWithNote Prop="i" Text="RE2JS.CASE_INSENSITIVE" Note="case insensitive matching"/>
-            <ui:CheckboxWithNote Prop="s" Text="RE2JS.DOTALL" Note="dot (.) matches all characters, including newline"/>
-            <ui:CheckboxWithNote Prop="m" Text="RE2JS.MULTILINE" Note="multiline matching: ^ and $ match at beginning and end of line, not just beginning and end of input"/>
-            <ui:CheckboxWithNote Prop="DISABLE_UNICODE_GROUPS" Text="RE2JS.DISABLE_UNICODE_GROUPS" Note="Unicode groups (e.g. \p{Greek}) will be syntax errors"/>
-            <ui:CheckboxWithNote Prop="LONGEST_MATCH" Text="RE2JS.LONGEST_MATCH" Note="matche longest possible string (changes the match semantics to leftmost-longest)"/>
-            <ui:CheckboxWithNote Prop="LOOKBEHINDS" Text="RE2JS.LOOKBEHINDS" Note="enable linear-time captureless lookbehinds"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlSM" Orientation="Vertical" >
-            <ui:CheckboxWithNote x:Name="checkboxNoNativeRegexp" Prop="NoNativeRegexp" Text="--no-native-regexp" Note="disable native regexp compilation"/>
-            <ui:CheckboxWithNote x:Name="checkboxEnableDuplicateNames" Prop="EnableDuplicateNames" Text="--enable-regexp-duplicate-named-groups" Note="enable duplicate named capture groups"/>
-            <ui:CheckboxWithNote x:Name="checkboxEnableRegexpModifiers" Prop="EnableRegexpModifiers" Text="--enable-regexp-modifiers" Note="enable pattern modifiers"/>
-        </StackPanel>
-
-
-        <Grid x:Name="pnlLimits" Style="{StaticResource DetailsTable}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition MinWidth="55"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition/>
-            </Grid.RowDefinitions>
-
-            <Label Grid.Row="0" Grid.Column="0" Content="Timeout:" Target="{Binding ElementName=Timeout}"/>
-            <TextBox x:Name="Timeout" Grid.Row="0" Grid.Column="1" Text="{Binding timeoutMs, UpdateSourceTrigger=PropertyChanged}" TextChanged="tb_TextChanged"/>
-            <TextBlock Grid.Row="0" Grid.Column="2" Text="ms" FontStyle="Italic" />
-        </Grid>
+        <WebView2:UCSuboptions x:Name="pnlWebView2" Changed="Child_Changed"/>
+        <NodeJs:UCSuboptions x:Name="pnlNodeJs" Changed="Child_Changed"/>
+        <QuickJs:UCSuboptions x:Name="pnlQuickJs" Changed="Child_Changed"/>
+        <SpiderMonkey:UCSuboptions x:Name="pnlSpiderMonkey" Changed="Child_Changed"/>
+        <Bun:UCSuboptions x:Name="pnlBun" Changed="Child_Changed"/>
+        <RE2JS:UCSuboptions x:Name="pnlRE2JS" Changed="Child_Changed"/>
+        <RegexPlus:UCSuboptions x:Name="pnlRegexPlus" Changed="Child_Changed"/>
+        <Jint:UCSuboptions x:Name="pnlJint" Changed="Child_Changed"/>
 
     </StackPanel>
 

@@ -1,0 +1,36 @@
+﻿<UserControl x:Class="GoPlugin.GoEcmaRegexp.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:GoPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="151.722" d:DesignWidth="577.482" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="d" Text="d" Note="requests indices in ECMAScript; this package always makes complete index spans available on results"/>
+        <ui:CheckboxWithNote Prop="g" Text="g" Note="controls replacement repetition and stateful `Session` execution"/>
+        <ui:CheckboxWithNote Prop="IgnoreCase" Text="i" Note="selects ignore-case behavior"/>
+        <ui:CheckboxWithNote Prop="Multiline" Text="m" Note="selects multiline behavior"/>
+        <ui:CheckboxWithNote Prop="Singleline" Text="s" Note="selects dot-all behavior"/>
+        <ui:CheckboxWithNote Prop="Unicode" Text="u" Note="enables Unicode code-point matching"/>
+        <ui:CheckboxWithNote Prop="v" Text="v" Note="enables Unicode Sets syntax and Unicode code-point matching"/>
+        <ui:CheckboxWithNote Prop="y" Text="y" Note="makes search sticky at the explicit start or `lastIndex`"/>
+
+    </StackPanel>
+
+</UserControl>

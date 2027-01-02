@@ -138,10 +138,10 @@ class Engine : RegexEngine
     {
         return Options.Module switch
         {
-            ModuleEnum.re => new SubengineRe( Options ),
-            ModuleEnum.regex => new SubengineRegex( Options ),
-            ModuleEnum.real_regex => new SubengineRealRegex( Options ),
-            ModuleEnum.corvus_ecma262 => new SubengineCorvusEcma262( Options ),
+            ModuleEnum.re => new Re.Subengine( Options ),
+            ModuleEnum.regex => new PyRegex.Subengine( Options ),
+            ModuleEnum.real_regex => new RealRegex.Subengine( Options ),
+            ModuleEnum.corvus_ecma262 => new CorvusEcma262.Subengine( Options ),
             _ => throw new NotImplementedException( ),
         };
     }

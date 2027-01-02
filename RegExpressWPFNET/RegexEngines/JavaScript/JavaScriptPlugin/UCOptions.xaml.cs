@@ -32,7 +32,7 @@ namespace JavaScriptPlugin
 
             IsFullyLoaded = true;
 
-            SubengineWebView2.StartGetVersion( SetWebView2Version );
+            WebView2.Subengine.StartGetVersion( SetWebView2Version );
 
             UpdateUI( );
         }
@@ -45,26 +45,10 @@ namespace JavaScriptPlugin
             Changed?.Invoke( null, new RegexEngineOptionsChangedArgs { PreferImmediateReaction = preferImmediateReaction } );
         }
 
-        private void cbxRuntime_SelectionChanged( object sender, SelectionChangedEventArgs e )
+        private void ComboBox_SelectionChanged( object sender, SelectionChangedEventArgs e )
         {
             UpdateUI( );
-
             Notify( preferImmediateReaction: true );
-        }
-
-        private void cbxFunction_SelectionChanged( object sender, SelectionChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: true );
-        }
-
-        private void CheckBox_Changed( object sender, RoutedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
-        }
-
-        private void tb_TextChanged( object sender, TextChangedEventArgs e )
-        {
-            Notify( preferImmediateReaction: false );
         }
 
         void UpdateUI( )
@@ -76,28 +60,23 @@ namespace JavaScriptPlugin
             {
                 ++ChangeCounter;
 
-                bool is_V8 = Options.Runtime == RuntimeEnum.WebView2 || Options.Runtime == RuntimeEnum.NodeJs;
+                bool is_WebView2 = Options.Runtime == RuntimeEnum.WebView2;
+                bool is_NodeJs = Options.Runtime == RuntimeEnum.NodeJs;
                 bool is_bun = Options.Runtime == RuntimeEnum.Bun;
-                bool is_SM = Options.Runtime == RuntimeEnum.SpiderMonkey;
+                bool is_SpiderMonkey = Options.Runtime == RuntimeEnum.SpiderMonkey;
                 bool is_QuickJs = Options.Runtime == RuntimeEnum.QuickJs;
                 bool is_RE2JS = Options.Runtime == RuntimeEnum.RE2JS;
                 bool is_RegexPlus = Options.Runtime == RuntimeEnum.RegexPlus;
                 bool is_jint = Options.Runtime == RuntimeEnum.Jint;
 
-                cbxFunction.Display( is_V8 || is_bun || is_SM || is_QuickJs || is_RegexPlus || is_jint );
-                cbxFunctionRE2JS.Display( is_RE2JS );
-
-                pnlCommon.Display( is_V8 || is_bun || is_SM || is_QuickJs || is_RegexPlus || is_jint );
+                pnlWebView2.Display( is_WebView2 );
+                pnlNodeJs.Display( is_NodeJs);
+                pnlBun.Display( is_bun);
+                pnlSpiderMonkey.Display( is_SpiderMonkey);
+                pnlQuickJs.Display( is_QuickJs );
                 pnlRE2JS.Display( is_RE2JS );
-                pnlSM.Display( is_SM );
-
-                checkboxU.Display( is_V8 || is_bun || is_SM || is_QuickJs || is_RegexPlus || is_RE2JS || is_jint );
-                checkboxV.Display( is_V8 || is_QuickJs || is_RegexPlus || is_jint );
-                checkboxX.Display( is_RegexPlus );
-                checkboxN.Display( is_RegexPlus );
-                checkboxSubclass.Display( is_RegexPlus );
-
-                pnlLimits.Display( is_jint );
+                pnlRegexPlus.Display( is_RegexPlus);
+                pnlJint.Display( is_jint );
             }
             finally
             {
@@ -126,5 +105,10 @@ namespace JavaScriptPlugin
             } );
         }
 
+        private void Child_Changed( object sender, RegexEngineOptionsChangedArgs e )
+        {
+            UpdateUI( );
+            Notify( preferImmediateReaction: e.PreferImmediateReaction );
+        }
     }
 }

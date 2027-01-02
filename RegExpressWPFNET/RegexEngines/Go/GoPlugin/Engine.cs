@@ -145,15 +145,15 @@ class Engine : RegexEngine
     {
         return Options.Package switch
         {
-            PackageEnum.regexp => new SubengineRegexp( Options ),
-            PackageEnum.regexp2 => new SubengineRegexp2( Options ),
-            PackageEnum.rexa => new SubengineRexa( Options ),
-            PackageEnum.coregex => new SubengineCoregex( Options ),
-            PackageEnum.onigmo => new SubengineOnigmoGoRegexp( Options ),
-            PackageEnum.tre => new SubengineTre( Options ),
-            PackageEnum.goEcmaRegexp => new SubengineGoEcmaRegexp( Options ),
-            PackageEnum.re7 => new SubengineRe7( Options ),
-            PackageEnum.corvus_ecma262 => new SubengineCorvusEcmaRegexp( Options ),
+            PackageEnum.regexp => new Regexp.Subengine( Options ),
+            PackageEnum.regexp2 => new Regexp2.Subengine( Options ),
+            PackageEnum.rexa => new Rexa.Subengine( Options ),
+            PackageEnum.coregex => new Coregex.Subengine( Options ),
+            PackageEnum.onigmo => new OnigmoGoRegexp.Subengine( Options ),
+            PackageEnum.tre => new Tre.Subengine( Options ),
+            PackageEnum.goEcmaRegexp => new GoEcmaRegexp.Subengine( Options ),
+            PackageEnum.re7 => new Re7.Subengine( Options ),
+            PackageEnum.corvus_ecma262 => new CorvusEcmaRegexp.Subengine( Options ),
             _ => throw new NotImplementedException( )
         };
     }

@@ -1,0 +1,62 @@
+﻿<UserControl x:Class="RustPlugin.CorvusEcma262.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:RustPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="225.722" d:DesignWidth="434.682" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="has_indices" Text="has_indices" Note="`d`: accepted for completeness. The positions of the groups are always kept, so it changes nothing"/>
+        <ui:CheckboxWithNote Prop="global" Text="global" Note="`g` flag. Not used for matches."/>
+        <ui:CheckboxWithNote Prop="case_insensitive" Text="ignore_case" Note="`i`: case is ignored, by the Canonicalize of the mode in force"/>
+        <ui:CheckboxWithNote Prop="multi_line" Text="multiline" Note="`m`: `^` and `$` hold at line terminators."/>
+        <ui:CheckboxWithNote Prop="dot_matches_new_line" Text="dot_all" Note="`s`: the dot matches line terminators"/>
+        <ui:CheckboxWithNote Prop="unicode" Text="unicode" Note="`u`: the grammar of the u flag, and matching by code point"/>
+        <ui:CheckboxWithNote Prop="unicode_sets" Text="unicode_sets" Note="`v`: the grammar of the v flag (set notation and properties of strings), and matching by code point"/>
+        <ui:CheckboxWithNote Prop="sticky" Text="sticky" Note="`y`: a match only at the position the search starts from"/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition MinWidth="77"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=unicode_version}">Unicode:</Label>
+            <ComboBox x:Name="unicode_version" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding unicode_version, FallbackValue='Default'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="Default" Content="Default" IsSelected="True"/>
+                <ComboBoxItem Tag="V13" Content="V13"/>
+                <ComboBoxItem Tag="V17" Content="V17"/>
+                <ComboBoxItem Tag="V18" Content="V18"/>
+                <ComboBoxItem Tag="Latest" Content="Latest"/>
+            </ComboBox>
+            <TextBlock Grid.Column="2" Grid.Row="0" Text="– the version of Unicode whose tables the pattern is read with" />
+
+            <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=timeout}">timeout:</Label>
+            <TextBox x:Name="timeout" Grid.Column="1" Grid.Row="1" Text="{Binding timeout, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="1" Text="ms" />
+        </Grid>
+
+    </StackPanel>
+
+</UserControl>

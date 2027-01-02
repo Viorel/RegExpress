@@ -1,0 +1,93 @@
+﻿<UserControl x:Class="RustPlugin.FancyRegex.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:RustPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="487.622" d:DesignWidth="553.482" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="UseBuilder" Text="Use RegexBuilder" Note="" Changed="CheckBoxUseBuilder_Changed"/>
+
+        <StackPanel x:Name="pnlBuilderOptions" Orientation="Vertical">
+
+            <ui:CheckboxWithNote Prop="case_insensitive" Note="(i) match both upper case and lower case variants"/>
+            <ui:CheckboxWithNote Prop="multi_line" Note="(m) “^” matches the beginning of lines, “$” matches the end of lines"/>
+            <ui:CheckboxWithNote Prop="dot_matches_new_line" Note="(s) “.” matches anything"/>
+            <ui:CheckboxWithNote Prop="crlf" Note="(R) treat both “\r” and “\n” as line terminator"/>
+            <ui:CheckboxWithNote Prop="ignore_whitespace" Note="(x) ignore whitespaces, allow “#” to start line comments"/>
+            <ui:CheckboxWithNote Prop="unicode" Note="(u) match Unicode characters"/>
+            <ui:CheckboxWithNote Prop="oniguruma_mode" Note="do not treat “\&lt;” and “\&gt;” as left and right word-bounds"/>
+            <ui:CheckboxWithNote Prop="find_not_empty" Note="require that matches are non-empty"/>
+            <ui:CheckboxWithNote Prop="optimize" Note="Enable the expression-tree optimization pass"/>
+            <ui:CheckboxWithNote Prop="ignore_numbered_groups_when_named_groups_exist" Note="treat unnamed capture groups as non-capturing when named groups exist"/>
+            <ui:CheckboxWithNote Prop="seek" Note="(experimental) enable the Seek pre-filter optimization for hard (backtracking) patterns"/>
+            <ui:CheckboxWithNote Prop="disallow_empty_match_at_eof_after_newline" Note="reject empty matches at the end of the haystack following a trailing newline"/>
+            <ui:CheckboxWithNote Prop="allow_input_assertion_overrides" Note="allow RegexInput assertion suppression overrides at runtime"/>
+            <ui:CheckboxWithNote Prop="delegate_dfa_skip_cache_capacity_check" Note="whether the reverse lazy DFA built for a variable-length lookbehind may exceed the limit set by `delegate_dfa_size_limit` (or the default)"/>
+            <ui:CheckboxWithNote Prop="build_delegate_prefilter" Note="build a prefilter for this Regex"/>
+            <ui:CheckboxWithNote Prop="start_text" Note="preserves the ^ and \A assertions (if allow_input_assertion_overrides)"/>
+            <ui:CheckboxWithNote Prop="end_text" Note="preserves the $ and \z assertions (if allow_input_assertion_overrides)"/>
+            <ui:CheckboxWithNote Prop="leftmost_longest" Note="return the longest match"/>
+
+            <Grid Style="{StaticResource DetailsTable}" >
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition MinWidth="77"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=bm}">bytes__mode:</Label>
+                <ComboBox x:Name="bm" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding bytes_mode, FallbackValue='Default'}" SelectionChanged="ComboBox_SelectionChanged" >
+                    <ComboBoxItem Tag ="Default"        Content="Default" IsSelected="True" />
+                    <ComboBoxItem Tag ="Unicode"        Content="Unicode" />
+                    <ComboBoxItem Tag ="Ascii"          Content="Ascii" />
+                    <ComboBoxItem Tag ="UnicodeBytes"   Content="UnicodeBytes" />
+                </ComboBox>
+                <TextBlock Grid.Column="2" Grid.Row="0" Text="– input encoding mode" />
+
+                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=backtrack_limit}">backtrack__limit:</Label>
+                <TextBox x:Name="backtrack_limit" Grid.Column="1" Grid.Row="1" Text="{Binding backtrack_limit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="1" Text="– limit for how many times backtracking should be attempted" />
+
+                <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=delegate_size_limit}">delegate__size__limit:</Label>
+                <TextBox x:Name="delegate_size_limit" Grid.Column="1" Grid.Row="2" Text="{Binding delegate_size_limit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="2" Text="– approximate size limit of compiled regular expression" />
+
+                <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=delegate_dfa_size_limit}">delegate__dfa__size__limit:</Label>
+                <TextBox x:Name="delegate_dfa_size_limit" Grid.Column="1" Grid.Row="3" Text="{Binding delegate_dfa_size_limit, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="3" Text="– approximate size of cache used by DFA" />
+
+                <Label Grid.Column="0" Grid.Row="4" Target="{Binding ElementName=max_prog_size}">max__prog__size:</Label>
+                <TextBox x:Name="max_prog_size" Grid.Column="1" Grid.Row="4" Text="{Binding max_prog_size, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+                <TextBlock Grid.Column="2" Grid.Row="4" Text="– maximum number of VM instructions the compiled program may contain" />
+
+            </Grid>
+
+        </StackPanel>
+
+    </StackPanel>
+
+</UserControl>

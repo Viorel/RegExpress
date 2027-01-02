@@ -1,0 +1,40 @@
+﻿<UserControl x:Class="GoPlugin.Tre.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:GoPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="194.922" d:DesignWidth="290.682" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="TreExtended" Text="Extended" Note=""/>
+        <ui:CheckboxWithNote Prop="IgnoreCase" Text="ICase" Note=""/>
+        <ui:CheckboxWithNote Prop="Newline" Text="Newline" Note=""/>
+        <ui:CheckboxWithNote Prop="NoSub" Text="NoSub" Note=""/>
+        <ui:CheckboxWithNote Prop="literal" Text="Literal" Note=""/>
+        <ui:CheckboxWithNote Prop="RightAssoc" Text="RightAssoc" Note=""/>
+        <ui:CheckboxWithNote Prop="Ungreedy" Text="Ungreedy" Note=""/>
+        <ui:CheckboxWithNote Prop="NotBOL" Text="NotBOL" Note=""/>
+        <ui:CheckboxWithNote Prop="NotEOL" Text="NotEOL" Note=""/>
+        <ui:CheckboxWithNote Prop="BacktrackingMatcher" Text="BacktrackingMatcher" Note=""/>
+        <Separator Visibility="Hidden"/>
+        <ui:CheckboxWithNote Prop="FindAll" Text="Find all" Note="find all occurrences"/>
+
+    </StackPanel>
+
+</UserControl>

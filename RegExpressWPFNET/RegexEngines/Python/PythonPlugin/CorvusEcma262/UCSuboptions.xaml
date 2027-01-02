@@ -1,0 +1,62 @@
+﻿<UserControl x:Class="PythonPlugin.CorvusEcma262.UCSuboptions"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PythonPlugin"
+             xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
+             mc:Ignorable="d" 
+             d:DesignHeight="190.522" d:DesignWidth="434.282" Loaded="UserControl_Loaded">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="ui:CheckboxWithNote">
+                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel Orientation="Vertical">
+
+        <ui:CheckboxWithNote Prop="d" Text="d" Note="generate indices for matches; (not required)"/>
+        <ui:CheckboxWithNote Prop="g" Text="g" Note="global search; (not required)"/>
+        <ui:CheckboxWithNote Prop="IGNORECASE" Text="i" Note="ignore case; case folding with u or v"/>
+        <ui:CheckboxWithNote Prop="MULTILINE" Text="m" Note="^ and $ at line terminators"/>
+        <ui:CheckboxWithNote Prop="DOTALL" Text="s" Note="the dot matches line terminators"/>
+        <ui:CheckboxWithNote Prop="UNICODE" Text="u" Note="matched by code point"/>
+        <ui:CheckboxWithNote Prop="v" Text="v" Note="set notation and properties of strings"/>
+        <ui:CheckboxWithNote Prop="y" Text="y" Note="match only at the start position"/>
+
+        <Grid Style="{StaticResource DetailsTable}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto" MinWidth="77"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=unicode_version}">Unicode:</Label>
+            <ComboBox x:Name="unicode_version" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding unicode_version, FallbackValue='{x:Null}'}" SelectionChanged="ComboBox_SelectionChanged" >
+                <ComboBoxItem Tag="{x:Null}" Content="default" IsSelected="True"/>
+                <ComboBoxItem Tag="13" Content="13"/>
+                <ComboBoxItem Tag="17" Content="17"/>
+                <ComboBoxItem Tag="18" Content="18"/>
+                <ComboBoxItem Tag="latest" Content="latest"/>
+            </ComboBox>
+            <TextBlock Grid.Column="2" Grid.Row="0" Text="– the version of Unicode whose tables the pattern is read with" />
+
+            <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=corvus_timeout}">timeout:</Label>
+            <TextBox x:Name="corvus_timeout" Grid.Column="1" Grid.Row="1" Text="{Binding timeout, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_TextChanged"/>
+            <TextBlock Grid.Column="2" Grid.Row="1" Text="– maximum duration of operations (in seconds)" />
+        </Grid>
+
+    </StackPanel>
+
+</UserControl>

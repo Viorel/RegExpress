@@ -4,9 +4,13 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
              xmlns:local="clr-namespace:PythonPlugin"
+             xmlns:Re="clr-namespace:PythonPlugin.Re"
+             xmlns:Regex="clr-namespace:PythonPlugin.PyRegex"
+             xmlns:RealRegex="clr-namespace:PythonPlugin.RealRegex"
+             xmlns:CorvusEcma262="clr-namespace:PythonPlugin.CorvusEcma262"
              xmlns:ui="clr-namespace:RegExpressLibrary.UI;assembly=RegExpressLibrary"
              mc:Ignorable="d" 
-             d:DesignHeight="713.139" d:DesignWidth="504.51" 
+             d:DesignHeight="953.844" d:DesignWidth="504.51" 
              Loaded="UserControl_Loaded">
 
     <UserControl.Resources>
@@ -14,10 +18,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/RegExpressLibrary;component/UI/CommonResourceDictionary.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="ui:CheckboxWithNote">
-                <EventSetter Event="Changed" Handler="CheckBox_Changed"/>
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -27,13 +27,14 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
             <Label Grid.Row="0" Grid.Column="0" Content="Module:" Target="{Binding ElementName=cbxModule}"/>
-            <ComboBox x:Name="cbxModule" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Module, FallbackValue='re'}" SelectionChanged="cbx_SelectionChanged">
+            <ComboBox x:Name="cbxModule" Grid.Row="0" Grid.Column="1" SelectedValuePath="Tag" SelectedValue="{Binding Module, FallbackValue='re'}" SelectionChanged="ComboBox_SelectionChanged">
                 <ui:ComboBoxItemWithVersion Tag="re"                Text="re"                   Version="{x:Static local:Versions.Re}" IsSelected="True" />
                 <ui:ComboBoxItemWithVersion Tag="regex"             Text="regex"                Version="{x:Static local:Versions.Regex}" />
                 <ui:ComboBoxItemWithVersion Tag="real_regex"        Text="real-regex"           Version="{x:Static local:Versions.RealRegex}" />
@@ -41,125 +42,10 @@
             </ComboBox>
         </Grid>
 
-        <StackPanel x:Name="pnlCommon" Orientation="Vertical">
-            <ui:CheckboxWithNote x:Name="fullmatch" Prop="fullmatch" Note="match all of the string"/>
-            <ui:CheckboxWithNote Prop="ASCII" Note="\w, \W, \b, \B, \d, \D, \s and \S perform ASCII-only matching" />
-            <ui:CheckboxWithNote Prop="DOTALL" Note=". matches any character, including newline"/>
-            <ui:CheckboxWithNote Prop="IGNORECASE" Note="case-insensitive matching"/>
-            <ui:CheckboxWithNote x:Name="LOCALE" Prop="LOCALE" Note="\w, \W, \b, \B and case-insensitive matching dependent on current locale"/>
-            <ui:CheckboxWithNote Prop="MULTILINE" Note="^ matches at the beginning of the string and at the beginning of each line; $ matches at the end of the string and at the end of each line"/>
-            <ui:CheckboxWithNote Prop="VERBOSE" Note="allow spaces and comments"/>
-            <ui:CheckboxWithNote x:Name="FALLBACK" Prop="fallback" Note="delegates unsupported patterns to the standard library “re” (forfeiting the linear-time guarantee)"/>
-        </StackPanel>
-
-        <StackPanel x:Name="pnlAdditional" VerticalAlignment="Top" Margin="0 6 0 0">
-            <ui:CheckboxWithNote Prop="BESTMATCH" Note="best fuzzy match"/>
-            <ui:CheckboxWithNote Prop="ENHANCEMATCH" Note="improve the fit after finding the first fuzzy match"/>
-            <ui:CheckboxWithNote Prop="FULLCASE" Note="full case-folding when performing case-insensitive matching in Unicode"/>
-            <ui:CheckboxWithNote Prop="POSIX" Note="POSIX-standard matching (leftmost longest)"/>
-            <ui:CheckboxWithNote Prop="REVERSE" Note="searches backwards"/>
-            <ui:CheckboxWithNote Prop="UNICODE" Note="make \w, \W, \b, \B, \d, and \D dependent on the Unicode locale"/>
-            <ui:CheckboxWithNote Prop="WORD" Note="make \b and \B work with default Unicode word breaks and make ., ^ and $ work with Unicode line breaks"/>
-            <ui:CheckboxWithNote Prop="VERSION0" Note="old behaviour"/>
-            <ui:CheckboxWithNote Prop="VERSION1" Note="new behaviour"/>
-            <ui:CheckboxWithNote Prop="overlapped" Note="permits overlapped matches" Margin="0 6 0 0"/>
-            <ui:CheckboxWithNote Prop="partial" Note="check if match could be possible if the string had not been truncated"/>
-
-            <Grid Style="{StaticResource DetailsTable}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="77"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=timeout}">timeout:</Label>
-                <TextBox x:Name="timeout" Grid.Column="1" Grid.Row="0" Text="{Binding timeout, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– maximum duration of operations (in seconds)" />
-            </Grid>
-
-        </StackPanel>
-
-        <Grid x:Name="pnlLimits" Style="{StaticResource DetailsTable}">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="77"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>
-
-            <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=program_size}">program__size:</Label>
-            <TextBox x:Name="program_size" Grid.Column="1" Grid.Row="0" Text="{Binding program_size, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="0" Text="– NFA instructions" />
-
-            <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=repeat_count}">repeat__count:</Label>
-            <TextBox x:Name="repeat_count" Grid.Column="1" Grid.Row="1" Text="{Binding repeat_count, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="1" Text="– A bounded repeat's count (`a{n}`)" />
-
-            <Label Grid.Column="0" Grid.Row="2" Target="{Binding ElementName=group_count}">group__count:</Label>
-            <TextBox x:Name="group_count" Grid.Column="1" Grid.Row="2" Text="{Binding group_count, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="2" Text="– Capture groups" />
-
-            <Label Grid.Column="0" Grid.Row="3" Target="{Binding ElementName=nesting_depth}">nesting__depth:</Label>
-            <TextBox x:Name="nesting_depth" Grid.Column="1" Grid.Row="3" Text="{Binding nesting_depth, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="3" Text="– Group nesting" />
-
-            <Label Grid.Column="0" Grid.Row="4" Target="{Binding ElementName=lookaround_length}">lookaround__length:</Label>
-            <TextBox x:Name="lookaround_length" Grid.Column="1" Grid.Row="4" Text="{Binding lookaround_length, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="4" Text="– Bytes a bounded lookaround may match" />
-
-            <Label Grid.Column="0" Grid.Row="5" Target="{Binding ElementName=dfa_memory}">dfa__memory:</Label>
-            <TextBox x:Name="dfa_memory" Grid.Column="1" Grid.Row="5" Text="{Binding dfa_memory, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed" />
-            <TextBlock Grid.Column="2" Grid.Row="5" Text="– Bytes the lazy DFA may cache per direction" />
-        </Grid>
-
-        <StackPanel x:Name="pnlCorvusEcma" Orientation="Vertical">
-            <ui:CheckboxWithNote Prop="d" Text="d" Note="generate indices for matches; (not required)"/>
-            <ui:CheckboxWithNote Prop="g" Text="g" Note="global search; (not required)"/>
-            <ui:CheckboxWithNote Prop="IGNORECASE" Text="i" Note="ignore case; case folding with u or v"/>
-            <ui:CheckboxWithNote Prop="MULTILINE" Text="m" Note="^ and $ at line terminators"/>
-            <ui:CheckboxWithNote Prop="DOTALL" Text="s" Note="the dot matches line terminators"/>
-            <ui:CheckboxWithNote Prop="UNICODE" Text="u" Note="matched by code point"/>
-            <ui:CheckboxWithNote Prop="v" Text="v" Note="set notation and properties of strings"/>
-            <ui:CheckboxWithNote Prop="y" Text="y" Note="match only at the start position"/>
-
-            <Grid Style="{StaticResource DetailsTable}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition MinWidth="77"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <Label Grid.Column="0" Grid.Row="0" Target="{Binding ElementName=unicode_version}">Unicode:</Label>
-                <ComboBox x:Name="unicode_version" Grid.Column="1" Grid.Row="0" SelectedValuePath="Tag" SelectedValue="{Binding unicode_version, FallbackValue='{x:Null}'}" SelectionChanged="cbx_SelectionChanged" >
-                    <ComboBoxItem Tag="{x:Null}" Content="default" IsSelected="True"/>
-                    <ComboBoxItem Tag="13" Content="13"/>
-                    <ComboBoxItem Tag="17" Content="17"/>
-                    <ComboBoxItem Tag="18" Content="18"/>
-                    <ComboBoxItem Tag="latest" Content="latest"/>
-                </ComboBox>
-                <TextBlock Grid.Column="2" Grid.Row="0" Text="– the version of Unicode whose tables the pattern is read with" />
-
-                <Label Grid.Column="0" Grid.Row="1" Target="{Binding ElementName=corvus_timeout}">timeout:</Label>
-                <TextBox x:Name="corvus_timeout" Grid.Column="1" Grid.Row="1" Text="{Binding timeout, UpdateSourceTrigger=PropertyChanged}" TextChanged="TextBox_Changed"/>
-                <TextBlock Grid.Column="2" Grid.Row="1" Text="– maximum duration of operations (in seconds)" />
-
-            </Grid>
-
-        </StackPanel>
+        <Re:UCSuboptions x:Name="pnlRe" Changed="Child_Changed"/>
+        <Regex:UCSuboptions x:Name="pnlRegex" Changed="Child_Changed"/>
+        <RealRegex:UCSuboptions x:Name="pnlRealRegex" Changed="Child_Changed"/>
+        <CorvusEcma262:UCSuboptions x:Name="pnlCorvusEcma262" Changed="Child_Changed"/>
 
     </StackPanel>
 
