@@ -43,7 +43,7 @@ The following engines are included:
   * _JavaScriptCore_ (via [Bun 1.3.13](https://bun.sh/)[^1]),
   * [_RE2JS_](https://github.com/le0pard/re2js) 2.13.1,
   * [_Regex+_](https://github.com/slevithan/regex) 6.1.0,
-  * [_Jint_](https://github.com/sebastienros/jint) 4.19.0.
+  * [_Jint_](https://github.com/sebastienros/jint) 4.20.1.
 * **VB RegExp**:
   * [**RegExp**](https://learn.microsoft.com/en-us/previous-versions/yab2dx62(v=vs.85)) object used in Publisher, Word, Excel, Access, VBScript,
   * [**tbRegExp**](https://github.com/GCuser99/tbRegExp) 1.7.0.0 for **twinBASIC**.
@@ -98,7 +98,7 @@ The following engines are included:
   * [_mregex_](https://github.com/iulian-rusu/mregex)[^2] 2026-10-29 (in C++).
 * **GRETA** 2.6.4 (in C++).
 * **Zig** 0.17.0:
-  * [_zig-regex_](https://github.com/zig-utils/zig-regex) 0.5.5, 
+  * [_zig-regex_](https://github.com/zig-utils/zig-regex) 0.5.6, 
   * [_mvzr_](https://github.com/mnemnion/mvzr) 0.3.13,
   * _PZRE_ 0.2.3,
   * [_ezi-gex_](https://github.com/shaik-abdul-thouhid/ezi-gex) 0.8.0,
@@ -106,7 +106,7 @@ The following engines are included:
   * [_z-regex_](https://github.com/carlos-sweb/z-regex) 1.0.1,
   * [_zregex_](https://github.com/jcollie/zregex) 2026.10.05,
   * [_regex.zig_](https://github.com/muhammad-fiaz/regex.zig) 0.0.2,
-  * [_spectra_](https://github.com/pedronaugusto/spectra) 0.3.0,
+  * [_spectra_](https://github.com/pedronaugusto/spectra) 0.3.1,
   * [_stdx.regex_](https://github.com/c4milo/stdx) 0.14.0,
   * [_regex-zig_](https://github.com/BearzRobotics/regex-zig) 0.9.0,
 * **Go** 1.27.4:
